@@ -4,6 +4,9 @@
 "use strict";
 
 namespace hs.ax {
+    type Listener = (notification: string, element: HSAXElement) => void;
+    type Bucket = { element: HSAXElement, notification: string, listeners: Listener[] };
+
     // One-to-many event emitter for hs.ax events.
     // Allows multiple JavaScript listeners for the same element+notification pair
     // while Swift manages only a single callback per combination.
@@ -15,15 +18,15 @@ namespace hs.ax {
     // EventEmitter/LazyWatcherEmitter classes in Engine/engine.js - those key by plain
     // string event names, which an AXElement has no meaningful equivalent of.
     class AXModuleWatcherEmitter {
-        #buckets = []
+        #buckets: Bucket[] = []
 
-        #findBucket(element, notification) {
+        #findBucket(element: HSAXElement, notification: string): Bucket | undefined {
             return this.#buckets.find((bucket) => {
                 return bucket.notification === notification && bucket.element.isEqualToElement(element);
             });
         }
 
-        #handleEvent(bucket, notification, element) {
+        #handleEvent(bucket: Bucket, notification: string, element: HSAXElement): void {
             var listeners = bucket.listeners.slice();
             const length = listeners.length;
 
@@ -32,7 +35,7 @@ namespace hs.ax {
             }
         }
 
-        on(element, notification, listener) {
+        on(element: HSAXElement, notification: string, listener: Listener): void {
             if (typeof listener !== 'function') {
                 throw new Error("hs.ax.on(): listener must be a function");
             }
@@ -43,7 +46,7 @@ namespace hs.ax {
                 bucket = { element: element, notification: notification, listeners: [] };
 
                 const registered = hs.ax._addWatcher(element, notification, (notif, elem) => {
-                    this.#handleEvent(bucket, notif, elem);
+                    this.#handleEvent(bucket!, notif, elem);
                 });
 
                 if (!registered) {
@@ -66,7 +69,7 @@ namespace hs.ax {
             bucket.listeners.push(listener);
         }
 
-        off(element, notification, listener) {
+        off(element: HSAXElement, notification: string, listener: Listener): void {
             const bucket = this.#findBucket(element, notification);
             if (!bucket) {
                 return;
@@ -86,9 +89,9 @@ namespace hs.ax {
             }
         }
 
-        once(element, notification, listener) {
+        once(element: HSAXElement, notification: string, listener: Listener): void {
             const self = this;
-            function wrapped(notif, elem) {
+            function wrapped(notif: string, elem: HSAXElement): void {
                 self.off(element, notification, wrapped);
                 listener.apply(null, [notif, elem]);
             }
@@ -97,5 +100,6 @@ namespace hs.ax {
     }
 
     // Store in a Swift-retained property so the emitter is not garbage collected.
+    /** @internal */
     export const _watcherEmitter = new AXModuleWatcherEmitter();
 }

@@ -6,33 +6,68 @@
 "use strict";
 
 namespace hs.task {
+    type StreamCallback = (stream: string, data: string) => void;
+    type TerminationCallback = (exitCode: number, exitReason: string) => void;
+
+    /** The result a task's promise resolves (exit code 0) or rejects (otherwise) with. */
+    export interface TaskResult {
+        /** The process's exit code */
+        exitCode: number;
+        /** Everything the process wrote to stdout */
+        stdout: string;
+        /** Everything the process wrote to stderr */
+        stderr: string;
+        /** Why the process ended (e.g. "exit") */
+        reason: string;
+    }
+
+    /** Options for {@link runAsync} and {@link shell}. */
+    export interface TaskOptions {
+        /** Environment variables */
+        environment?: Record<string, string> | null;
+        /** Working directory */
+        workingDirectory?: string | null;
+        /** Callback for streaming output: (stream, data) => {} */
+        onOutput?: StreamCallback | null;
+    }
+
+    /** A task specification for {@link parallel} and {@link sequence}. */
+    export interface TaskSpec {
+        /** Full path to the executable */
+        path?: string;
+        /** Alias for path */
+        launchPath?: string;
+        /** Array of arguments */
+        args?: string[];
+        /** Options, as for runAsync() */
+        options?: TaskOptions;
+    }
+
     /**
      * Create and run a task asynchronously
-     * @param {string} launchPath - Full path to the executable
-     * @param {string[]} args - Array of arguments
-     * @param {Object|Function} options - Options object or legacy callback
-     * @param {Object} options.environment - Environment variables (optional)
-     * @param {string} options.workingDirectory - Working directory (optional)
-     * @param {Function} options.onOutput - Callback for streaming output: (stream, data) => {} (optional)
-     * @param {Function} legacyStreamCallback - Legacy streaming callback (optional)
+     * @param launchPath - Full path to the executable
+     * @param args - Array of arguments
+     * @param options - Options object or legacy callback
+     * @param legacyStreamCallback - Legacy streaming callback (optional)
      * @example
      * hs.task.runAsync("/bin/echo", ["hi"]).then(r => console.log(r.stdout))
-     * @returns {Promise<{exitCode: number, stdout: string, stderr: string}>} The task's result
+     * @returns The task's result
      */
-    export function runAsync(launchPath, args, options, legacyStreamCallback) {
-        return new Promise((resolve, reject) => {
+    export function runAsync(launchPath: string, args: string[], options?: TaskOptions | TerminationCallback, legacyStreamCallback?: StreamCallback | null): Promise<TaskResult> {
+        return new Promise<TaskResult>((resolve, reject) => {
             let stdout = '';
             let stderr = '';
-            let environment = null;
-            let workingDirectory = null;
-            let onOutput = null;
-            let streamCallback = null;
+            let environment: Record<string, string> | null = null;
+            let workingDirectory: string | null = null;
+            let onOutput: StreamCallback | null = null;
+            let streamCallback: StreamCallback | null | undefined = null;
 
             // Handle legacy API: hs.task.runAsync(path, args, callback, streamCallback)
             if (typeof options === 'function') {
                 const terminationCallback = options;
                 streamCallback = legacyStreamCallback;
 
+                // @ts-expect-error passes streamCallback in the `environment` slot of create(); behaviour unchanged here
                 const task = hs.task.create.call(hs.task, launchPath, args, terminationCallback, streamCallback);
                 task.start();
                 return; // Legacy mode doesn't return a promise
@@ -47,7 +82,7 @@ namespace hs.task {
 
             // Create streaming callback that accumulates output
             // Always create this to capture stdout/stderr for the promise result
-            streamCallback = function(stream, data) {
+            streamCallback = function(stream: string, data: string) {
                 if (stream === 'stdout') {
                     stdout += data;
                 } else if (stream === 'stderr') {
@@ -61,8 +96,8 @@ namespace hs.task {
             };
 
             // Create termination callback
-            const terminationCallback = function(exitCode, reason) {
-                const result = {
+            const terminationCallback = function(exitCode: number, reason: string) {
+                const result: TaskResult = {
                     exitCode: exitCode,
                     stdout: stdout,
                     stderr: stderr,
@@ -90,42 +125,42 @@ namespace hs.task {
 
     /**
      * Run a shell command asynchronously
-     * @param {string} command - Shell command to execute
-     * @param {Object} options - Options (same as run)
+     * @param command - Shell command to execute
+     * @param options - Options (same as run)
      * @example
      * hs.task.shell("ls -la /tmp").then(r => console.log(r.stdout))
-     * @returns {Promise<{exitCode: number, stdout: string, stderr: string}>} The command's result
+     * @returns The command's result
      */
-    export function shell(command, options) {
+    export function shell(command: string, options?: TaskOptions): Promise<TaskResult> {
         return hs.task.runAsync('/bin/sh', ['-c', command], options);
     }
 
     /**
      * Run multiple tasks in parallel
-     * @param {Array<{path?: string, launchPath?: string, args?: string[], options?: Object}>} tasks - Array of task specifications: [{path, args, options}, ...]
+     * @param tasks - Array of task specifications: [{path, args, options}, ...]
      * @example
      * hs.task.parallel([
      *   ["/bin/echo", ["one"]],
      *   ["/bin/echo", ["two"]]
      * ]).then(results => console.log(results))
-     * @returns {Promise<Array<{exitCode: number, stdout: string, stderr: string}>>} Array of results
+     * @returns Array of results
      */
-    export function parallel(tasks) {
+    export function parallel(tasks: TaskSpec[]): Promise<TaskResult[]> {
         const promises = tasks.map(task =>
-            hs.task.runAsync(task.path || task.launchPath, task.args || [], task.options || {})
+            hs.task.runAsync(task.path || task.launchPath!, task.args || [], task.options || {})
         );
         return Promise.all(promises);
     }
 
     /**
      * Run multiple tasks in sequence
-     * @param {Array} tasks - Array of task specifications: [{path, args, options}, ...]
-     * @returns {Promise<Array>} Array of results
+     * @param tasks - Array of task specifications: [{path, args, options}, ...]
+     * @returns Array of results
      */
-    export async function sequence(tasks) {
-        const results = [];
+    export async function sequence(tasks: TaskSpec[]): Promise<TaskResult[]> {
+        const results: TaskResult[] = [];
         for (const task of tasks) {
-            const result = await hs.task.runAsync(task.path || task.launchPath, task.args || [], task.options || {});
+            const result = await hs.task.runAsync(task.path || task.launchPath!, task.args || [], task.options || {});
             results.push(result);
         }
         return results;
@@ -133,13 +168,13 @@ namespace hs.task {
 
     /**
      * Create a task builder for fluent API
-     * @param {string} launchPath - Full path to the executable
+     * @param launchPath - Full path to the executable
      * @example
      *  const b = hs.task.builder().launchPath("/bin/echo").arguments(["hi"])
      *  b.build().start()
-     * @returns {TaskBuilder} A new task builder
+     * @returns A new task builder
      */
-    export function builder(launchPath) {
+    export function builder(launchPath: string): TaskBuilder {
         return new TaskBuilder(launchPath);
     }
 
@@ -148,7 +183,18 @@ namespace hs.task {
      * TaskBuilder class for fluent task construction
      */
     export class TaskBuilder {
-        constructor(launchPath) {
+        /** @internal */
+        declare launchPath: string;
+        /** @internal */
+        declare args: string[];
+        /** @internal */
+        declare env: Record<string, string> | null;
+        /** @internal */
+        declare cwd: string | null;
+        /** @internal */
+        declare outputCallback: StreamCallback | null;
+
+        constructor(launchPath: string) {
             this.launchPath = launchPath;
             this.args = [];
             this.env = null;
@@ -158,49 +204,49 @@ namespace hs.task {
 
         /**
          * Add arguments
-         * @param {...string} args - Arguments to add
-         * @returns {TaskBuilder} This builder, for chaining
+         * @param args - Arguments to add
+         * @returns This builder, for chaining
          */
-        withArgs(...args) {
+        withArgs(...args: string[]): TaskBuilder {
             this.args.push(...args);
             return this;
         }
 
         /**
          * Set environment variables
-         * @param {Object} environment - Environment variables
-         * @returns {TaskBuilder} This builder, for chaining
+         * @param environment - Environment variables
+         * @returns This builder, for chaining
          */
-        withEnvironment(environment) {
+        withEnvironment(environment: Record<string, string>): TaskBuilder {
             this.env = environment;
             return this;
         }
 
         /**
          * Set working directory
-         * @param {string} directory - Working directory path
-         * @returns {TaskBuilder} This builder, for chaining
+         * @param directory - Working directory path
+         * @returns This builder, for chaining
          */
-        inDirectory(directory) {
+        inDirectory(directory: string): TaskBuilder {
             this.cwd = directory;
             return this;
         }
 
         /**
          * Set output callback
-         * @param {Function} callback - Output callback (stream, data) => {}
-         * @returns {TaskBuilder} This builder, for chaining
+         * @param callback - Output callback (stream, data) => {}
+         * @returns This builder, for chaining
          */
-        onOutput(callback) {
+        onOutput(callback: StreamCallback): TaskBuilder {
             this.outputCallback = callback;
             return this;
         }
 
         /**
          * Build and run the task
-         * @returns {Promise<{exitCode: number, stdout: string, stderr: string}>} The task's result
+         * @returns The task's result
          */
-        async run() {
+        async run(): Promise<TaskResult> {
             const options = {
                 environment: this.env,
                 workingDirectory: this.cwd,
@@ -211,10 +257,10 @@ namespace hs.task {
 
         /**
          * Build the task without running
-         * @returns {HSTask} The created task, not yet started
+         * @returns The created task, not yet started
          */
-        build() {
-            let streamCallback = null;
+        build(): HSTask {
+            let streamCallback: StreamCallback | null = null;
             if (this.outputCallback) {
                 streamCallback = this.outputCallback;
             }

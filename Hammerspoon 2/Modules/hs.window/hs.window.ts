@@ -16,9 +16,9 @@ namespace hs.window {
     /**
      * Find windows by title
      * @param title - The window title to search for. All windows with titles that include this string, will be matched
-     * @returns {HSWindow[]} An array of HSWindow objects with matching titles
+     * @returns An array of HSWindow objects with matching titles
      */
-    export function findByTitle(title) {
+    export function findByTitle(title: string): HSWindow[] {
         return hs.window.allWindows().filter(win => {
             return win.title && win.title.includes(title);
         });
@@ -27,18 +27,19 @@ namespace hs.window {
     // Get windows for the current application
     /**
      * Get all windows for the current application
-     * @returns {HSWindow[]} An array of HSWindow objects
+     * @returns An array of HSWindow objects
      */
-    export function currentWindows() {
+    export function currentWindows(): HSWindow[] {
         const app = hs.application.frontmost();
         if (!app) {
             return [];
         }
+        // @ts-expect-error windowsForApp() takes an HSApplication, not a pid (behaviour unchanged here)
         return hs.window.windowsForApp(app.pid);
     }
 
     // Get the usable frame of the screen a window is on, falling back to the main screen.
-    function screenFrameFor(win) {
+    function screenFrameFor(win: HSWindow): HSRect | null {
         const screen = (win && win.screen) || hs.screen.main();
         return screen ? screen.frame : null;
     }
@@ -46,9 +47,9 @@ namespace hs.window {
     /**
      * Move a window to left half of screen
      * @param win - An HSWindow object
-     * @returns {boolean} True if the operation was successful, otherwise False
+     * @returns True if the operation was successful, otherwise False
      */
-    export function moveToLeftHalf(win) {
+    export function moveToLeftHalf(win?: HSWindow | null): boolean {
         win = win || hs.window.focusedWindow();
         if (!win) {
             return false;
@@ -59,15 +60,16 @@ namespace hs.window {
             return false;
         }
 
+        // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
         return win.setFrame(screenFrame.x, screenFrame.y, Math.floor(screenFrame.w / 2), screenFrame.h);
     }
 
     /**
      * Move a window to right half of screen
      * @param win - An HSWindow object
-     * @returns {boolean} True if the operation was successful, otherwise False
+     * @returns True if the operation was successful, otherwise False
      */
-    export function moveToRightHalf(win) {
+    export function moveToRightHalf(win?: HSWindow | null): boolean {
         win = win || hs.window.focusedWindow();
         if (!win) {
             return false;
@@ -79,15 +81,16 @@ namespace hs.window {
         }
 
         const halfWidth = Math.floor(screenFrame.w / 2);
+        // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
         return win.setFrame(screenFrame.x + halfWidth, screenFrame.y, halfWidth, screenFrame.h);
     }
 
     /**
      * Maximize a window
      * @param win - An HSWindow object
-     * @returns {boolean} True if the operation was successful, otherwise false
+     * @returns True if the operation was successful, otherwise false
      */
-    export function maximize(win) {
+    export function maximize(win?: HSWindow | null): boolean {
         win = win || hs.window.focusedWindow();
         if (!win) {
             return false;
@@ -98,6 +101,7 @@ namespace hs.window {
             return false;
         }
 
+        // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
         return win.setFrame(screenFrame.x, screenFrame.y, screenFrame.w, screenFrame.h);
     }
 
@@ -107,7 +111,7 @@ namespace hs.window {
     export const cycleWindows = (function() {
         let cycleIndex = 0;
 
-        return function() {
+        return function(): void {
             const windows = hs.window.orderedWindows().filter(w => w.isVisible);
             if (windows.length === 0) {
                 return;
@@ -118,9 +122,32 @@ namespace hs.window {
         };
     })();
 
+    /** Grid dimensions for `grid.setGrid()`. */
+    export interface GridSpec {
+        /** Number of rows the screen is divided into. */
+        rows: number;
+        /** Number of columns the screen is divided into. */
+        cols: number;
+    }
+
+    /** A cell (and its span) within a {@link GridSpec}. */
+    export interface GridCell {
+        /** Zero-based row index of the cell's top-left corner. */
+        row: number;
+        /** Zero-based column index of the cell's top-left corner. */
+        col: number;
+        /** How many rows the window spans. */
+        rowSpan: number;
+        /** How many columns the window spans. */
+        colSpan: number;
+    }
+
+    /** A tiling preset: moves `win` (default: the focused window) and reports success. */
+    export type TilingPreset = (win?: HSWindow | null) => boolean;
+
     // FIXME: Everything below this seems dumb and out of place. Figure out what to do about submodules, since that isn't a concept we've introduced so far.
     // Window grid functionality
-    export const grid = {
+    export const grid: { setGrid(win: HSWindow | null | undefined, grid: GridSpec, cell: GridCell): boolean } = {
         // Set window to occupy a grid position
         // grid is {rows: N, cols: M}
         // cell is {row: Y, col: X, rowSpan: H, colSpan: W}
@@ -143,12 +170,13 @@ namespace hs.window {
             const w = cell.colSpan * cellWidth;
             const h = cell.rowSpan * cellHeight;
 
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(x, y, w, h);
         }
     };
 
     // Window tiling presets
-    export const tiling = {
+    export const tiling: Record<"left" | "right" | "top" | "bottom" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight", TilingPreset> = {
         left: function(win) {
             return hs.window.moveToLeftHalf(win);
         },
@@ -168,6 +196,7 @@ namespace hs.window {
                 return false;
             }
 
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(screenFrame.x, screenFrame.y, screenFrame.w, Math.floor(screenFrame.h / 2));
         },
 
@@ -183,6 +212,7 @@ namespace hs.window {
             }
 
             const halfHeight = Math.floor(screenFrame.h / 2);
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(screenFrame.x, screenFrame.y + halfHeight, screenFrame.w, halfHeight);
         },
 
@@ -197,6 +227,7 @@ namespace hs.window {
                 return false;
             }
 
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(screenFrame.x, screenFrame.y, Math.floor(screenFrame.w / 2), Math.floor(screenFrame.h / 2));
         },
 
@@ -212,6 +243,7 @@ namespace hs.window {
             }
 
             const halfWidth = Math.floor(screenFrame.w / 2);
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(screenFrame.x + halfWidth, screenFrame.y, halfWidth, Math.floor(screenFrame.h / 2));
         },
 
@@ -227,6 +259,7 @@ namespace hs.window {
             }
 
             const halfHeight = Math.floor(screenFrame.h / 2);
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(screenFrame.x, screenFrame.y + halfHeight, Math.floor(screenFrame.w / 2), halfHeight);
         },
 
@@ -243,6 +276,7 @@ namespace hs.window {
 
             const halfWidth = Math.floor(screenFrame.w / 2);
             const halfHeight = Math.floor(screenFrame.h / 2);
+            // @ts-expect-error HSWindow has no setFrame() - see proposals/bugfix-hswindow-setframe
             return win.setFrame(screenFrame.x + halfWidth, screenFrame.y + halfHeight, halfWidth, halfHeight);
         }
     };

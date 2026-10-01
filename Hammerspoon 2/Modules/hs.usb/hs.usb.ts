@@ -9,6 +9,7 @@ namespace hs.usb {
     // Lazily starts the underlying IOKit watcher on the first listener (for either event) and stops
     // it once the last listener (across both events) is removed. See Engine/engine.js for
     // LazyWatcherEmitter itself.
+    /** @internal */
     export const _watcherEmitter = new LazyWatcherEmitter("hs.usb", function() {
         const started = hs.usb._addWatcher((eventType, deviceInfo) => {
             hs.usb._watcherEmitter.emit(eventType, deviceInfo);
@@ -22,22 +23,22 @@ namespace hs.usb {
 
     /**
      * Register a listener for USB device connection and disconnection events.
-     * @param {"added" | "removed"} event - The event to listen for
-     * @param {(device: {productName: string, vendorName: string, productID: number, vendorID: number, serialNumber?: string, locationID?: number}) => void} listener - Called when a matching device event occurs
+     * @param event - The event to listen for
+     * @param listener - Called when a matching device event occurs
      * @example
      * ```js
      * hs.usb.on('added', device => console.log(device.vendorName + " " + device.productName + " connected"))
      * hs.usb.on('removed', device => console.log(device.vendorName + " " + device.productName + " removed"))
      * ```
      */
-    export function on(event, listener) {
+    export function on(event: "added" | "removed", listener: (device: {productName: string, vendorName: string, productID: number, vendorID: number, serialNumber?: string, locationID?: number}) => void): void {
         hs.usb._watcherEmitter.on(event, listener);
     }
 
     /**
      * Remove a previously registered USB device event listener.
-     * @param {"added" | "removed"} event - The event the listener was registered for
-     * @param {(device: object) => void} listener - The function originally passed to `on`
+     * @param event - The event the listener was registered for
+     * @param listener - The function originally passed to `on`
      * @example
      * ```js
      * const onAdded = device => console.log(device.productName)
@@ -46,20 +47,20 @@ namespace hs.usb {
      * hs.usb.off('added', onAdded)
      * ```
      */
-    export function off(event, listener) {
+    export function off(event: "added" | "removed", listener: (device: object) => void): void {
         hs.usb._watcherEmitter.off(event, listener);
     }
 
     /**
      * Register a listener that fires at most once for a USB device event.
-     * @param {"added" | "removed"} event - The event to listen for
-     * @param {(device: object) => void} listener - Called the next time a matching device event occurs, then automatically removed
+     * @param event - The event to listen for
+     * @param listener - Called the next time a matching device event occurs, then automatically removed
      * @example
      * ```js
      * hs.usb.once('added', device => console.log("First device seen: " + device.productName))
      * ```
      */
-    export function once(event, listener) {
+    export function once(event: "added" | "removed", listener: (device: object) => void): void {
         hs.usb._watcherEmitter.once(event, listener);
     }
 }

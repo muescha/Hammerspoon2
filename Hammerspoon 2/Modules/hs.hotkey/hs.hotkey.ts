@@ -1,18 +1,30 @@
 "use strict";
 
+/**
+ * The options object for hs.hotkey.bindSpec().
+ */
+interface HSHotkeySpec {
+    /** Modifier keys (e.g. ["cmd", "shift"]) */
+    mods: string[];
+    /** Key name or character (e.g. "h") */
+    key: string;
+    /** A description shown as a toast when the hotkey fires */
+    message?: string;
+    /** Called when the hotkey is pressed */
+    pressed?: (() => void) | null;
+    /** Called when the hotkey is released */
+    released?: (() => void) | null;
+    /** Called repeatedly while the hotkey is held down */
+    repeat?: (() => void) | null;
+}
+
 namespace hs.hotkey {
     /**
      * Bind a hotkey from a single options object. Like hs.hotkey.bind()/create(), but also
      * accepts a `message` and a `repeat` callback. `message` is available on any hotkey (not
      * just ones created via bindSpec()) by setting `.message` directly on the returned object;
      * see hs.hotkey's message property for exactly when it is shown.
-     * @param spec - An object with the following fields:
-     * @param {string[]} spec.mods - Modifier keys (e.g. ["cmd", "shift"])
-     * @param {string} spec.key - Key name or character (e.g. "h")
-     * @param {string} [spec.message] - A description shown as a toast when the hotkey fires
-     * @param {(() => void) | null} [spec.pressed] - Called when the hotkey is pressed
-     * @param {(() => void) | null} [spec.released] - Called when the hotkey is released
-     * @param {(() => void) | null} [spec.repeat] - Called repeatedly while the hotkey is held down
+     * @param spec - The hotkey to bind and its callbacks
      * @returns A hotkey object, or null if binding failed
      * @example
      * ```js
@@ -22,7 +34,7 @@ namespace hs.hotkey {
      * })
      * ```
      */
-    export function bindSpec(spec) {
+    export function bindSpec(spec: HSHotkeySpec): HSHotkey | null {
         const { mods = [], key, message, pressed = null, released = null, repeat: repeatfn = null } = spec;
         const hk = hs.hotkey.bind(mods, key, pressed, released, repeatfn);
         if (!hk) return null;
@@ -34,11 +46,19 @@ namespace hs.hotkey {
 /**
  * A modal hotkey group returned by hs.hotkey.createModal(). Hotkeys bound to the modal
  * via bind() are only enabled while the modal is active (i.e. between enter() and exit()).
- * @property {boolean} isActive - Whether the modal is currently active
- * @property {Function|null} onEnter - Callback invoked when the modal is entered
- * @property {Function|null} onExit - Callback invoked when the modal is exited
  */
 class HSHotkeyModal {
+    /** @internal */
+    declare _hotkeys: HSHotkey[];
+    /** @internal */
+    declare _trigger: HSHotkey | null;
+    /** Callback invoked when the modal is entered */
+    declare onEnter: (() => void) | null;
+    /** Callback invoked when the modal is exited */
+    declare onExit: (() => void) | null;
+    /** Whether the modal is currently active */
+    declare isActive: boolean;
+
     constructor() {
         this._hotkeys = [];
         this._trigger = null;
@@ -49,14 +69,14 @@ class HSHotkeyModal {
 
     /**
      * Bind a hotkey to this modal. The hotkey is only enabled while the modal is active.
-     * @param {string[]} mods - Modifier keys for the hotkey (e.g. ["cmd", "shift"])
-     * @param {string} key - Key name for the hotkey (e.g. "h")
-     * @param {Function|null} onPressed - Called when the hotkey is pressed, or null
-     * @param {Function|null} [onReleased] - Called when the hotkey is released, or null/omitted
-     * @param {Function|null} [onRepeat] - Called repeatedly while the hotkey is held down, or null/omitted
-     * @returns {HSHotkeyModal} This modal, for chaining
+     * @param mods - Modifier keys for the hotkey (e.g. ["cmd", "shift"])
+     * @param key - Key name for the hotkey (e.g. "h")
+     * @param onPressed - Called when the hotkey is pressed, or null
+     * @param onReleased - Called when the hotkey is released, or null/omitted
+     * @param onRepeat - Called repeatedly while the hotkey is held down, or null/omitted
+     * @returns This modal, for chaining
      */
-    bind(mods, key, onPressed, onReleased, onRepeat) {
+    bind(mods: string[], key: string, onPressed: (() => void) | null, onReleased?: (() => void) | null, onRepeat?: (() => void) | null): HSHotkeyModal {
         const hk = hs.hotkey.create(mods, key, onPressed, onReleased, onRepeat);
         if (!hk) return this;
         this._hotkeys.push(hk);
@@ -66,9 +86,9 @@ class HSHotkeyModal {
 
     /**
      * Enter the modal: its trigger (if any) is disabled and its bound hotkeys are enabled.
-     * @returns {HSHotkeyModal} This modal, for chaining
+     * @returns This modal, for chaining
      */
-    enter() {
+    enter(): HSHotkeyModal {
         if (this.isActive) return this;
         this.isActive = true;
         if (this._trigger) this._trigger.disable();
@@ -82,9 +102,9 @@ class HSHotkeyModal {
 
     /**
      * Exit the modal: its bound hotkeys are disabled and its trigger (if any) is re-enabled.
-     * @returns {HSHotkeyModal} This modal, for chaining
+     * @returns This modal, for chaining
      */
-    exit() {
+    exit(): HSHotkeyModal {
         if (!this.isActive) return this;
         this.isActive = false;
         for (const hk of this._hotkeys) hk.disable();
@@ -99,7 +119,7 @@ class HSHotkeyModal {
     /**
      * Destroy the modal, along with its trigger and all hotkeys bound to it.
      */
-    destroy() {
+    destroy(): void {
         this.isActive = false;
         for (const hk of this._hotkeys) hk.destroy();
         this._hotkeys = [];
@@ -115,7 +135,7 @@ namespace hs.hotkey {
      * Create a new modal hotkey group, optionally entered via a trigger key combination
      * @param mods - Modifier keys for the trigger hotkey (e.g. ["cmd", "shift"]), or an empty array for no trigger
      * @param key - Key name for the trigger hotkey (e.g. "h"), or an empty string for no trigger
-     * @returns {HSHotkeyModal} A modal object with bind(), enter(), exit(), destroy() methods, isActive property, and onEnter/onExit callbacks
+     * @returns A modal object with bind(), enter(), exit(), destroy() methods, isActive property, and onEnter/onExit callbacks
      * @example
      * ```js
      * const m = hs.hotkey.createModal(['cmd'], 'h')
@@ -125,7 +145,7 @@ namespace hs.hotkey {
      * m.bind([], 'escape', () => m.exit())
      * ```
      */
-    export function createModal(mods, key) {
+    export function createModal(mods: string[], key: string): HSHotkeyModal {
         const modal = new HSHotkeyModal();
 
         if (key !== '') {
@@ -147,8 +167,8 @@ namespace hs.hotkey {
      * hs.hotkey.showHotkeys(["cmd","shift"], "/")
      * ```
      */
-    export function showHotkeys(mods, key) {
-        let alert = null;
+    export function showHotkeys(mods: string[], key: string): HSHotkey | null {
+        let alert: HSUIAlert | null = null;
         return hs.hotkey.bind(mods, key, () => {
             const lines = hs.hotkey.getHotkeys().map(hk => {
                 const label = hk.mods.join('+') + (hk.mods.length ? '+' : '') + hk.key;
