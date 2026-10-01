@@ -3,9 +3,9 @@
  * Provides a modern async/await API for running external processes
  */
 
-(function() {
-    'use strict';
+"use strict";
 
+namespace hs.task {
     /**
      * Create and run a task asynchronously
      * @param {string} launchPath - Full path to the executable
@@ -19,7 +19,7 @@
      * hs.task.runAsync("/bin/echo", ["hi"]).then(r => console.log(r.stdout))
      * @returns {Promise<{exitCode: number, stdout: string, stderr: string}>} The task's result
      */
-    hs.task.runAsync = function(launchPath, args, options, legacyStreamCallback) {
+    export function runAsync(launchPath, args, options, legacyStreamCallback) {
         return new Promise((resolve, reject) => {
             let stdout = '';
             let stderr = '';
@@ -86,7 +86,7 @@
 
             task.start();
         });
-    };
+    }
 
     /**
      * Run a shell command asynchronously
@@ -96,9 +96,9 @@
      * hs.task.shell("ls -la /tmp").then(r => console.log(r.stdout))
      * @returns {Promise<{exitCode: number, stdout: string, stderr: string}>} The command's result
      */
-    hs.task.shell = function(command, options) {
+    export function shell(command, options) {
         return hs.task.runAsync('/bin/sh', ['-c', command], options);
-    };
+    }
 
     /**
      * Run multiple tasks in parallel
@@ -110,26 +110,26 @@
      * ]).then(results => console.log(results))
      * @returns {Promise<Array<{exitCode: number, stdout: string, stderr: string}>>} Array of results
      */
-    hs.task.parallel = function(tasks) {
+    export function parallel(tasks) {
         const promises = tasks.map(task =>
             hs.task.runAsync(task.path || task.launchPath, task.args || [], task.options || {})
         );
         return Promise.all(promises);
-    };
+    }
 
     /**
      * Run multiple tasks in sequence
      * @param {Array} tasks - Array of task specifications: [{path, args, options}, ...]
      * @returns {Promise<Array>} Array of results
      */
-    hs.task.sequence = async function(tasks) {
+    export async function sequence(tasks) {
         const results = [];
         for (const task of tasks) {
             const result = await hs.task.runAsync(task.path || task.launchPath, task.args || [], task.options || {});
             results.push(result);
         }
         return results;
-    };
+    }
 
     /**
      * Create a task builder for fluent API
@@ -139,14 +139,15 @@
      *  b.build().start()
      * @returns {TaskBuilder} A new task builder
      */
-    hs.task.builder = function(launchPath) {
+    export function builder(launchPath) {
         return new TaskBuilder(launchPath);
-    };
+    }
 
+    // Exported for advanced users (hs.task.TaskBuilder)
     /**
      * TaskBuilder class for fluent task construction
      */
-    class TaskBuilder {
+    export class TaskBuilder {
         constructor(launchPath) {
             this.launchPath = launchPath;
             this.args = [];
@@ -227,8 +228,4 @@
             return task;
         }
     }
-
-    // Export TaskBuilder for advanced users
-    hs.task.TaskBuilder = TaskBuilder;
-
-})();
+}
