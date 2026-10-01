@@ -12,9 +12,11 @@
 hs.window.focused = hs.window.focusedWindow;
 
 // Filter windows by title
-/// Find windows by title
-/// Parameter title: The window title to search for. All windows with titles that include this string, will be matched
-/// Returns: {HSWindow[]} An array of HSWindow objects with matching titles
+/**
+ * Find windows by title
+ * @param title - The window title to search for. All windows with titles that include this string, will be matched
+ * @returns {HSWindow[]} An array of HSWindow objects with matching titles
+ */
 hs.window.findByTitle = function(title) {
     return hs.window.allWindows().filter(win => {
         return win.title && win.title.includes(title);
@@ -22,8 +24,10 @@ hs.window.findByTitle = function(title) {
 };
 
 // Get windows for the current application
-/// Get all windows for the current application
-/// Returns: {HSWindow[]} An array of HSWindow objects
+/**
+ * Get all windows for the current application
+ * @returns {HSWindow[]} An array of HSWindow objects
+ */
 hs.window.currentWindows = function() {
     const app = hs.application.frontmost();
     if (!app) {
@@ -38,9 +42,11 @@ function screenFrameFor(win) {
     return screen ? screen.frame : null;
 }
 
-/// Move a window to left half of screen
-/// Parameter win: An HSWindow object
-/// Returns: {boolean} True if the operation was successful, otherwise False
+/**
+ * Move a window to left half of screen
+ * @param win - An HSWindow object
+ * @returns {boolean} True if the operation was successful, otherwise False
+ */
 hs.window.moveToLeftHalf = function(win) {
     win = win || hs.window.focusedWindow();
     if (!win) {
@@ -55,9 +61,11 @@ hs.window.moveToLeftHalf = function(win) {
     return win.setFrame(screenFrame.x, screenFrame.y, Math.floor(screenFrame.w / 2), screenFrame.h);
 };
 
-/// Move a window to right half of screen
-/// Parameter win: An HSWindow object
-/// Returns: {boolean} True if the operation was successful, otherwise False
+/**
+ * Move a window to right half of screen
+ * @param win - An HSWindow object
+ * @returns {boolean} True if the operation was successful, otherwise False
+ */
 hs.window.moveToRightHalf = function(win) {
     win = win || hs.window.focusedWindow();
     if (!win) {
@@ -73,9 +81,11 @@ hs.window.moveToRightHalf = function(win) {
     return win.setFrame(screenFrame.x + halfWidth, screenFrame.y, halfWidth, screenFrame.h);
 };
 
-/// Maximize a window
-/// Parameter win: An HSWindow object
-/// Returns: {boolean} True if the operation was successful, otherwise false
+/**
+ * Maximize a window
+ * @param win - An HSWindow object
+ * @returns {boolean} True if the operation was successful, otherwise false
+ */
 hs.window.maximize = function(win) {
     win = win || hs.window.focusedWindow();
     if (!win) {
@@ -92,7 +102,7 @@ hs.window.maximize = function(win) {
 
 // Cycle through windows
 // FIXME: This seems kinda lame, and can only be called by one function at a time. Decide if we want this, most likely remove it.
-/// SKIP_DOCS
+/** @internal */
 hs.window.cycleWindows = (function() {
     let cycleIndex = 0;
 

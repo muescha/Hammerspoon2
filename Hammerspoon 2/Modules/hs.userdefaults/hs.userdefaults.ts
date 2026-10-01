@@ -15,40 +15,43 @@ hs.userdefaults._watcherEmitter = new KeyedLazyWatcherEmitter("hs.userdefaults",
     hs.userdefaults._removeWatcher(key);
 });
 
-/// Watch a key for changes.
-/// Parameters:
-///  - key: {string} The name of the setting to watch
-///  - listener: {(newValue: any) => void} Called with the new value whenever this key changes
-/// Example:
-/// ```js
-/// hs.userdefaults.on("username", (newValue) => {
-///     console.log("username changed to " + newValue)
-/// })
-/// ```
+/**
+ * Watch a key for changes.
+ * @param {string} key - The name of the setting to watch
+ * @param {(newValue: any) => void} listener - Called with the new value whenever this key changes
+ * @example
+ * ```js
+ * hs.userdefaults.on("username", (newValue) => {
+ *     console.log("username changed to " + newValue)
+ * })
+ * ```
+ */
 hs.userdefaults.on = function(key, listener) {
     hs.userdefaults._watcherEmitter.on(key, listener);
 };
 
-/// Remove a previously registered watcher.
-/// Parameters:
-///  - key: {string} The name of the setting originally passed to `on`
-///  - listener: {(newValue: any) => void} The function originally passed to `on`
-/// Example:
-/// ```js
-/// hs.userdefaults.off("username", myHandler)
-/// ```
+/**
+ * Remove a previously registered watcher.
+ * @param {string} key - The name of the setting originally passed to `on`
+ * @param {(newValue: any) => void} listener - The function originally passed to `on`
+ * @example
+ * ```js
+ * hs.userdefaults.off("username", myHandler)
+ * ```
+ */
 hs.userdefaults.off = function(key, listener) {
     hs.userdefaults._watcherEmitter.off(key, listener);
 };
 
-/// Register a listener that fires at most once for changes to a key.
-/// Parameters:
-///  - key: {string} The name of the setting to watch
-///  - listener: {(newValue: any) => void} Called once, then automatically removed
-/// Example:
-/// ```js
-/// hs.userdefaults.once("username", (newValue) => console.log("First change:", newValue))
-/// ```
+/**
+ * Register a listener that fires at most once for changes to a key.
+ * @param {string} key - The name of the setting to watch
+ * @param {(newValue: any) => void} listener - Called once, then automatically removed
+ * @example
+ * ```js
+ * hs.userdefaults.once("username", (newValue) => console.log("First change:", newValue))
+ * ```
+ */
 hs.userdefaults.once = function(key, listener) {
     hs.userdefaults._watcherEmitter.once(key, listener);
 };

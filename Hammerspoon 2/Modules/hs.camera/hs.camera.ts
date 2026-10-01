@@ -11,42 +11,45 @@ hs.camera._watcherEmitter = new LazyWatcherEmitter("hs.camera", function() {
     hs.camera._removeWatcher();
 });
 
-/// Register a listener for camera device connect/disconnect events.
-/// Parameters:
-///  - event: {"connected" | "disconnected"} The event to listen for
-///  - listener: {(camera: HSCamera) => void} Called with the affected camera when a matching event occurs
-/// Example:
-/// ```js
-/// hs.camera.on('connected', camera => console.log("connected: " + camera.name))
-/// hs.camera.on('disconnected', camera => console.log("disconnected: " + camera.name))
-/// ```
+/**
+ * Register a listener for camera device connect/disconnect events.
+ * @param {"connected" | "disconnected"} event - The event to listen for
+ * @param {(camera: HSCamera) => void} listener - Called with the affected camera when a matching event occurs
+ * @example
+ * ```js
+ * hs.camera.on('connected', camera => console.log("connected: " + camera.name))
+ * hs.camera.on('disconnected', camera => console.log("disconnected: " + camera.name))
+ * ```
+ */
 hs.camera.on = function(event, listener) {
     hs.camera._watcherEmitter.on(event, listener);
 };
 
-/// Remove a previously registered camera device event listener.
-/// Parameters:
-///  - event: {"connected" | "disconnected"} The event the listener was registered for
-///  - listener: {(camera: HSCamera) => void} The function originally passed to `on`
-/// Example:
-/// ```js
-/// const onConnected = camera => console.log(camera.name)
-/// hs.camera.on('connected', onConnected)
-/// // later…
-/// hs.camera.off('connected', onConnected)
-/// ```
+/**
+ * Remove a previously registered camera device event listener.
+ * @param {"connected" | "disconnected"} event - The event the listener was registered for
+ * @param {(camera: HSCamera) => void} listener - The function originally passed to `on`
+ * @example
+ * ```js
+ * const onConnected = camera => console.log(camera.name)
+ * hs.camera.on('connected', onConnected)
+ * // later…
+ * hs.camera.off('connected', onConnected)
+ * ```
+ */
 hs.camera.off = function(event, listener) {
     hs.camera._watcherEmitter.off(event, listener);
 };
 
-/// Register a listener that fires at most once for a camera device event.
-/// Parameters:
-///  - event: {"connected" | "disconnected"} The event to listen for
-///  - listener: {(camera: HSCamera) => void} Called the next time a matching event occurs, then automatically removed
-/// Example:
-/// ```js
-/// hs.camera.once('connected', camera => console.log("First camera connected: " + camera.name))
-/// ```
+/**
+ * Register a listener that fires at most once for a camera device event.
+ * @param {"connected" | "disconnected"} event - The event to listen for
+ * @param {(camera: HSCamera) => void} listener - Called the next time a matching event occurs, then automatically removed
+ * @example
+ * ```js
+ * hs.camera.once('connected', camera => console.log("First camera connected: " + camera.name))
+ * ```
+ */
 hs.camera.once = function(event, listener) {
     hs.camera._watcherEmitter.once(event, listener);
 };
@@ -55,7 +58,7 @@ hs.camera.once = function(event, listener) {
 // made on a camera. A camera only ever has one kind of event (its in-use state changing), so
 // the Swift-side HSCamera.on/off/once pass a fixed internal event name - this factory doesn't
 // need to know anything about that, it just wires up the generic (event, listener) emitter.
-/// SKIP_DOCS
+/** @internal */
 hs.camera._makeCameraEmitter = function(camera) {
     return new LazyWatcherEmitter("hs.camera device", function() {
         const started = camera._addWatcher((isInUse) => {

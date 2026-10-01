@@ -1,25 +1,26 @@
 "use strict";
 
-/// Bind a hotkey from a single options object. Like hs.hotkey.bind()/create(), but also
-/// accepts a `message` and a `repeat` callback. `message` is available on any hotkey (not
-/// just ones created via bindSpec()) by setting `.message` directly on the returned object;
-/// see hs.hotkey's message property for exactly when it is shown.
-/// Parameters:
-///  - spec: An object with the following fields:
-///    - mods: {string[]} Modifier keys (e.g. ["cmd", "shift"])
-///    - key: {string} Key name or character (e.g. "h")
-///    - message: {string} [optional] A description shown as a toast when the hotkey fires
-///    - pressed: {(() => void) | null} [optional] Called when the hotkey is pressed
-///    - released: {(() => void) | null} [optional] Called when the hotkey is released
-///    - repeat: {(() => void) | null} [optional] Called repeatedly while the hotkey is held down
-/// Returns: A hotkey object, or null if binding failed
-/// Example:
-/// ```js
-/// hs.hotkey.bindSpec({
-///     mods: ["cmd"], key: "space", message: "Spotlight-like",
-///     pressed: () => console.log("pressed")
-/// })
-/// ```
+/**
+ * Bind a hotkey from a single options object. Like hs.hotkey.bind()/create(), but also
+ * accepts a `message` and a `repeat` callback. `message` is available on any hotkey (not
+ * just ones created via bindSpec()) by setting `.message` directly on the returned object;
+ * see hs.hotkey's message property for exactly when it is shown.
+ * @param spec - An object with the following fields:
+ * @param {string[]} spec.mods - Modifier keys (e.g. ["cmd", "shift"])
+ * @param {string} spec.key - Key name or character (e.g. "h")
+ * @param {string} [spec.message] - A description shown as a toast when the hotkey fires
+ * @param {(() => void) | null} [spec.pressed] - Called when the hotkey is pressed
+ * @param {(() => void) | null} [spec.released] - Called when the hotkey is released
+ * @param {(() => void) | null} [spec.repeat] - Called repeatedly while the hotkey is held down
+ * @returns A hotkey object, or null if binding failed
+ * @example
+ * ```js
+ * hs.hotkey.bindSpec({
+ *     mods: ["cmd"], key: "space", message: "Spotlight-like",
+ *     pressed: () => console.log("pressed")
+ * })
+ * ```
+ */
 hs.hotkey.bindSpec = function(spec) {
     const { mods = [], key, message, pressed = null, released = null, repeat: repeatfn = null } = spec;
     const hk = hs.hotkey.bind(mods, key, pressed, released, repeatfn);
@@ -107,19 +108,20 @@ class HSHotkeyModal {
     }
 }
 
-/// Create a new modal hotkey group, optionally entered via a trigger key combination
-/// Parameters:
-///  - mods: Modifier keys for the trigger hotkey (e.g. ["cmd", "shift"]), or an empty array for no trigger
-///  - key: Key name for the trigger hotkey (e.g. "h"), or an empty string for no trigger
-/// Returns: {HSHotkeyModal} A modal object with bind(), enter(), exit(), destroy() methods, isActive property, and onEnter/onExit callbacks
-/// Example:
-/// ```js
-/// const m = hs.hotkey.createModal(['cmd'], 'h')
-/// m.bind(['shift'], 'j', () => console.log('shift-j pressed'))
-/// m.onEnter = () => console.log('modal entered')
-/// m.onExit  = () => console.log('modal exited')
-/// m.bind([], 'escape', () => m.exit())
-/// ```
+/**
+ * Create a new modal hotkey group, optionally entered via a trigger key combination
+ * @param mods - Modifier keys for the trigger hotkey (e.g. ["cmd", "shift"]), or an empty array for no trigger
+ * @param key - Key name for the trigger hotkey (e.g. "h"), or an empty string for no trigger
+ * @returns {HSHotkeyModal} A modal object with bind(), enter(), exit(), destroy() methods, isActive property, and onEnter/onExit callbacks
+ * @example
+ * ```js
+ * const m = hs.hotkey.createModal(['cmd'], 'h')
+ * m.bind(['shift'], 'j', () => console.log('shift-j pressed'))
+ * m.onEnter = () => console.log('modal entered')
+ * m.onExit  = () => console.log('modal exited')
+ * m.bind([], 'escape', () => m.exit())
+ * ```
+ */
 hs.hotkey.createModal = function(mods, key) {
     const modal = new HSHotkeyModal();
 
@@ -131,16 +133,17 @@ hs.hotkey.createModal = function(mods, key) {
     return modal;
 };
 
-/// Create and enable a hotkey that, while held down, displays a list of all currently
-/// enabled hotkeys (and their messages, if any) as an on-screen toast.
-/// Parameters:
-///  - mods: Modifier keys for the trigger hotkey (e.g. ["cmd", "shift"])
-///  - key: Key name for the trigger hotkey (e.g. "/")
-/// Returns: A hotkey object
-/// Example:
-/// ```js
-/// hs.hotkey.showHotkeys(["cmd","shift"], "/")
-/// ```
+/**
+ * Create and enable a hotkey that, while held down, displays a list of all currently
+ * enabled hotkeys (and their messages, if any) as an on-screen toast.
+ * @param mods - Modifier keys for the trigger hotkey (e.g. ["cmd", "shift"])
+ * @param key - Key name for the trigger hotkey (e.g. "/")
+ * @returns A hotkey object
+ * @example
+ * ```js
+ * hs.hotkey.showHotkeys(["cmd","shift"], "/")
+ * ```
+ */
 hs.hotkey.showHotkeys = function(mods, key) {
     let alert = null;
     return hs.hotkey.bind(mods, key, () => {

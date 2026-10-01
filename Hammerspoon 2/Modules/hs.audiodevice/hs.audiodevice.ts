@@ -19,42 +19,45 @@ hs.audiodevice._watcherEmitter = new LazyWatcherEmitter("hs.audiodevice", functi
     hs.audiodevice._removeWatcher();
 });
 
-/// Register a listener for a named system-level audio configuration event.
-/// Parameters:
-///  - event: {"dOut" | "dIn" | "dSErr" | "dev+" | "dev-"} The event to listen for
-///  - listener: {() => void} Called when the event occurs
-/// Example:
-/// ```js
-/// hs.audiodevice.on('dOut', () => console.log("Default output changed"))
-/// hs.audiodevice.on('dev+', () => console.log("A device was added"))
-/// ```
+/**
+ * Register a listener for a named system-level audio configuration event.
+ * @param {"dOut" | "dIn" | "dSErr" | "dev+" | "dev-"} event - The event to listen for
+ * @param {() => void} listener - Called when the event occurs
+ * @example
+ * ```js
+ * hs.audiodevice.on('dOut', () => console.log("Default output changed"))
+ * hs.audiodevice.on('dev+', () => console.log("A device was added"))
+ * ```
+ */
 hs.audiodevice.on = function(event, listener) {
     hs.audiodevice._watcherEmitter.on(event, listener);
 };
 
-/// Remove a previously registered system-level audio event listener.
-/// Parameters:
-///  - event: {"dOut" | "dIn" | "dSErr" | "dev+" | "dev-"} The event the listener was registered for
-///  - listener: {() => void} The function originally passed to `on`
-/// Example:
-/// ```js
-/// const onDefaultOutChange = () => console.log("changed")
-/// hs.audiodevice.on('dOut', onDefaultOutChange)
-/// // later…
-/// hs.audiodevice.off('dOut', onDefaultOutChange)
-/// ```
+/**
+ * Remove a previously registered system-level audio event listener.
+ * @param {"dOut" | "dIn" | "dSErr" | "dev+" | "dev-"} event - The event the listener was registered for
+ * @param {() => void} listener - The function originally passed to `on`
+ * @example
+ * ```js
+ * const onDefaultOutChange = () => console.log("changed")
+ * hs.audiodevice.on('dOut', onDefaultOutChange)
+ * // later…
+ * hs.audiodevice.off('dOut', onDefaultOutChange)
+ * ```
+ */
 hs.audiodevice.off = function(event, listener) {
     hs.audiodevice._watcherEmitter.off(event, listener);
 };
 
-/// Register a listener that fires at most once for a system-level audio configuration event.
-/// Parameters:
-///  - event: {"dOut" | "dIn" | "dSErr" | "dev+" | "dev-"} The event to listen for
-///  - listener: {() => void} Called the next time a matching event occurs, then automatically removed
-/// Example:
-/// ```js
-/// hs.audiodevice.once('dev+', () => console.log("First device-added event seen"))
-/// ```
+/**
+ * Register a listener that fires at most once for a system-level audio configuration event.
+ * @param {"dOut" | "dIn" | "dSErr" | "dev+" | "dev-"} event - The event to listen for
+ * @param {() => void} listener - Called the next time a matching event occurs, then automatically removed
+ * @example
+ * ```js
+ * hs.audiodevice.once('dev+', () => console.log("First device-added event seen"))
+ * ```
+ */
 hs.audiodevice.once = function(event, listener) {
     hs.audiodevice._watcherEmitter.once(event, listener);
 };
@@ -63,7 +66,7 @@ hs.audiodevice.once = function(event, listener) {
 // made on a device. `device` is the HSAudioDevice instance; its own on/off/once methods (native
 // Swift, not JS-assigned - a per-instance object has no enhancement script to hang them on)
 // forward into this emitter.
-/// SKIP_DOCS
+/** @internal */
 hs.audiodevice._makeDeviceEmitter = function(device) {
     return new LazyWatcherEmitter("hs.audiodevice device", function() {
         const started = device._addWatcher((event) => {

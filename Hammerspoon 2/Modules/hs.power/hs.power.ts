@@ -35,42 +35,45 @@ function hsPowerEmitterFor(event) {
     return POWER_BATTERY_EVENTS.has(event) ? hs.power._batteryWatcherEmitter : hs.power._eventWatcherEmitter;
 }
 
-/// Register a listener for system power/session events, or battery state changes.
-/// Parameters:
-///  - event: {"screensDidSleep" | "screensDidWake" | "screensDidLock" | "screensDidUnlock" | "screensaverDidStart" | "screensaverDidStop" | "screensaverWillStop" | "systemWillSleep" | "systemDidWake" | "systemWillPowerOff" | "sessionDidBecomeActive" | "sessionDidResignActive" | "change"} The event to listen for. `"change"` fires whenever battery state changes; the rest are system power/session events.
-///  - listener: {() => void} Called with no arguments when the event occurs; call batteryInfo() inside a "change" listener to inspect the new battery state
-/// Example:
-/// ```js
-/// hs.power.on('systemWillSleep', () => console.log("Going to sleep"))
-/// hs.power.on('change', () => console.log("Battery now: " + hs.power.batteryInfo().percentage + "%"))
-/// ```
+/**
+ * Register a listener for system power/session events, or battery state changes.
+ * @param {"screensDidSleep" | "screensDidWake" | "screensDidLock" | "screensDidUnlock" | "screensaverDidStart" | "screensaverDidStop" | "screensaverWillStop" | "systemWillSleep" | "systemDidWake" | "systemWillPowerOff" | "sessionDidBecomeActive" | "sessionDidResignActive" | "change"} event - The event to listen for. `"change"` fires whenever battery state changes; the rest are system power/session events.
+ * @param {() => void} listener - Called with no arguments when the event occurs; call batteryInfo() inside a "change" listener to inspect the new battery state
+ * @example
+ * ```js
+ * hs.power.on('systemWillSleep', () => console.log("Going to sleep"))
+ * hs.power.on('change', () => console.log("Battery now: " + hs.power.batteryInfo().percentage + "%"))
+ * ```
+ */
 hs.power.on = function(event, listener) {
     hsPowerEmitterFor(event).on(event, listener);
 };
 
-/// Remove a previously registered hs.power listener.
-/// Parameters:
-///  - event: {"screensDidSleep" | "screensDidWake" | "screensDidLock" | "screensDidUnlock" | "screensaverDidStart" | "screensaverDidStop" | "screensaverWillStop" | "systemWillSleep" | "systemDidWake" | "systemWillPowerOff" | "sessionDidBecomeActive" | "sessionDidResignActive" | "change"} The event the listener was registered for
-///  - listener: {() => void} The function originally passed to `on`
-/// Example:
-/// ```js
-/// const onSleep = () => console.log("sleeping")
-/// hs.power.on('systemWillSleep', onSleep)
-/// // later…
-/// hs.power.off('systemWillSleep', onSleep)
-/// ```
+/**
+ * Remove a previously registered hs.power listener.
+ * @param {"screensDidSleep" | "screensDidWake" | "screensDidLock" | "screensDidUnlock" | "screensaverDidStart" | "screensaverDidStop" | "screensaverWillStop" | "systemWillSleep" | "systemDidWake" | "systemWillPowerOff" | "sessionDidBecomeActive" | "sessionDidResignActive" | "change"} event - The event the listener was registered for
+ * @param {() => void} listener - The function originally passed to `on`
+ * @example
+ * ```js
+ * const onSleep = () => console.log("sleeping")
+ * hs.power.on('systemWillSleep', onSleep)
+ * // later…
+ * hs.power.off('systemWillSleep', onSleep)
+ * ```
+ */
 hs.power.off = function(event, listener) {
     hsPowerEmitterFor(event).off(event, listener);
 };
 
-/// Register a listener that fires at most once for the given hs.power event.
-/// Parameters:
-///  - event: {"screensDidSleep" | "screensDidWake" | "screensDidLock" | "screensDidUnlock" | "screensaverDidStart" | "screensaverDidStop" | "screensaverWillStop" | "systemWillSleep" | "systemDidWake" | "systemWillPowerOff" | "sessionDidBecomeActive" | "sessionDidResignActive" | "change"} The event to listen for
-///  - listener: {() => void} Called once, then automatically removed
-/// Example:
-/// ```js
-/// hs.power.once('systemDidWake', () => console.log("Welcome back"))
-/// ```
+/**
+ * Register a listener that fires at most once for the given hs.power event.
+ * @param {"screensDidSleep" | "screensDidWake" | "screensDidLock" | "screensDidUnlock" | "screensaverDidStart" | "screensaverDidStop" | "screensaverWillStop" | "systemWillSleep" | "systemDidWake" | "systemWillPowerOff" | "sessionDidBecomeActive" | "sessionDidResignActive" | "change"} event - The event to listen for
+ * @param {() => void} listener - Called once, then automatically removed
+ * @example
+ * ```js
+ * hs.power.once('systemDidWake', () => console.log("Welcome back"))
+ * ```
+ */
 hs.power.once = function(event, listener) {
     hsPowerEmitterFor(event).once(event, listener);
 };

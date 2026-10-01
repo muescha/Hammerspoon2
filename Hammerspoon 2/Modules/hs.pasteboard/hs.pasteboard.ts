@@ -16,43 +16,46 @@ hs.pasteboard._watcherEmitter = new LazyWatcherEmitter("hs.pasteboard", function
     hs.pasteboard._stopWatcher();
 });
 
-/// Register a listener that fires whenever the pasteboard contents change.
-/// Because macOS provides no pasteboard change notification API, this is implemented by
-/// polling `changeCount` at the interval specified by `watcherInterval`.
-/// Parameters:
-///  - event: {"change"} The event to listen for (the only event this module emits)
-///  - listener: {(changeCount: number) => void} Called with the new changeCount whenever the pasteboard changes
-/// Example:
-/// ```js
-/// hs.pasteboard.on('change', count => console.log("Pasteboard changed:", count))
-/// ```
+/**
+ * Register a listener that fires whenever the pasteboard contents change.
+ * Because macOS provides no pasteboard change notification API, this is implemented by
+ * polling `changeCount` at the interval specified by `watcherInterval`.
+ * @param {"change"} event - The event to listen for (the only event this module emits)
+ * @param {(changeCount: number) => void} listener - Called with the new changeCount whenever the pasteboard changes
+ * @example
+ * ```js
+ * hs.pasteboard.on('change', count => console.log("Pasteboard changed:", count))
+ * ```
+ */
 hs.pasteboard.on = function(event, listener) {
     hs.pasteboard._watcherEmitter.on(event, listener);
 };
 
-/// Remove a previously registered pasteboard change listener.
-/// Parameters:
-///  - event: {"change"} The event the listener was registered for
-///  - listener: {(changeCount: number) => void} The function originally passed to `on`
-/// Example:
-/// ```js
-/// const onChange = count => console.log(count)
-/// hs.pasteboard.on('change', onChange)
-/// // later…
-/// hs.pasteboard.off('change', onChange)
-/// ```
+/**
+ * Remove a previously registered pasteboard change listener.
+ * @param {"change"} event - The event the listener was registered for
+ * @param {(changeCount: number) => void} listener - The function originally passed to `on`
+ * @example
+ * ```js
+ * const onChange = count => console.log(count)
+ * hs.pasteboard.on('change', onChange)
+ * // later…
+ * hs.pasteboard.off('change', onChange)
+ * ```
+ */
 hs.pasteboard.off = function(event, listener) {
     hs.pasteboard._watcherEmitter.off(event, listener);
 };
 
-/// Register a listener that fires at most once, the next time the pasteboard contents change.
-/// Parameters:
-///  - event: {"change"} The event to listen for
-///  - listener: {(changeCount: number) => void} Called once, then automatically removed
-/// Example:
-/// ```js
-/// hs.pasteboard.once('change', count => console.log("First change:", count))
-/// ```
+/**
+ * Register a listener that fires at most once, the next time the pasteboard contents change.
+ * @param {"change"} event - The event to listen for
+ * @param {(changeCount: number) => void} listener - Called once, then automatically removed
+ * @example
+ * ```js
+ * hs.pasteboard.once('change', count => console.log("First change:", count))
+ * ```
+ */
 hs.pasteboard.once = function(event, listener) {
     hs.pasteboard._watcherEmitter.once(event, listener);
 };

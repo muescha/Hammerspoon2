@@ -10,18 +10,18 @@
 // Predicate-based timers
 // These are stored as Swift-retained JSValue properties on HSTimerModule to prevent garbage collection.
 
-/// Repeat a function/lambda until a given predicate function/lambda returns true
-/// Parameters:
-///  - predicateFn: A function/lambda to test if the timer should continue. Return True to end the timer, False to continue it
-///  - actionFn: A function/lambda to call until the predicateFn returns true
-///  - checkInterval: How often, in seconds, to call actionFn
-/// Returns:
-///  - {HSTimer} The HSTimer object driving this loop
-/// Example:
-/// ```js
-/// let count = 0
-/// hs.timer.doUntil(() => count >= 3, () => { count++; console.log(count) }, 1)
-/// ```
+/**
+ * Repeat a function/lambda until a given predicate function/lambda returns true
+ * @param predicateFn - A function/lambda to test if the timer should continue. Return True to end the timer, False to continue it
+ * @param actionFn - A function/lambda to call until the predicateFn returns true
+ * @param checkInterval - How often, in seconds, to call actionFn
+ * @returns {HSTimer} The HSTimer object driving this loop
+ * @example
+ * ```js
+ * let count = 0
+ * hs.timer.doUntil(() => count >= 3, () => { count++; console.log(count) }, 1)
+ * ```
+ */
 hs.timer.doUntil = function(predicateFn, actionFn, checkInterval) {
     if (typeof predicateFn !== 'function') {
         throw new Error("hs.timer.doUntil(): predicate must be a function");
@@ -44,18 +44,18 @@ hs.timer.doUntil = function(predicateFn, actionFn, checkInterval) {
     return timer.start();
 };
 
-/// Repeat a function/lambda while a given predicate function/lambda returns true
-/// Parameters:
-///  - predicateFn: A function/lambda to test if the timer should continue. Return True to continue the timer, False to end it
-///  - actionFn: A function/lambda to call while the predicateFn returns true
-///  - checkInterval: How often, in seconds, to call actionFn
-/// Returns:
-///  - {HSTimer} The HSTimer object driving this loop
-/// Example:
-/// ```js
-/// let count = 0
-/// hs.timer.doWhile(() => count < 3, () => { count++; console.log(count) }, 1)
-/// ```
+/**
+ * Repeat a function/lambda while a given predicate function/lambda returns true
+ * @param predicateFn - A function/lambda to test if the timer should continue. Return True to continue the timer, False to end it
+ * @param actionFn - A function/lambda to call while the predicateFn returns true
+ * @param checkInterval - How often, in seconds, to call actionFn
+ * @returns {HSTimer} The HSTimer object driving this loop
+ * @example
+ * ```js
+ * let count = 0
+ * hs.timer.doWhile(() => count < 3, () => { count++; console.log(count) }, 1)
+ * ```
+ */
 hs.timer.doWhile = function(predicateFn, actionFn, checkInterval) {
     if (typeof predicateFn !== 'function') {
         throw new Error("hs.timer.doWhile(): predicate must be a function");
@@ -77,13 +77,13 @@ hs.timer.doWhile = function(predicateFn, actionFn, checkInterval) {
     return timer.start();
 };
 
-/// Wait to call a function/lambda until a given predicate function/lambda returns true
-/// Parameters:
-///  - predicateFn: A function/lambda to test if the actionFn should be called. Return True to call the actionFn, False to continue waiting
-///  - actionFn: A function/lambda to call when the predicateFn returns true. This will only be called once and then the timer will stop.
-///  - checkInterval: How often, in seconds, to call predicateFn
-/// Returns:
-///  - {HSTimer} The HSTimer object driving this loop
+/**
+ * Wait to call a function/lambda until a given predicate function/lambda returns true
+ * @param predicateFn - A function/lambda to test if the actionFn should be called. Return True to call the actionFn, False to continue waiting
+ * @param actionFn - A function/lambda to call when the predicateFn returns true. This will only be called once and then the timer will stop.
+ * @param checkInterval - How often, in seconds, to call predicateFn
+ * @returns {HSTimer} The HSTimer object driving this loop
+ */
 hs.timer.waitUntil = function(predicateFn, actionFn, checkInterval) {
     if (typeof predicateFn !== 'function') {
         throw new Error("hs.timer.waitUntil(): predicate must be a function");
@@ -104,13 +104,13 @@ hs.timer.waitUntil = function(predicateFn, actionFn, checkInterval) {
     return timer.start();
 };
 
-/// Wait to call a function/lambda until a given predicate function/lambda returns false
-/// Parameters:
-///  - predicateFn: A function/lambda to test if the actionFn should be called. Return False to call the actionFn, True to continue waiting
-///  - actionFn: A function/lambda to call when the predicateFn returns False. This will only be called once and then the timer will stop.
-///  - checkInterval: How often, in seconds, to call predicateFn
-/// Returns:
-///  - {HSTimer} The HSTimer object driving this loop
+/**
+ * Wait to call a function/lambda until a given predicate function/lambda returns false
+ * @param predicateFn - A function/lambda to test if the actionFn should be called. Return False to call the actionFn, True to continue waiting
+ * @param actionFn - A function/lambda to call when the predicateFn returns False. This will only be called once and then the timer will stop.
+ * @param checkInterval - How often, in seconds, to call predicateFn
+ * @returns {HSTimer} The HSTimer object driving this loop
+ */
 hs.timer.waitWhile = function(predicateFn, actionFn, checkInterval) {
     if (typeof predicateFn !== 'function') {
         throw new Error("hs.timer.waitWhile(): predicate must be a function");

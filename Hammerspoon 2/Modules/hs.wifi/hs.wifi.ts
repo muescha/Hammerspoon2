@@ -18,45 +18,48 @@ hs.wifi._watcherEmitter = new KeyedLazyWatcherEmitter("hs.wifi", function(event)
     hs.wifi._removeWatcher(event);
 });
 
-/// Register a listener for a Wi-Fi interface event.
-/// Info keys by event:
-///  - `"ssidChange"`, `"bssidChange"`, `"countryCodeChange"`, `"linkChange"`, `"modeChange"`, `"powerChange"`, `"scanCacheUpdated"`: `interface: string`
-///  - `"linkQualityChange"`: `interface: string`, `rssi: number`, `transmitRate: number`
-/// Parameters:
-///  - event: {"ssidChange" | "bssidChange" | "countryCodeChange" | "linkChange" | "linkQualityChange" | "modeChange" | "powerChange" | "scanCacheUpdated"} The event to listen for
-///  - listener: {(info: Record<string, any>) => void} Called with an info dictionary describing the event; see the keys listed above
-/// Example:
-/// ```js
-/// hs.wifi.on('ssidChange', info => console.log("SSID changed on " + info.interface))
-/// hs.wifi.on('linkQualityChange', info => console.log(info.interface + ": " + info.rssi + " dBm"))
-/// ```
+/**
+ * Register a listener for a Wi-Fi interface event.
+ * Info keys by event:
+ *  - `"ssidChange"`, `"bssidChange"`, `"countryCodeChange"`, `"linkChange"`, `"modeChange"`, `"powerChange"`, `"scanCacheUpdated"`: `interface: string`
+ *  - `"linkQualityChange"`: `interface: string`, `rssi: number`, `transmitRate: number`
+ * @param {"ssidChange" | "bssidChange" | "countryCodeChange" | "linkChange" | "linkQualityChange" | "modeChange" | "powerChange" | "scanCacheUpdated"} event - The event to listen for
+ * @param {(info: Record<string, any>) => void} listener - Called with an info dictionary describing the event; see the keys listed above
+ * @example
+ * ```js
+ * hs.wifi.on('ssidChange', info => console.log("SSID changed on " + info.interface))
+ * hs.wifi.on('linkQualityChange', info => console.log(info.interface + ": " + info.rssi + " dBm"))
+ * ```
+ */
 hs.wifi.on = function(event, listener) {
     hs.wifi._watcherEmitter.on(event, listener);
 };
 
-/// Remove a previously registered Wi-Fi event listener.
-/// Parameters:
-///  - event: {"ssidChange" | "bssidChange" | "countryCodeChange" | "linkChange" | "linkQualityChange" | "modeChange" | "powerChange" | "scanCacheUpdated"} The event the listener was registered for
-///  - listener: {(info: Record<string, any>) => void} The function originally passed to `on`
-/// Example:
-/// ```js
-/// const onSsidChange = info => console.log(info)
-/// hs.wifi.on('ssidChange', onSsidChange)
-/// // later…
-/// hs.wifi.off('ssidChange', onSsidChange)
-/// ```
+/**
+ * Remove a previously registered Wi-Fi event listener.
+ * @param {"ssidChange" | "bssidChange" | "countryCodeChange" | "linkChange" | "linkQualityChange" | "modeChange" | "powerChange" | "scanCacheUpdated"} event - The event the listener was registered for
+ * @param {(info: Record<string, any>) => void} listener - The function originally passed to `on`
+ * @example
+ * ```js
+ * const onSsidChange = info => console.log(info)
+ * hs.wifi.on('ssidChange', onSsidChange)
+ * // later…
+ * hs.wifi.off('ssidChange', onSsidChange)
+ * ```
+ */
 hs.wifi.off = function(event, listener) {
     hs.wifi._watcherEmitter.off(event, listener);
 };
 
-/// Register a listener that fires at most once for a Wi-Fi interface event.
-/// Parameters:
-///  - event: {"ssidChange" | "bssidChange" | "countryCodeChange" | "linkChange" | "linkQualityChange" | "modeChange" | "powerChange" | "scanCacheUpdated"} The event to listen for
-///  - listener: {(info: Record<string, any>) => void} Called once, then automatically removed
-/// Example:
-/// ```js
-/// hs.wifi.once('ssidChange', info => console.log("First SSID change: " + info.interface))
-/// ```
+/**
+ * Register a listener that fires at most once for a Wi-Fi interface event.
+ * @param {"ssidChange" | "bssidChange" | "countryCodeChange" | "linkChange" | "linkQualityChange" | "modeChange" | "powerChange" | "scanCacheUpdated"} event - The event to listen for
+ * @param {(info: Record<string, any>) => void} listener - Called once, then automatically removed
+ * @example
+ * ```js
+ * hs.wifi.once('ssidChange', info => console.log("First SSID change: " + info.interface))
+ * ```
+ */
 hs.wifi.once = function(event, listener) {
     hs.wifi._watcherEmitter.once(event, listener);
 };
