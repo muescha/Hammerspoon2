@@ -401,10 +401,11 @@ private nonisolated struct APICompletionData {
         self.returnTypes  = retTypes
     }
 
-    /// Files from `*Module.swift` or `.js` stubs are module-level; everything else is instance-level.
+    /// Files from `*Module.swift` or JS enhancements (`hs.<mod>.ts`, formerly `.js`) are
+    /// module-level; everything else is instance-level.
     private static func isModuleLevel(_ filePath: String) -> Bool {
         let filename = URL(fileURLWithPath: filePath).lastPathComponent
-        return filename.hasSuffix("Module.swift") || filename.hasSuffix(".js")
+        return filename.hasSuffix("Module.swift") || filename.hasSuffix(".ts") || filename.hasSuffix(".js")
     }
 
     /// `"…/HSScreen.swift"` → `"HSScreen"`.

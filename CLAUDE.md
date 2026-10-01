@@ -50,7 +50,7 @@ Every module follows this structure:
 1. **API protocol** — `@objc protocol HSFooModuleAPI: JSExport` declares all JS-visible methods/properties with `/// doc` comments and `- Example:` blocks.
 2. **Implementation class** — `@objc class HSFooModule: NSObject, HSModuleAPI, HSFooModuleAPI` implements both protocols. Required: `var name = "hs.foo"`, `override required init()`, `func shutdown()`.
 3. **Registration** — Add a `@objc var foo: HSFooModule` computed property to `ModuleRoot` (`Engine/ModuleRoot.swift`) that calls `getOrCreate(name:type:)`.
-4. **Optional JS enhancement** — A file named `hs.foo.js` (added to the app bundle) is auto-loaded by `getOrCreate` after the Swift module initializes, extending the module with JavaScript convenience functions.
+4. **Optional JS enhancement** — A file named `hs.foo.ts` next to the module, written as `namespace hs.foo { export function … }`. The build (`scripts/generate-docs-if-needed.sh` → `npm run docs:generate`) compiles it with `tsc` (`tsconfig.enhancements.json`) to `hs.foo.js`, copies that into the app bundle, and `getOrCreate` auto-loads it after the Swift module initializes. Every exported name needs a matching pre-declared `@objc var` storage slot in the Swift protocol (see issue #185).
 
 Use the `/HSModule` skill when creating or reviewing modules.
 

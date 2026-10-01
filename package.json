@@ -5,16 +5,20 @@
   "private": true,
   "scripts": {
     "docs:extract": "node scripts/extract-docs.js",
-    "docs:generate": "npm run docs:extract && npm run docs:html && npm run docs:typescript && npm run docs:tshtml",
+    "docs:generate": "npm run docs:extract && npm run docs:html && npm run docs:dtsgen && npm run docs:enhancements && npm run docs:merge && npm run docs:tshtml && npm run docs:apijson",
     "docs:html": "node scripts/generate-html.js",
-    "docs:tshtml": "npx typedoc --tsconfig docs/tsconfig.docs.json",
+    "docs:dtsgen": "node scripts/enhancement-exports.js build/generated/enhancement-exports.json && swift build --package-path tools/dtsgen --quiet && tools/dtsgen/.build/debug/dtsgen --repo . --out build/generated/dts --exports build/generated/enhancement-exports.json",
+    "docs:enhancements": "rm -rf build/generated/enhancements && tsc -p tsconfig.enhancements.json",
+    "docs:merge": "node scripts/merge-dts.js",
+    "docs:tshtml": "typedoc --tsconfig docs/tsconfig.docs.json",
     "docs:typescript": "node scripts/generate-typescript.js",
     "docs:coverage": "node scripts/docs-coverage.js",
     "docs:test": "bash scripts/test-docs.sh",
-    "docs:clean": "rm -rf docs/json docs/js docs/ts docs/api.json docs/hammerspoon.d.ts",
+    "docs:clean": "rm -rf docs/json docs/js docs/ts docs/api.json docs/hammerspoon.d.ts build/generated",
     "docs:diff": "bash scripts/docs-diff.sh",
     "docs:api-diff": "node scripts/api-diff.js",
-    "docs:api-diff:test": "node scripts/api-diff.test.js"
+    "docs:api-diff:test": "node scripts/api-diff.test.js",
+    "docs:apijson": "node scripts/typedoc-to-api-json.js"
   },
   "keywords": [
     "hammerspoon",
@@ -26,7 +30,8 @@
     "@highlightjs/cdn-assets": "^11.11.1",
     "highlight.js": "^11.11.1",
     "marked": "^17.0.1",
-    "nunjucks": "^3.2.4"
+    "nunjucks": "^3.2.4",
+    "typescript": "^6.0.3"
   },
   "dependencies": {
     "typedoc": "^0.28.19"

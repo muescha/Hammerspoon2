@@ -552,7 +552,7 @@ function loadAllowlist(file) {
     const entries = Array.isArray(data) ? data : data.allow || [];
     return entries.map((e, i) => {
         if (!e.reason) throw new Error(`${file}: Eintrag ${i} hat keine "reason"`);
-        return { ...e, _fqn: globToRegExp(e.fqn || '*') };
+        return { ...e, _fqn: globToRegExp(e.fqn || '*'), _aspect: e.aspect ? globToRegExp(e.aspect) : null };
     });
 }
 
@@ -562,7 +562,7 @@ function applyAllowlist(diffs, allowlist) {
         const hit = allowlist.findIndex(a =>
             a._fqn.test(d.fqn)
             && (!a.class || a.class === d.class)
-            && (!a.aspect || a.aspect === d.aspect)
+            && (!a._aspect || a._aspect.test(d.aspect))
             && (a.old === undefined || a.old === d.old)
             && (a.new === undefined || a.new === d.new));
         if (hit >= 0) {
@@ -570,7 +570,7 @@ function applyAllowlist(diffs, allowlist) {
             used.add(hit);
         }
     }
-    return allowlist.filter((_, i) => !used.has(i)).map(({ _fqn, ...rest }) => rest);
+    return allowlist.filter((_, i) => !used.has(i)).map(({ _fqn, _aspect, ...rest }) => rest);
 }
 
 // ---------------------------------------------------------------------------

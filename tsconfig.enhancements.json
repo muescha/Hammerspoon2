@@ -1,0 +1,22 @@
+{
+  "//": "Compiles the JavaScript enhancements (Hammerspoon 2/Modules/<mod>/hs.<mod>.ts) to the hs.<mod>.js that JavaScriptCore loads, and emits their declarations for docs/hammerspoon.d.ts. Run via `npm run docs:enhancements`; the Swift declarations come from tools/dtsgen.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "stripInternal": true,
+    "newLine": "lf",
+    "rootDir": "Hammerspoon 2/Modules",
+    "outDir": "build/generated/enhancements/js",
+    "declarationDir": "build/generated/enhancements/dts"
+  },
+  "files": [
+    "build/generated/dts/swift.d.ts",
+    "build/generated/dts/swift.internal.d.ts",
+    "Hammerspoon 2/Engine/engine.d.ts"
+  ],
+  "include": ["Hammerspoon 2/Modules/*/hs.*.ts"]
+}

@@ -1,11 +1,14 @@
 {
   "files": ["hammerspoon.d.ts"],
   "compilerOptions": {
-      "lib": ["ES2025"]
+      "lib": ["ES2025"],
+      "types": []
   },
   "typedocOptions": {
     "entryPoints": ["hammerspoon.d.ts"],
     "out": "ts/html",
-    "disableSources": true
+    "json": "../build/generated/typedoc.json",
+    "disableSources": true,
+    "excludeInternal": true
   }
 }

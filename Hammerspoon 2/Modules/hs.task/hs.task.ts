@@ -1,13 +1,13 @@
-/**
- * hs.task JavaScript enhancements
- * Provides a modern async/await API for running external processes
- */
+// hs.task JavaScript enhancements
+// Provides a modern async/await API for running external processes
 
 "use strict";
 
 namespace hs.task {
-    type StreamCallback = (stream: string, data: string) => void;
-    type TerminationCallback = (exitCode: number, exitReason: string) => void;
+    /** Receives a task's output as it arrives; `stream` is "stdout" or "stderr". */
+    export type StreamCallback = (stream: string, data: string) => void;
+    /** Called once a task has ended, with its exit code and the reason it ended (e.g. "exit"). */
+    export type TerminationCallback = (exitCode: number, exitReason: string) => void;
 
     /** The result a task's promise resolves (exit code 0) or rejects (otherwise) with. */
     export interface TaskResult {

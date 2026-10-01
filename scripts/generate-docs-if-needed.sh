@@ -1,21 +1,56 @@
 #!/bin/bash
 # Regenerates docs/api.json, docs/hammerspoon.d.ts, docs/js and docs/ts from
-# the /// doc comments in source, but only when something they depend on has
-# changed. This is run as an Xcode Run Script build phase on the
-# "Hammerspoon 2" target, before Copy Bundle Resources, so the generated docs
-# that get bundled into the app never need to be committed to git.
+# the Swift sources (tools/dtsgen) and the TypeScript enhancements, but only
+# when something they depend on has changed. This is run as an Xcode Run Script
+# build phase on the "Hammerspoon 2" target, before Copy Bundle Resources, so
+# the generated docs that get bundled into the app never need to be committed
+# to git.
+#
+# The same `npm run docs:generate` also compiles the JavaScript enhancements
+# (Modules/<mod>/hs.<mod>.ts -> hs.<mod>.js). Unlike the docs these are runtime
+# code: the script copies them into the app bundle on every build, and a build
+# without them fails (Debug builds may reuse an earlier compilation).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 # Xcode Run Script phases use a minimal PATH; add the common places Node gets
-# installed (Homebrew) so `npm` can be found.
+# installed (Homebrew, then the newest mise install) so `npm` can be found.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if ! command -v npm >/dev/null 2>&1 || ! node --version >/dev/null 2>&1; then
+    for dir in $(ls -d "$HOME"/.local/share/mise/installs/node/*/bin 2>/dev/null | sort -V -r); do
+        if "$dir/node" --version >/dev/null 2>&1; then
+            export PATH="$dir:$PATH"
+            break
+        fi
+    done
+fi
 
 # The paths that `npm run docs:generate` produces and that get bundled into
 # the app. Tracked as a list so a failed or placeholder generation can be
 # cleaned up without leaving any of them looking like current output.
-GENERATED_PATHS=(docs/api.json docs/hammerspoon.d.ts docs/js/html docs/ts/html)
+GENERATED_PATHS=(docs/api.json docs/hammerspoon.d.ts docs/js/html docs/ts/html build/generated)
+
+# tsc output for the JavaScript enhancements (see tsconfig.enhancements.json).
+ENHANCEMENTS_JS="build/generated/enhancements/js"
+
+# Copies the compiled enhancements to the root of the app bundle's resources,
+# where ModuleRoot.getOrCreate() looks up hs.<mod>.js. Outside Xcode (no
+# TARGET_BUILD_DIR) there is no bundle to copy into.
+install_enhancements() {
+    local count
+    count=$(find "$ENHANCEMENTS_JS" -name 'hs.*.js' 2>/dev/null | wc -l | tr -d ' ')
+    if [ "$count" -eq 0 ]; then
+        echo "${BASH_SOURCE[0]}:${LINENO}: error: no compiled JavaScript enhancements in $ENHANCEMENTS_JS; they are built from Modules/*/hs.*.ts by 'npm run docs:generate', which needs Node.js." >&2
+        exit 1
+    fi
+    if [ -n "${TARGET_BUILD_DIR:-}" ] && [ -n "${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" ]; then
+        local dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+        mkdir -p "$dest"
+        find "$ENHANCEMENTS_JS" -name 'hs.*.js' -exec cp {} "$dest/" \;
+        echo "Installed $count JavaScript enhancements into $dest"
+    fi
+}
 
 # Marks output written by the placeholder fallback below, so that once real
 # documentation can be generated again the next build always regenerates for
@@ -43,6 +78,9 @@ fail_or_use_placeholder() {
     [ -f docs/js/html/index.html ] || : > docs/js/html/index.html
     [ -f docs/ts/html/index.html ] || : > docs/ts/html/index.html
     : > "$PLACEHOLDER_MARKER"
+    # The enhancements are runtime code, not docs: reuse an earlier
+    # compilation if there is one, otherwise fail.
+    install_enhancements
     exit 0
 }
 
@@ -65,18 +103,22 @@ NEEDS_GENERATE=0
 # staleness check below and regenerates unconditionally.
 if [ "${CONFIGURATION:-}" = "Release" ]; then
     NEEDS_GENERATE=1
-elif [ ! -f "$STAMP" ] || [ ! -d docs/js/html ] || [ ! -d docs/ts/html ] || [ -f "$PLACEHOLDER_MARKER" ]; then
+elif [ ! -f "$STAMP" ] || [ ! -d docs/js/html ] || [ ! -d docs/ts/html ] || [ ! -d "$ENHANCEMENTS_JS" ] || [ -f "$PLACEHOLDER_MARKER" ]; then
     NEEDS_GENERATE=1
-elif find "Hammerspoon 2" scripts docs/*.md docs/tsconfig.docs.json package.json \
-        \( -name "*.swift" -o -name "*.js" -o -name "*.md" -o -name "*.njk" -o -name "*.css" \
-           -o -name "package.json" -o -name "tsconfig.docs.json" \) \
+elif find "Hammerspoon 2" scripts tools/dtsgen/Sources tools/dtsgen/Package.swift docs/*.md \
+          docs/tsconfig.docs.json tsconfig.enhancements.json package.json \
+        \( -name "*.swift" -o -name "*.js" -o -name "*.ts" -o -name "*.md" -o -name "*.njk" -o -name "*.css" \
+           -o -name "package.json" -o -name "tsconfig.*.json" -o -name "Package.swift" \) \
         -newer "$STAMP" -print -quit | grep -q .; then
     NEEDS_GENERATE=1
 fi
 
 if [ "$NEEDS_GENERATE" -eq 1 ]; then
     echo "Documentation is stale or missing, regenerating..."
-    if ! npm run docs:generate; then
+    # Run with a clean environment: Xcode's build settings (SDKROOT, ...) leak
+    # into `swift build` for tools/dtsgen and can break it.
+    if ! env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" \
+            npm run docs:generate; then
         # api.json lands before the HTML/TypeScript steps run, so a failure
         # partway through can otherwise leave a fresh-looking api.json next
         # to stale js/ts output that a later build would trust as current.
@@ -90,3 +132,5 @@ if [ "$NEEDS_GENERATE" -eq 1 ]; then
 else
     echo "Documentation is up to date, skipping generation."
 fi
+
+install_enhancements

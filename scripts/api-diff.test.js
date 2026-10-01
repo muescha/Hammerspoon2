@@ -3,13 +3,14 @@
 /**
  * Self-test for scripts/api-diff.js (K1).
  *
- *  1. old vs old (the real generated docs/hammerspoon.d.ts) must yield 0 deviations.
- *  2. Targeted manipulations of that file must each be detected with the right class.
+ *  1. old vs old must yield 0 deviations (fixture, plus a full .d.ts if present).
+ *  2. Targeted manipulations of a fixed pre-AST excerpt (scripts/fixtures/api-diff-base.d.ts)
+ *     must each be detected with the right class.
  *  3. Synthetic fixtures cover what the current .d.ts doesn't contain (@example, @see)
  *     and the normalisation that must NOT be reported (union order, Array<T>).
  *  4. The allowlist marks matching deviations and reports unused entries.
  *
- * Usage: node scripts/api-diff.test.js [path/to/hammerspoon.d.ts]
+ * Usage: node scripts/api-diff.test.js [path/to/hammerspoon.d.ts for the extra old-vs-old check]
  */
 
 const fs = require('fs');
@@ -17,12 +18,13 @@ const path = require('path');
 const assert = require('assert');
 const { buildModel, diffModels, applyAllowlist } = require('./api-diff');
 
-const dtsPath = process.argv[2] || path.join(__dirname, '..', 'docs', 'hammerspoon.d.ts');
-if (!fs.existsSync(dtsPath)) {
-    console.error(`${dtsPath} fehlt – zuerst \`npm run docs:generate\` ausführen.`);
-    process.exit(2);
-}
-const original = fs.readFileSync(dtsPath, 'utf8');
+// The manipulations below target a fixed excerpt of the pre-AST .d.ts, so the
+// self-test does not depend on what the current pipeline generates.
+const fixturePath = path.join(__dirname, 'fixtures', 'api-diff-base.d.ts');
+const original = fs.readFileSync(fixturePath, 'utf8');
+// "old vs old" additionally runs on a full generated file when one is available.
+const fullPath = process.argv[2] || path.join(__dirname, '..', 'docs', 'hammerspoon.d.ts');
+const full = fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : null;
 
 let passed = 0;
 let failed = 0;
@@ -54,13 +56,19 @@ function expectDiff(diffs, fqn, cls, aspect) {
     return hit;
 }
 
-console.log(`api-diff Selbsttest gegen ${path.relative(process.cwd(), dtsPath)}`);
+console.log(`api-diff Selbsttest (Fixture ${path.relative(process.cwd(), fixturePath)})`);
 
 console.log('\n1. alt gegen alt');
-test('0 Abweichungen', () => {
+test('Fixture: 0 Abweichungen', () => {
     const diffs = diff(original, original);
     assert.strictEqual(diffs.length, 0, diffs.slice(0, 5).map(d => `${d.fqn} ${d.class}`).join('\n'));
 });
+if (full) {
+    test(`${path.relative(process.cwd(), fullPath)}: 0 Abweichungen`, () => {
+        const diffs = diff(full, full);
+        assert.strictEqual(diffs.length, 0, diffs.slice(0, 5).map(d => `${d.fqn} ${d.class}`).join('\n'));
+    });
+}
 
 console.log('\n2. Manipulationen der echten .d.ts');
 const mutations = [
@@ -258,7 +266,7 @@ test('Treffer wird markiert, unbenutzter Eintrag gemeldet', () => {
     const allow = [
         { fqn: 'hs.demo.*', class: 'type-changed', reason: 'nie null' },
         { fqn: 'hs.nothing', reason: 'unbenutzt' },
-    ].map(a => ({ ...a, _fqn: new RegExp('^' + a.fqn.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$') }));
+    ].map(a => ({ ...a, _fqn: new RegExp('^' + a.fqn.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$'), _aspect: null }));
     const unused = applyAllowlist(diffs, allow);
     const d = expectDiff(diffs, 'hs.demo.thing', 'type-changed', 'returns');
     assert.strictEqual(d.allowed, 'nie null');

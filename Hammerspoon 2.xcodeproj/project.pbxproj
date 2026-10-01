@@ -111,6 +111,23 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Modules/hs.midi_/README_FOLDER_NAME.md,
+				Modules/hs.application/hs.application.ts,
+				Modules/hs.audiodevice/hs.audiodevice.ts,
+				Modules/hs.ax/hs.ax.ts,
+				Modules/hs.camera/hs.camera.ts,
+				Modules/hs.hotkey/hs.hotkey.ts,
+				Modules/hs.keycodes/hs.keycodes.ts,
+				Modules/hs.locale/hs.locale.ts,
+				Modules/hs.pasteboard/hs.pasteboard.ts,
+				Modules/hs.power/hs.power.ts,
+				Modules/hs.screen/hs.screen.ts,
+				Modules/hs.serial/hs.serial.ts,
+				Modules/hs.streamdeck/hs.streamdeck.ts,
+				Modules/hs.task/hs.task.ts,
+				Modules/hs.timer/hs.timer.ts,
+				Modules/hs.usb/hs.usb.ts,
+				Modules/hs.userdefaults/hs.userdefaults.ts,
+				Modules/hs.window/hs.window.ts,
 			);
 			target = 4F5641822E8333830099EB4C /* Hammerspoon 2 */;
 		};
@@ -502,7 +519,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "TAGS=\"TODO:|FIXME:\"\nERRORTAG=\"ERROR:\"\nfind \"${SRCROOT}\" \\( -name \"*.h\" -or -name \"*.m\" -or -name \"*.swift\" \\) -print0 | xargs -0 egrep --with-filename --line-number --only-matching \"($TAGS).*\\$|($ERRORTAG).*\\$\" | perl -p -e \"s/($TAGS)/ warning: \\$1/\" | perl -p -e \"s/($ERRORTAG)/ error: \\$1/\"\n\n\n";
+			shellScript = "TAGS=\"TODO:|FIXME:\"\nERRORTAG=\"ERROR:\"\nfind \"${SRCROOT}\" -path \"*/.build\" -prune -o \\( -name \"*.h\" -or -name \"*.m\" -or -name \"*.swift\" \\) -print0 | xargs -0 egrep --with-filename --line-number --only-matching \"($TAGS).*\\$|($ERRORTAG).*\\$\" | perl -p -e \"s/($TAGS)/ warning: \\$1/\" | perl -p -e \"s/($ERRORTAG)/ error: \\$1/\"\n\n\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
