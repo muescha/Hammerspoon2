@@ -51,3 +51,6 @@ docs/.placeholder-docs
 .claude/settings.local.json
 
 default.profraw
+
+# Output of scripts/docs-diff.sh (both generated doc sides + report.html)
+docs-diff/
