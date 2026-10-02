@@ -105,7 +105,10 @@ import JavaScriptCore
             AKWarning("hs.docs.show: documentation not bundled")
             return
         }
-        let htmlFile = moduleName.flatMap { ["undefined", "null", ""].contains($0) ? nil : "\($0).html" } ?? "index.html"
+        // The TypeDoc site (ts/html) puts namespace pages under modules/, the
+        // old js/html site at the top level. Unknown names open the index.
+        let moduleFile = moduleName.flatMap { ["undefined", "null", ""].contains($0) ? nil : showTS ? "modules/\($0).html" : "\($0).html" }
+        let htmlFile = moduleFile.flatMap { FileManager.default.fileExists(atPath: "\(basePath)/\($0)") ? $0 : nil } ?? "index.html"
         // Percent-encode the filename to handle any special characters in moduleName,
         // then pass via a JS variable to avoid string-literal injection entirely.
         let encodedFile = htmlFile.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "index.html"
