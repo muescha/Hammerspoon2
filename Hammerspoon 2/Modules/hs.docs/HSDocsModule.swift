@@ -14,19 +14,19 @@ import JavaScriptCore
 ///
 /// Browse and query the Hammerspoon 2 API documentation from within the app.
 ///
-/// `hs.docs.show()` opens an `hs.ui.webview` window with the JS or TypeScript docs.
+/// `hs.docs.show()` opens an `hs.ui.webview` window with the TypeScript (TypeDoc) docs, or the legacy JS docs.
 /// `hs.docs.get()` returns formatted plain-text documentation from the bundled `api.json`.
 @objc protocol HSDocsModuleAPI: JSExport {
     /// Open the Hammerspoon 2 API documentation in a new window
     /// - Parameter moduleName?: Optional module to navigate to directly (e.g. `"hs.application"`). Omit to open the index page.
-    /// - Parameter showTS?: Pass `true` to show TypeScript docs instead of JS docs
+    /// - Parameter showTS?: {boolean} Omit or pass `true` for the TypeScript (TypeDoc) docs, `false` for the legacy JS docs
     /// - Example:
     /// ```js
     /// hs.docs.show()
     /// hs.docs.show("hs.application")
-    /// hs.docs.show("hs.application", true)
+    /// hs.docs.show("hs.application", false)
     /// ```
-    @objc func show(_ moduleName: String?, _ showTS: Bool)
+    @objc func show(_ moduleName: String?, _ showTS: JSValue)
 
     /// Return documentation for a module, method, or property
     /// - Parameter identifier: Dot-separated path such as `"hs.camera"` or `"hs.camera.all"`
@@ -98,8 +98,10 @@ import JavaScriptCore
 
     // MARK: - Public API
 
-    @objc func show(_ moduleName: String?, _ showTS: Bool) {
+    @objc func show(_ moduleName: String?, _ showTS: JSValue) {
         guard let context = JSContext.current() else { return }
+        // Only an explicit `false` selects the legacy JS docs.
+        let showTS = showTS.isUndefined || showTS.isNull || showTS.toBool()
         let basePath = showTS ? tsDocsPath() : jsDocsPath()
         guard let basePath = basePath else {
             AKWarning("hs.docs.show: documentation not bundled")
