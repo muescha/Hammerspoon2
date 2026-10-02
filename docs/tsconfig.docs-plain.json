@@ -1,0 +1,14 @@
+{
+  "//": "TypeDoc's default look and page structure (one page per function), for comparison with the Hammerspoon theme in tsconfig.docs.json. Run: npm run docs:tshtml:plain",
+  "files": ["hammerspoon.d.ts"],
+  "compilerOptions": {
+      "lib": ["ES2025"],
+      "types": []
+  },
+  "typedocOptions": {
+    "entryPoints": ["hammerspoon.d.ts"],
+    "out": "ts/html-plain",
+    "disableSources": true,
+    "excludeInternal": true
+  }
+}

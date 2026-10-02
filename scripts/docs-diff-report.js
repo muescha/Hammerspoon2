@@ -117,6 +117,10 @@ function main() {
         },
         dtsDiff: truncate(readText(path.join(dir, 'dts.diff'))),
         apiJsonDiff: truncate(readText(path.join(dir, 'apijson.diff'))),
+        htmlVariant: {
+            base: (readText(path.join(dir, 'base', 'html.variant')) || 'default').trim(),
+            head: (readText(path.join(dir, 'head', 'html.variant')) || 'default').trim(),
+        },
         typedoc: {
             base: typedocWarnings(readText(path.join(dir, 'base', 'generate.log'))),
             head: typedocWarnings(readText(path.join(dir, 'head', 'generate.log'))),
@@ -350,6 +354,7 @@ function k5Section() {
   const tw = DATA.typedoc;
   let html = '<h2 id="k5">K5 · Darstellung (TypeDoc-HTML, normalisiert)</h2>';
   html += '<p class="sub">Seiten ohne <code>assets/</code>, mit <code>hl-[0-9]+</code> → <code>hl-N</code> normalisiert und per <code>textutil -convert txt</code> in Text umgewandelt. Dieser Vergleich zeigt nur Render-Probleme. API-Regressionen erkennt K1.</p>';
+  if (DATA.htmlVariant) html += '<p>Verglichene TypeDoc-Variante: base <code>' + esc(DATA.htmlVariant.base) + '</code>, head <code>' + esc(DATA.htmlVariant.head) + '</code> (plain = <code>docs/tsconfig.docs-plain.json</code>, default = TypeDoc-Standard ohne Hammerspoon-Theme).</p>';
   if (tw && tw.base && tw.head) html += '<p>TypeDoc-Warnungen: base ' + tw.base.warnings + ', head ' + tw.head.warnings + ' · Fehler: base ' + tw.base.errors + ', head ' + tw.head.errors + '</p>';
   if (!k5) return html + '<p class="empty">kein Ergebnis</p>';
   html += '<div class="table-wrap"><table><tbody>'

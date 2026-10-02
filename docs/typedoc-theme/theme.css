@@ -1,0 +1,31 @@
+/* Prototype: the colour palette and fonts of the old docs/js/html site
+   (scripts/templates/styles.css) mapped onto TypeDoc's dark theme. */
+:root {
+    --dark-color-background: #0d1117;
+    --dark-color-background-secondary: #161b22;
+    --dark-color-background-active: #21262d;
+    --dark-color-accent: #30363d;
+    --dark-color-text: #e6edf3;
+    --dark-color-text-aside: #8b949e;
+    --dark-color-link: #58a6ff;
+    --dark-color-active-menu-item: #21262d;
+    --dark-code-background: #161b22;
+    --dark-color-ts-function: #d2a8ff;
+    --dark-color-ts-method: #d2a8ff;
+    --dark-color-ts-namespace: #ffa657;
+    --dark-color-ts-variable: #3fb950;
+    --dark-color-ts-property: #3fb950;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+code, pre, .tsd-signature {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+/* Members as cards, like the old site */
+.tsd-panel.tsd-member {
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-accent);
+    border-radius: 8px;
+    padding: 0.5rem 1.25rem 1rem;
+}

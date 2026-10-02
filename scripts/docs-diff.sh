@@ -6,7 +6,8 @@
 #
 #   K1  semantic API diff of hammerspoon.d.ts   (scripts/api-diff.js, gate)
 #   K4  member / documented-member counts       (scripts/api-diff.js)
-#   K5  normalised TypeDoc HTML text diff       (scripts/html-diff.js)
+#   K5  normalised TypeDoc HTML text diff       (scripts/html-diff.js), using the
+#       plain TypeDoc layout (docs/tsconfig.docs-plain.json) where a side has it
 #       + sorted api.json diff and a plain hammerspoon.d.ts text diff
 #
 # Everything lands in docs-diff/ (gitignored), with docs-diff/report.html as
@@ -63,8 +64,17 @@ collect_output() {
     mkdir -p "$dest"
     [ -f "$src/hammerspoon.d.ts" ] && cp "$src/hammerspoon.d.ts" "$dest/"
     [ -f "$src/api.json" ] && cp "$src/api.json" "$dest/"
+    # K5 compares TypeDoc's plain layout where a side has one (the default
+    # site uses the Hammerspoon theme, whose page structure differs), so the
+    # HTML diff shows content changes rather than theme changes.
     rm -rf "$dest/html"
-    [ -d "$src/ts/html" ] && cp -R "$src/ts/html" "$dest/html"
+    if [ -d "$src/ts/html-plain" ]; then
+        cp -R "$src/ts/html-plain" "$dest/html"
+        echo "plain" > "$dest/html.variant"
+    elif [ -d "$src/ts/html" ]; then
+        cp -R "$src/ts/html" "$dest/html"
+        echo "default" > "$dest/html.variant"
+    fi
     return 0
 }
 
@@ -74,6 +84,10 @@ generate() {
     mkdir -p "$dest"
     local start=$SECONDS
     (cd "$dir" && npm run docs:generate) > "$dest/generate.log" 2>&1 || status=$?
+    # Sides that have the plain TypeDoc variant also render it, for K5.
+    if [ "$status" -eq 0 ] && grep -q '"docs:tshtml:plain"' "$dir/package.json"; then
+        (cd "$dir" && npm run docs:tshtml:plain) >> "$dest/generate.log" 2>&1 || status=$?
+    fi
     echo "  docs:generate ${dest##*/}: $((SECONDS - start)) s (exit $status)"
     echo "$status" > "$dest/generate.status"
     if [ "$status" -ne 0 ]; then

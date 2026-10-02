@@ -9,6 +9,11 @@
     "out": "ts/html",
     "json": "../build/generated/typedoc.json",
     "disableSources": true,
-    "excludeInternal": true
+    "excludeInternal": true,
+    "plugin": ["./typedoc-theme/plugin.mjs"],
+    "router": "hs-inline",
+    "theme": "hammerspoon",
+    "customCss": "./typedoc-theme/theme.css",
+    "customJs": "./typedoc-theme/theme.js"
   }
 }
