@@ -214,6 +214,39 @@ struct ConsoleView: View {
         evalString = ""
     }
 
+    /// The classic SwiftUI input field with Tab-cycling completion.
+    private var evalTextField: some View {
+        TextField(">", text: $evalString, selection: $textSelection, prompt: Text("Javascript: >"), axis: .vertical)
+            .padding()
+            .onKeyPress(keys: [.upArrow], phases: .up, action: { _ in
+                activeCompletion = nil
+                return handleUpArrow()
+            })
+            .onKeyPress(keys: [.downArrow], phases: .up, action: { _ in
+                activeCompletion = nil
+                return handleDownArrow()
+            })
+            .onKeyPress(keys: [.tab], phases: .down, action: { _ in
+                return handleTab()
+            })
+            .onChange(of: evalString) { _, newValue in
+                // Any edit that isn't a completion or the LCP fill cancels the cycling session.
+                if let active = activeCompletion {
+                    let isCandidate = active.candidates.contains(where: {
+                        active.inputPrefix + active.prefix + $0.completion == newValue
+                    })
+                    let isLCP = newValue == active.inputPrefix + active.prefix + active.longestCommonPrefix
+                    if !isCandidate && !isLCP {
+                        activeCompletion = nil
+                    }
+                }
+            }
+            .onSubmit {
+                activeCompletion = nil
+                handleSubmit()
+            }
+    }
+
     var body: some View {
         VStack {
             // This is just a neat place to hide a view that populates viewModel.window
@@ -248,35 +281,23 @@ struct ConsoleView: View {
                 }
             }
 
-            TextField(">", text: $evalString, selection: $textSelection, prompt: Text("Javascript: >"), axis: .vertical)
+            if settingsManager.consoleUseSTTextView {
+                ConsoleSTTextInput(
+                    text: $evalString,
+                    onSubmit: { handleSubmit() },
+                    onHistoryUp: { handleUpArrow() == .handled },
+                    onHistoryDown: { handleDownArrow() == .handled }
+                )
+                .frame(minHeight: 22, maxHeight: 120)
+                .padding(4)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(.separator)
+                }
                 .padding()
-                .onKeyPress(keys: [.upArrow], phases: .up, action: { _ in
-                    activeCompletion = nil
-                    return handleUpArrow()
-                })
-                .onKeyPress(keys: [.downArrow], phases: .up, action: { _ in
-                    activeCompletion = nil
-                    return handleDownArrow()
-                })
-                .onKeyPress(keys: [.tab], phases: .down, action: { _ in
-                    return handleTab()
-                })
-                .onChange(of: evalString) { _, newValue in
-                    // Any edit that isn't a completion or the LCP fill cancels the cycling session.
-                    if let active = activeCompletion {
-                        let isCandidate = active.candidates.contains(where: {
-                            active.inputPrefix + active.prefix + $0.completion == newValue
-                        })
-                        let isLCP = newValue == active.inputPrefix + active.prefix + active.longestCommonPrefix
-                        if !isCandidate && !isLCP {
-                            activeCompletion = nil
-                        }
-                    }
-                }
-                .onSubmit {
-                    activeCompletion = nil
-                    handleSubmit()
-                }
+            } else {
+                evalTextField
+            }
         }
         .onChange(of: settingsManager.consoleAlpha, initial: true) {
             // viewModel.alpha applies itself once the window attaches, so this is safe

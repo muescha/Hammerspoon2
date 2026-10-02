@@ -74,6 +74,24 @@ struct SettingsConsoleView: View {
                                 .frame(width: 44, alignment: .trailing)
                         }
                     }
+
+                    GridRow {
+                        Divider()
+                            .gridCellColumns(2)
+                    }
+
+                    GridRow() {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("Use experimental STTextView:")
+                            Text("Code editor input with a completion popup (Tab, Esc or ⌃Space).")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.trailing)
+                        Toggle("Use experimental STTextView", isOn: $settingsManager.consoleUseSTTextView)
+                            .labelsHidden()
+                            .gridColumnAlignment(.leading)
+                    }
                 }
                 Spacer()
             }

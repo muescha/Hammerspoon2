@@ -123,6 +123,7 @@ final class SettingsManager {
         case garbageLoggingEnabled
         case consoleAlwaysOnTop
         case consoleAlpha
+        case consoleUseSTTextView
 
         var id: String { "\(self)" }
 
@@ -144,6 +145,8 @@ final class SettingsManager {
                 return false
             case .consoleAlpha:
                 return 1.0
+            case .consoleUseSTTextView:
+                return false
             }
         }
     }
@@ -197,6 +200,13 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
+    /// Experimental: use an STTextView-based input field (with a completion popup) in the Console.
+    var consoleUseSTTextView: Bool {
+        didSet {
+            UserDefaults.standard.set(consoleUseSTTextView, forKey: Keys.consoleUseSTTextView.rawValue)
+            notifyDelegates()
+        }
+    }
 
     @ObservationIgnored
     private var defaultsObserver: (any NSObjectProtocol)?
@@ -210,7 +220,8 @@ final class SettingsManager {
             Keys.hasCompletedOnboarding.rawValue: Keys.hasCompletedOnboarding.defaultValue,
             Keys.garbageLoggingEnabled.rawValue: Keys.garbageLoggingEnabled.defaultValue,
             Keys.consoleAlwaysOnTop.rawValue: Keys.consoleAlwaysOnTop.defaultValue,
-            Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue
+            Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue,
+            Keys.consoleUseSTTextView.rawValue: Keys.consoleUseSTTextView.defaultValue
         ])
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
             ?? (Keys.configLocation.defaultValue as! URL)
@@ -220,6 +231,7 @@ final class SettingsManager {
         garbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
         consoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         consoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
+        consoleUseSTTextView = UserDefaults.standard.bool(forKey: Keys.consoleUseSTTextView.rawValue)
 
         let dockMenuBehaviourString = UserDefaults.standard.string(forKey: Keys.dockMenuBehaviour.rawValue) ?? Keys.dockMenuBehaviour.defaultValue as! String
         dockMenuBehaviour = DockMenubarType(rawValue: dockMenuBehaviourString) ?? .both
@@ -275,6 +287,9 @@ final class SettingsManager {
         // outside the range the console UI allows, so displayed and applied opacity agree.
         let newConsoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
         if newConsoleAlpha != consoleAlpha { consoleAlpha = newConsoleAlpha }
+
+        let newConsoleUseSTTextView = UserDefaults.standard.bool(forKey: Keys.consoleUseSTTextView.rawValue)
+        if newConsoleUseSTTextView != consoleUseSTTextView { consoleUseSTTextView = newConsoleUseSTTextView }
     }
 }
 
