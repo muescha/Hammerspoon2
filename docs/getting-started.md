@@ -1,3 +1,11 @@
+---
+title: Getting Started
+group: Guides
+order: 1
+card: New to Hammerspoon 2?
+summary: Start with the Getting Started guide — hotkeys, object lifecycle, watchers, and hs.ui.
+---
+
 Hammerspoon 2 runs a JavaScript file of yours inside a real macOS app, and gives that
 JavaScript access to a large surface of system APIs — windows, hotkeys, the filesystem,
 Wi-Fi, AppleScript, notifications, and a SwiftUI-backed UI toolkit, among others. This guide

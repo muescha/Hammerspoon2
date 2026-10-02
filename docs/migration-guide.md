@@ -1,3 +1,11 @@
+---
+title: Migrating from Hammerspoon 1
+group: Guides
+order: 4
+card: Coming from Hammerspoon 1?
+summary: Read the migration guide for what moved, what changed, and what was removed.
+---
+
 Hammerspoon 2 is a from-scratch rewrite: a Swift app running a JavaScriptCore engine, in
 place of the original Objective-C/Lua app. There is no automatic config converter — Lua
 `init.lua` files cannot be loaded, and no v1 module ships unmodified. This guide is a map,

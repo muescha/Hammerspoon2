@@ -1,3 +1,11 @@
+---
+title: hs.canvas
+group: Guides
+order: 3
+card: Drawing with hs.canvas?
+summary: The element/property reference and worked examples for shapes, text, images, and gradients.
+---
+
 `hs.canvas` is a low-level, absolutely-positioned drawing surface — the tool to reach for
 when you need a shape, an icon, or a piece of text pinned to an exact screen coordinate,
 independent of any layout. It mirrors Hammerspoon 1's `hs.canvas` closely: a canvas is a

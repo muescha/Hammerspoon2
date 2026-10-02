@@ -276,7 +276,10 @@ function generateGuidePage(guide) {
         return null;
     }
 
-    const markdownSource = fs.readFileSync(guide.sourcePath, 'utf8');
+    // The guides now carry YAML frontmatter for the TypeDoc site (title, card,
+    // summary, ...). Strip it here so it doesn't render as text. Temporary: this
+    // whole script goes away with the old pipeline (POC commit C4).
+    const markdownSource = fs.readFileSync(guide.sourcePath, 'utf8').replace(/^---\n[\s\S]*?\n---\n+/, '');
 
     // marked doesn't assign heading ids by default; guides' internal
     // cross-reference links depend on GitHub-style slugs, so generate them here.

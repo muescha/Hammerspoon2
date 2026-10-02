@@ -1,3 +1,11 @@
+---
+title: Spoons
+group: Guides
+order: 2
+card: Installing or writing a Spoon?
+summary: Learn how to install and use Spoons, and how to write your own with a worked example.
+---
+
 Spoons are packaged, reusable pieces of Hammerspoon configuration — a way to install someone
 else's automation (or share your own) without copy-pasting code into `init.js`. This guide
 covers installing and using a Spoon first, then how to write one, with a complete worked

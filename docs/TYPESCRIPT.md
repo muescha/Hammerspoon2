@@ -1,3 +1,11 @@
+---
+title: Using TypeScript
+group: Guides
+order: 5
+card: Writing your config in TypeScript?
+summary: Set up autocomplete, type checking, and inline docs from hammerspoon.d.ts in your editor.
+---
+
 # Using TypeScript with Hammerspoon 2
 
 This guide explains how to write your Hammerspoon configuration in TypeScript for better autocomplete, type checking, and inline documentation.
