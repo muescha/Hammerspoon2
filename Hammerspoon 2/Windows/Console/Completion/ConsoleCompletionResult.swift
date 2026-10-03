@@ -52,6 +52,23 @@ extension ConsoleCompletionResult {
         base + candidate.completion
     }
 
+    /// The partial identifier at the end of `text` — what a completion replaces (`"fro"` in
+    /// `"hs.application.fro"`, `""` right after a dot).
+    static func stem(of text: String) -> String {
+        String(text.reversed().prefix(while: { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" }).reversed())
+    }
+
+    /// This result narrowed to candidates whose names start with `stem` (case-insensitive), for
+    /// refiltering while the user keeps typing without asking the engine again. `nil` when `text`
+    /// no longer continues this result (different base) or nothing matches.
+    func narrowed(to text: String) -> ConsoleCompletionResult? {
+        let newStem = Self.stem(of: text)
+        guard String(text.dropLast(newStem.count)) == base else { return nil }
+        let matching = candidates.filter { $0.name.lowercased().hasPrefix(newStem.lowercased()) }
+        guard !matching.isEmpty else { return nil }
+        return ConsoleCompletionResult(inputPrefix: inputPrefix, prefix: prefix, stem: newStem, candidates: matching)
+    }
+
     /// The range to select after inserting a completion that starts at UTF-16 `offset` in `text`:
     /// the first parameter of a call, so the user can type its value right away; otherwise an
     /// empty range at the end of `text`.

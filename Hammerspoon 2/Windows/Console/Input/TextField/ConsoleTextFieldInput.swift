@@ -87,16 +87,26 @@ struct ConsoleTextFieldInput: View {
             return .handled
         }
 
-        guard let result = completion.complete(input: text) else {
+        let input = text
+        Task { await complete(input) }
+        return .handled
+    }
+
+    /// Asks the engine, which may take a moment, and applies the result only if the text is
+    /// still what was completed.
+    private func complete(_ input: String) async {
+        let result = await completion.complete(input: input)
+        guard text == input else { return }
+        guard let result else {
             NSSound.beep()
-            return .handled
+            return
         }
 
         if result.isUnique {
             text = result.replacement(for: result.candidates[0])
             selectFirstParam(completionOffset: (result.base as NSString).length)
             // No cycling state needed for a unique match.
-            return .handled
+            return
         }
 
         // Multiple candidates: fill to the longest common prefix and print all options.
@@ -108,6 +118,5 @@ struct ConsoleTextFieldInput: View {
         // Enter cycling state so the next Tab cycles through candidates.
         activeCompletion = result
         completionCycleIndex = -1
-        return .handled
     }
 }

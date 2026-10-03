@@ -109,22 +109,31 @@ struct ConsoleSTTextInput: NSViewRepresentable {
         /// Tab: a unique match is inserted directly (like the TextField console), several open the popup.
         func handleTab() {
             guard let textView else { return }
-            let items = completionItems(for: textView)
-            switch items.count {
-            case 0:
-                NSSound.beep()
-            case 1:
-                apply(items[0], to: textView)
-            default:
-                textView.complete(nil)
+            let input = textBeforeCursor(in: textView)
+            Task { @MainActor [weak textView] in
+                guard let textView else { return }
+                let items = await self.completionItems(for: input)
+                // The engine may take a moment; drop the result if the user kept typing.
+                guard self.textBeforeCursor(in: textView) == input else { return }
+                switch items.count {
+                case 0:
+                    NSSound.beep()
+                case 1:
+                    self.apply(items[0], to: textView)
+                default:
+                    textView.complete(nil)
+                }
             }
         }
 
-        private func completionItems(for textView: STTextView) -> [CompletionItem] {
+        private func textBeforeCursor(in textView: STTextView) -> String {
             let fullText = (textView.text ?? "") as NSString
             let cursor = min(textView.textSelection.location, fullText.length)
-            let beforeCursor = fullText.substring(to: cursor)
-            guard let result = parent.completion.complete(input: beforeCursor) else { return [] }
+            return fullText.substring(to: cursor)
+        }
+
+        private func completionItems(for beforeCursor: String) async -> [CompletionItem] {
+            guard let result = await parent.completion.complete(input: beforeCursor) else { return [] }
             let base = result.base
             return result.candidates.map { candidate in
                 CompletionItem(
@@ -176,16 +185,16 @@ struct ConsoleSTTextInput: NSViewRepresentable {
             }
         }
 
+        /// Always empty: the engines are async, so the items come from the async variant below.
         func textView(_ textView: STTextView, completionItemsAtLocation location: any NSTextLocation) -> [any STCompletionItem]? {
-            completionItems(for: textView)
+            nil
         }
 
         /// STTextView falls back to this from a `Task` whenever the sync variant returns no items.
-        /// Without an explicit async witness, the sync method above satisfies this requirement and
-        /// runs off the main thread (STTextView's proxy is nonisolated), tripping the MainActor check
-        /// in the completion engines. Being isolated and async, this method hops to the MainActor.
+        /// Being isolated and async, it hops to the MainActor (STTextView's proxy is nonisolated)
+        /// and waits for the engine.
         func textView(_ textView: STTextView, completionItemsAtLocation location: any NSTextLocation) async -> [any STCompletionItem]? {
-            completionItems(for: textView)
+            await completionItems(for: textBeforeCursor(in: textView))
         }
 
         func textViewCompletionViewController(_ textView: STTextView) -> any STCompletionViewControllerProtocol {

@@ -27,6 +27,9 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     private var lastTextLength = 0
     /// Set while the Console pushes text in (clearing, history), which must not open the list.
     private var isSyncingText = false
+    /// The result behind the open suggestion window. CodeEditSourceEditor asks synchronously while
+    /// the user keeps typing, but the engines are async, so the list is narrowed from this.
+    private var shownResult: ConsoleCompletionResult?
 
     init(completion: any ConsoleCompletionProviding) {
         self.completion = completion
@@ -38,22 +41,30 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     // MARK: - Completion
 
-    /// Completes the text before `location`; `nil` when there is nothing to complete.
-    private func result(before location: Int, in text: String) -> ConsoleCompletionResult? {
+    private func text(before location: Int, in text: String) -> String {
         let fullText = text as NSString
-        let cursor = min(location, fullText.length)
-        guard let result = completion.complete(input: fullText.substring(to: cursor)),
-              !result.candidates.isEmpty else { return nil }
+        return fullText.substring(to: min(location, fullText.length))
+    }
+
+    /// Asks the engine about `input`; `nil` when there is nothing to complete.
+    private func result(for input: String) async -> ConsoleCompletionResult? {
+        guard let result = await completion.complete(input: input), !result.candidates.isEmpty else { return nil }
         return result
+    }
+
+    /// The text before the cursor, or `nil` without an editor.
+    private func textBeforeCursor() -> String? {
+        guard let controller, let location = controller.cursorPositions.first?.range.location else { return nil }
+        return text(before: location, in: controller.text)
     }
 
     private func suggestions(for result: ConsoleCompletionResult) -> [ConsoleCodeSuggestion] {
         result.candidates.map { ConsoleCodeSuggestion(completion: $0.completion) }
     }
 
-    /// The typed stem right before `location` — what a completion replaces.
-    private func stemRange(of result: ConsoleCompletionResult, endingAt location: Int) -> NSRange {
-        let stemLength = (result.stem as NSString).length
+    /// The partial identifier right before `location` — what a completion replaces.
+    private func stemRange(endingAt location: Int, in text: String) -> NSRange {
+        let stemLength = (ConsoleCompletionResult.stem(of: self.text(before: location, in: text)) as NSString).length
         return NSRange(location: location - stemLength, length: stemLength)
     }
 
@@ -111,9 +122,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         cursorPosition: CursorPosition
     ) async -> (windowPosition: CursorPosition, items: [CodeSuggestionEntry])? {
         let location = cursorPosition.range.location
-        guard let result = result(before: location, in: textView.text) else { return nil }
+        guard let result = await result(for: text(before: location, in: textView.text)) else { return nil }
+        shownResult = result
         moveSuggestionWindowToEditorScreen()
-        let anchor = NSRange(location: stemRange(of: result, endingAt: location).location, length: 0)
+        let anchor = NSRange(location: stemRange(endingAt: location, in: textView.text).location, length: 0)
         return (CursorPosition(range: anchor), suggestions(for: result))
     }
 
@@ -124,16 +136,17 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // list and nothing appears. Answering nil while the window is hidden makes it close
         // properly and, on a trigger character, request and show the list anew.
         guard isSuggestionWindowVisible else { return nil }
-        // Typing while the window is open: refilter with the new stem; no match closes the window.
-        guard let result = result(before: cursorPosition.range.location, in: textView.text) else { return nil }
-        return suggestions(for: result)
+        // Typing while the window is open: narrow the shown result to the new stem; no match (or a
+        // different expression) closes the window, and a trigger character then requests anew.
+        guard let narrowed = shownResult?.narrowed(to: text(before: cursorPosition.range.location, in: textView.text))
+        else { return nil }
+        return suggestions(for: narrowed)
     }
 
     func completionWindowApplyCompletion(item: CodeSuggestionEntry, textView: TextViewController, cursorPosition: CursorPosition?) {
         guard let item = item as? ConsoleCodeSuggestion,
-              let location = cursorPosition?.range.location,
-              let result = result(before: location, in: textView.text) else { return }
-        insert(item.completion, replacing: stemRange(of: result, endingAt: location), in: textView)
+              let location = cursorPosition?.range.location else { return }
+        insert(item.completion, replacing: stemRange(endingAt: location, in: textView.text), in: textView)
     }
 
     /// CodeEditSourceEditor reads its text binding only when it is created, so changes from the
@@ -179,11 +192,13 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     func textViewDidChangeText(controller: TextViewController) {
         let length = (controller.text as NSString).length
         defer { lastTextLength = length }
-        guard !isSyncingText, length < lastTextLength, length > 0, !isSuggestionWindowVisible,
-              let location = controller.cursorPositions.first?.range.location,
-              result(before: location, in: controller.text) != nil else { return }
+        guard !isSyncingText, length < lastTextLength, length > 0, !isSuggestionWindowVisible else { return }
         // Deferred until the editor has moved the cursor for this edit.
-        Task { @MainActor [weak self] in self?.showSuggestions() }
+        Task { @MainActor [weak self] in
+            guard let self, let input = textBeforeCursor(),
+                  await result(for: input) != nil, textBeforeCursor() == input else { return }
+            showSuggestions()
+        }
     }
 
     func destroy() {
@@ -247,15 +262,21 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     /// Tab: a unique match is inserted directly, several open the suggestion window.
     private func handleTab(in controller: TextViewController) {
-        guard let location = controller.cursorPositions.first?.range.location,
-              let result = result(before: location, in: controller.text) else {
-            NSSound.beep()
-            return
-        }
-        if result.isUnique {
-            insert(result.candidates[0].completion, replacing: stemRange(of: result, endingAt: location), in: controller)
-        } else {
-            showSuggestions()
+        guard let input = textBeforeCursor() else { return }
+        Task { @MainActor [weak self, weak controller] in
+            guard let self, let controller else { return }
+            let result = await result(for: input)
+            // The engine may take a moment; drop the result if the user kept typing.
+            guard textBeforeCursor() == input, let location = controller.cursorPositions.first?.range.location else { return }
+            guard let result else {
+                NSSound.beep()
+                return
+            }
+            if result.isUnique {
+                insert(result.candidates[0].completion, replacing: stemRange(endingAt: location, in: controller.text), in: controller)
+            } else {
+                showSuggestions()
+            }
         }
     }
 

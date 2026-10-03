@@ -88,19 +88,37 @@ struct ConsoleNSTextViewInput: NSViewRepresentable {
         private var reopenAfterTyping = false
         /// Guards against scheduling the list twice (e.g. typing a `.` while it was open).
         private var isListOpenScheduled = false
+        /// The last engine result and the text before the cursor it belongs to. AppKit asks for the
+        /// completion range and the list synchronously, but the engines are async, so a result is
+        /// fetched first and the list opened afterwards; the sync callbacks only read this.
+        private var cached: (input: String, result: ConsoleCompletionResult)?
 
         init(parent: ConsoleNSTextViewInput) {
             self.parent = parent
         }
 
-        /// Completes the text before the cursor; `nil` when there is nothing to complete.
-        private func currentResult() -> (result: ConsoleCompletionResult, cursor: Int)? {
+        private func textBeforeCursor() -> (text: String, cursor: Int)? {
             guard let textView else { return nil }
             let fullText = textView.string as NSString
             let cursor = min(textView.selectedRange().location, fullText.length)
-            guard let result = parent.completion.complete(input: fullText.substring(to: cursor)),
-                  !result.candidates.isEmpty else { return nil }
-            return (result, cursor)
+            return (fullText.substring(to: cursor), cursor)
+        }
+
+        /// The cached result, if it still belongs to the text before the cursor.
+        private func currentResult() -> (result: ConsoleCompletionResult, cursor: Int)? {
+            guard let (text, cursor) = textBeforeCursor(), let cached, cached.input == text,
+                  !cached.result.candidates.isEmpty else { return nil }
+            return (cached.result, cursor)
+        }
+
+        /// Asks the engine about the text before the cursor and caches the answer. `nil` when there
+        /// is nothing to complete or the user kept typing while the engine worked.
+        private func fetchResult() async -> (result: ConsoleCompletionResult, cursor: Int)? {
+            guard let (input, _) = textBeforeCursor() else { return nil }
+            let result = await parent.completion.complete(input: input)
+            guard textBeforeCursor()?.text == input else { return nil }
+            cached = result.map { (input, $0) }
+            return currentResult()
         }
 
         /// The typed stem right before the cursor — what a completion replaces.
@@ -112,15 +130,21 @@ struct ConsoleNSTextViewInput: NSViewRepresentable {
 
         /// Tab: a unique match is inserted directly, several open the built-in list.
         private func handleTab() {
-            guard let textView else { return }
-            guard let (result, cursor) = currentResult() else {
-                NSSound.beep()
-                return
+            Task { @MainActor [weak self] in
+                guard let self, let textView else { return }
+                guard let (result, cursor) = await fetchResult() else {
+                    NSSound.beep()
+                    return
+                }
+                guard result.isUnique else {
+                    textView.complete(nil)
+                    return
+                }
+                insertUnique(result, at: cursor, in: textView)
             }
-            guard result.isUnique else {
-                textView.complete(nil)
-                return
-            }
+        }
+
+        private func insertUnique(_ result: ConsoleCompletionResult, at cursor: Int, in textView: ConsoleNSTextView) {
             let completion = result.candidates[0].completion
             let stemLength = (result.stem as NSString).length
             let range = NSRange(location: cursor - stemLength, length: stemLength)
@@ -153,8 +177,8 @@ struct ConsoleNSTextViewInput: NSViewRepresentable {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 isListOpenScheduled = false
-                // Only reopen while there is still something to offer (e.g. not after typing `(`).
-                guard currentResult() != nil else { return }
+                // Only open while there is something to offer (e.g. not after typing `(`).
+                guard await fetchResult() != nil else { return }
                 textView?.complete(nil)
             }
         }
@@ -191,6 +215,11 @@ struct ConsoleNSTextViewInput: NSViewRepresentable {
             case #selector(NSResponder.insertNewline(_:)):
                 if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { return false }
                 parent.onSubmit()
+                return true
+            case #selector(NSResponder.cancelOperation(_:)), #selector(NSTextView.complete(_:)):
+                // Esc (AppKit's complete:) with nothing fetched for this text yet: fetch, then open.
+                guard currentResult() == nil else { return false }
+                openListOnNextTurn()
                 return true
             case #selector(NSResponder.moveUp(_:)):
                 return textView.isCursorOnFirstLine && parent.onHistoryUp()
