@@ -69,10 +69,12 @@ extension ConsoleCompletionResult {
 
     /// This result narrowed to candidates whose names start with `stem` (case-insensitive), for
     /// refiltering while the user keeps typing without asking the engine again. `nil` when `text`
-    /// no longer continues this result (different base) or nothing matches.
+    /// no longer continues this result (different base), the stem got shorter (deleting: the
+    /// list would have to grow, which narrowing can't do) or nothing matches.
     func narrowed(to text: String) -> ConsoleCompletionResult? {
         let newStem = Self.stem(of: text)
-        guard String(text.dropLast(newStem.count)) == base else { return nil }
+        guard String(text.dropLast(newStem.count)) == base,
+              newStem.lowercased().hasPrefix(stem.lowercased()) else { return nil }
         let matching = candidates.filter { $0.name.lowercased().hasPrefix(newStem.lowercased()) }
         guard !matching.isEmpty else { return nil }
         return ConsoleCompletionResult(inputPrefix: inputPrefix, prefix: prefix, stem: newStem, candidates: matching)

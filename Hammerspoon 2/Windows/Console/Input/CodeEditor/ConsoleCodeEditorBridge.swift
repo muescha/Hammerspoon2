@@ -61,10 +61,31 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         return fullText.substring(to: min(location, fullText.length))
     }
 
-    /// Asks the engine about `input`; `nil` when there is nothing to complete.
+    /// Asks the engine about `input`; `nil` when there is nothing to complete. Member lists
+    /// (input ending in ".") come from `memberCache` when possible.
     private func result(for input: String) async -> ConsoleCompletionResult? {
+        let isMemberList = input.hasSuffix(".")
+        if isMemberList {
+            if memberCacheSessionVersion != ConsoleSession.shared.version {
+                memberCache = [:]
+                memberCacheSessionVersion = ConsoleSession.shared.version
+            }
+            if let cached = memberCache[input] { return cached }
+        }
         guard let result = await completion.complete(input: input), !result.candidates.isEmpty else { return nil }
+        if isMemberList {
+            if memberCache.count > 50 { memberCache = [:] }
+            memberCache[input] = result
+        }
         return result
+    }
+
+    /// Whether the list may open by itself for `input`: while a name is being typed, or right
+    /// after a dot — not behind `)`, a space or other punctuation, where everything would be
+    /// offered (e.g. all globals after `hs.application.frontmost()`). Esc, ⌃Space and Tab still
+    /// open it anywhere.
+    private static func opensByItself(for input: String) -> Bool {
+        !ConsoleCompletionResult.stem(of: input).isEmpty || input.hasSuffix(".")
     }
 
     /// The text before the cursor, or `nil` without an editor.
@@ -185,10 +206,33 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         textView: TextViewController,
         cursorPosition: CursorPosition
     ) async -> (windowPosition: CursorPosition, items: [CodeSuggestionEntry])? {
-        let location = cursorPosition.range.location
-        guard let result = await result(for: text(before: location, in: textView.text)) else { return nil }
-        shownResult = result
+        // The engine is async: by the time it answers, the user may have typed on (`h` was asked,
+        // `hs.app` is there now). So after each answer, check the text again: narrow the answer
+        // to it if possible, otherwise ask again for the current text (a few times at most).
+        var input = text(before: cursorPosition.range.location, in: textView.text)
+        var shown: (fetched: ConsoleCompletionResult, narrowed: ConsoleCompletionResult)?
+        for _ in 0..<3 {
+            // After a dot, fetch all members of the expression (empty stem) and narrow locally,
+            // so the list can shrink while typing and grow again while deleting (`hs.applicatio`
+            // back to `hs.app` brings back `appinfo`) without closing and reopening the window.
+            // Bare names (no dot) are fetched with their stem: all globals would be too many.
+            let base = String(input.dropLast(ConsoleCompletionResult.stem(of: input).count))
+            let fetched = base.hasSuffix(".") ? await result(for: base) : await result(for: input)
+            guard let current = textBeforeCursor() else { return nil }
+            if let fetched, let narrowed = fetched.narrowed(to: current) {
+                shown = (fetched, narrowed)
+                input = current
+                break
+            }
+            guard current != input else { return nil }
+            input = current
+        }
+        guard let shown, let location = textView.cursorPositions.first?.range.location else { return nil }
+        let result = shown.narrowed
+        shownResult = shown.fetched
+        shownInput = input
         moveSuggestionWindowToEditorScreen()
+        observeSuggestionWindowClose()
         let anchor = NSRange(location: stemRange(endingAt: location, in: textView.text).location, length: 0)
         return (CursorPosition(range: anchor), suggestions(for: result))
     }
@@ -200,11 +244,30 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // list and nothing appears. Answering nil while the window is hidden makes it close
         // properly and, on a trigger character, request and show the list anew.
         guard isSuggestionWindowVisible else { return nil }
-        // Typing while the window is open: narrow the shown result to the new stem; no match (or a
-        // different expression) closes the window, and a trigger character then requests anew.
-        guard let narrowed = shownResult?.narrowed(to: text(before: cursorPosition.range.location, in: textView.text))
-        else { return nil }
-        return suggestions(for: narrowed)
+        // Typing while the window is open: narrow the shown result to the new stem.
+        let input = text(before: cursorPosition.range.location, in: textView.text)
+        if let narrowed = shownResult?.narrowed(to: input) {
+            shownInput = input
+            return suggestions(for: narrowed)
+        }
+        // Can't narrow, so the window closes. While typing, CodeEditSourceEditor requests anew by
+        // itself on letters and "."; asking here as well raced with it and could show an empty
+        // "No Completions" window. So only after deleting (the dot, or a bare name getting shorter)
+        // request the list for the current text; if that finds nothing, it stays closed.
+        guard (input as NSString).length < (shownInput as NSString).length, Self.opensByItself(for: input) else {
+            return nil
+        }
+        Task { @MainActor [weak self] in
+            guard let self, let current = textBeforeCursor(), current == input,
+                  await result(for: input) != nil, textBeforeCursor() == input else { return }
+            showSuggestions()
+        }
+        return nil
+    }
+
+    func completionWindowDidSelect(item: CodeSuggestionEntry) {
+        guard let item = item as? ConsoleCodeSuggestion else { return }
+        showDocs(for: item)
     }
 
     func completionWindowApplyCompletion(item: CodeSuggestionEntry, textView: TextViewController, cursorPosition: CursorPosition?) {
@@ -259,7 +322,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         guard !isSyncingText, length < lastTextLength, length > 0, !isSuggestionWindowVisible else { return }
         // Deferred until the editor has moved the cursor for this edit.
         Task { @MainActor [weak self] in
-            guard let self, let input = textBeforeCursor(),
+            guard let self, let input = textBeforeCursor(), Self.opensByItself(for: input),
                   await result(for: input) != nil, textBeforeCursor() == input else { return }
             showSuggestions()
         }

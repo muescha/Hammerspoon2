@@ -24,7 +24,8 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
 ///
 /// An actor, so the service never runs on the main thread: loading `typescript.js` takes about
 /// 130 ms and the first completion about 650 ms while TypeScript builds its program; after that a
-/// completion takes 5–15 ms, plus 15–50 ms for the signatures and docs of all entries. The context is separate from the user's JS runtime and never
+/// completion takes 3–15 ms. Signatures and docs cost about 1 ms per entry, so they are only
+/// fetched for the first entries (and for functions, which need their parameter names). The context is separate from the user's JS runtime and never
 /// evaluates user code; it only analyses the text it is given.
 ///
 /// The compiler and libraries are copied into the bundle's `TypeScript/` folder by
@@ -145,6 +146,7 @@ actor TypeScriptLanguageService {
     };
     var __hsService = null;
     var __hsFunctionKinds = { "method": true, "function": true, "local function": true, "constructor": true };
+    var __hsDetailLimit = 30;
 
     function __hsComplete(text, stem) {
         __hsSetFile("console.js", text);
@@ -159,8 +161,14 @@ actor TypeScriptLanguageService {
             .filter(function (e) { return e.kind !== "warning" && e.name.toLowerCase().indexOf(lowerStem) === 0; })
             .sort(function (a, b) { return a.sortText < b.sortText ? -1 : a.sortText > b.sortText ? 1 : (a.name < b.name ? -1 : 1); })
             .slice(0, 200)
-            .map(function (e) {
-                var details = __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data);
+            .map(function (e, index) {
+                // Details (signature, docs, parameters) cost about 1 ms per entry: 160 globals took
+                // 160 ms. Fetch them for the first entries — what the list shows and a little
+                // scrolling — and for functions, whose parameter names the completion inserts.
+                var needsDetails = index < __hsDetailLimit || __hsFunctionKinds[e.kind];
+                var details = needsDetails
+                    ? __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data)
+                    : null;
                 var displayParts = details && details.displayParts || [];
                 var parameters = null;
                 if (__hsFunctionKinds[e.kind]) {

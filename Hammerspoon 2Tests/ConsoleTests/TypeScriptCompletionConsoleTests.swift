@@ -52,6 +52,15 @@ struct TypeScriptCompletionConsoleTests {
             #expect(narrowed?.stem == "FRO")
         }
 
+        @Test("narrowing to a shorter stem gives nil, since the list would have to grow")
+        func testNarrowingShorterStem() {
+            let longer = ConsoleCompletionResult(
+                inputPrefix: "hs.", prefix: "", stem: "applicatio",
+                candidates: [.init(name: "application", completion: "application.")]
+            )
+            #expect(longer.narrowed(to: "hs.app") == nil)
+        }
+
         @Test("narrowing to a different expression or without matches gives nil")
         func testNarrowingMismatch() {
             #expect(makeResult().narrowed(to: "hs.window.f") == nil)
