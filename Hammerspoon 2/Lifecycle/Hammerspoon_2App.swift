@@ -199,6 +199,9 @@ struct Hammerspoon_2App: App {
             SettingsView()
         }
         .restorationBehavior(.disabled)
+        // Same level as the console: a floating console would otherwise always cover Settings,
+        // which is often opened from it. On the same level, the window opened last is in front.
+        .windowLevel(settingsManager.consoleAlwaysOnTop ? .floating : .normal)
 
         Window("Welcome to Hammerspoon 2", id: "onboarding") {
             OnboardingView()
