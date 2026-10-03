@@ -30,8 +30,7 @@ enum ConsoleInputFactory {
     ) -> some View {
         let completion = makeCompletionProvider(for: source)
         switch kind {
-        case .textField, .codeEditor:
-            // The code editor is not available yet; SettingsManager never stores it.
+        case .textField:
             ConsoleTextFieldInput(
                 text: text,
                 completion: completion,
@@ -47,6 +46,17 @@ enum ConsoleInputFactory {
                 onHistoryUp: onHistoryUp,
                 onHistoryDown: onHistoryDown
             )
+            .modifier(ConsoleEditorFrame())
+        case .codeEditor:
+            ConsoleCodeEditorInput(
+                text: text,
+                completion: completion,
+                onSubmit: onSubmit,
+                onHistoryUp: onHistoryUp,
+                onHistoryDown: onHistoryDown
+            )
+            // The editor keeps its engine from the first build, so a different engine needs a new view.
+            .id(source)
             .modifier(ConsoleEditorFrame())
         case .stTextView:
             ConsoleSTTextInput(

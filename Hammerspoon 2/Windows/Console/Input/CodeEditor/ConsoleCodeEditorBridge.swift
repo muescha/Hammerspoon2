@@ -1,0 +1,283 @@
+//
+//  ConsoleCodeEditorBridge.swift
+//  Hammerspoon 2
+//
+
+import AppKit
+import CodeEditSourceEditor
+import CodeEditTextView
+
+/// Connects CodeEditSourceEditor to the Console: feeds its suggestion window from the injected
+/// `ConsoleCompletionProviding`, and adds the Console's keys on top of the editor.
+///
+/// CodeEditSourceEditor creates its text view itself, so the keys can't be handled by subclassing.
+/// Like the editor's own key bindings, they go through a local event monitor that only acts while
+/// this editor is the first responder of the key window and its suggestion window is closed
+/// (the suggestion window handles Return, Tab and the arrows itself).
+@_documentation(visibility: private)
+final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator {
+    let completion: any ConsoleCompletionProviding
+    var onSubmit: () -> Void = {}
+    var onHistoryUp: () -> Bool = { false }
+    var onHistoryDown: () -> Bool = { false }
+
+    private weak var controller: TextViewController?
+    private var eventMonitor: Any?
+    /// Text length after the previous change, to tell deletions from insertions.
+    private var lastTextLength = 0
+    /// Set while the Console pushes text in (clearing, history), which must not open the list.
+    private var isSyncingText = false
+
+    init(completion: any ConsoleCompletionProviding) {
+        self.completion = completion
+    }
+
+    isolated deinit {
+        removeEventMonitor()
+    }
+
+    // MARK: - Completion
+
+    /// Completes the text before `location`; `nil` when there is nothing to complete.
+    private func result(before location: Int, in text: String) -> ConsoleCompletionResult? {
+        let fullText = text as NSString
+        let cursor = min(location, fullText.length)
+        guard let result = completion.complete(input: fullText.substring(to: cursor)),
+              !result.candidates.isEmpty else { return nil }
+        return result
+    }
+
+    private func suggestions(for result: ConsoleCompletionResult) -> [ConsoleCodeSuggestion] {
+        result.candidates.map { ConsoleCodeSuggestion(completion: $0.completion) }
+    }
+
+    /// The typed stem right before `location` — what a completion replaces.
+    private func stemRange(of result: ConsoleCompletionResult, endingAt location: Int) -> NSRange {
+        let stemLength = (result.stem as NSString).length
+        return NSRange(location: location - stemLength, length: stemLength)
+    }
+
+    /// Replaces the stem with `completion`, then selects the first parameter. A module completion
+    /// (ends in ".") opens the list for its members.
+    private func insert(_ completion: String, replacing range: NSRange, in controller: TextViewController) {
+        controller.textView.replaceCharacters(in: range, with: completion)
+        let insertedUpTo = (controller.text as NSString).substring(to: range.location + (completion as NSString).length) as NSString
+        let selection = ConsoleCompletionResult.firstParameterRange(in: insertedUpTo, from: range.location)
+        controller.setCursorPositions([CursorPosition(range: selection)])
+        if completion.hasSuffix(".") {
+            // Deferred: the suggestion window that applied this item closes right after.
+            Task { @MainActor [weak self] in self?.showSuggestions() }
+        }
+    }
+
+    /// Opens the suggestion window. Its opener is internal to CodeEditSourceEditor, so this sends
+    /// the editor's own shortcut (⌃Space) to it.
+    private func showSuggestions() {
+        guard let controller, let window = unsafe controller.view.window, !isSuggestionWindowVisible else { return }
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .control,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49
+        ) else { return }
+        NSApp.postEvent(event, atStart: true)
+    }
+
+    /// Works around a multi-monitor bug in CodeEditSourceEditor: it keeps the suggestion window
+    /// inside `window.screen` — the screen the *suggestion window* is on, which starts out as the
+    /// main screen — instead of the editor's screen. So a Console on another screen got its list
+    /// squeezed into a corner of the main screen. Moving the (still hidden) window onto the
+    /// editor's screen first makes that clamping use the right screen. Call before the window is
+    /// positioned, i.e. while the suggestions are being requested.
+    private func moveSuggestionWindowToEditorScreen() {
+        guard let editorWindow = unsafe controller?.view.window,
+              let editorScreen = editorWindow.screen,
+              let suggestionWindow = NSApp.windows.first(where: { $0.windowController is SuggestionController }),
+              suggestionWindow.screen != editorScreen else { return }
+        suggestionWindow.setFrameOrigin(NSPoint(x: editorScreen.visibleFrame.midX, y: editorScreen.visibleFrame.midY))
+    }
+
+    private var isSuggestionWindowVisible: Bool {
+        unsafe controller?.view.window?.childWindows?.contains {
+            $0.isVisible && $0.windowController is SuggestionController
+        } ?? false
+    }
+
+    // MARK: CodeSuggestionDelegate
+
+    func completionTriggerCharacters() -> Set<String> { ["."] }
+
+    func completionSuggestionsRequested(
+        textView: TextViewController,
+        cursorPosition: CursorPosition
+    ) async -> (windowPosition: CursorPosition, items: [CodeSuggestionEntry])? {
+        let location = cursorPosition.range.location
+        guard let result = result(before: location, in: textView.text) else { return nil }
+        moveSuggestionWindowToEditorScreen()
+        let anchor = NSRange(location: stemRange(of: result, endingAt: location).location, length: 0)
+        return (CursorPosition(range: anchor), suggestions(for: result))
+    }
+
+    func completionOnCursorMove(textView: TextViewController, cursorPosition: CursorPosition) -> [CodeSuggestionEntry]? {
+        // CodeEditSourceEditor keeps treating its window as open after it closed it without
+        // resetting (after applying an item) or never showed it (a request that found nothing,
+        // e.g. while typing the letters of `win`). Then the next "." only refreshes the hidden
+        // list and nothing appears. Answering nil while the window is hidden makes it close
+        // properly and, on a trigger character, request and show the list anew.
+        guard isSuggestionWindowVisible else { return nil }
+        // Typing while the window is open: refilter with the new stem; no match closes the window.
+        guard let result = result(before: cursorPosition.range.location, in: textView.text) else { return nil }
+        return suggestions(for: result)
+    }
+
+    func completionWindowApplyCompletion(item: CodeSuggestionEntry, textView: TextViewController, cursorPosition: CursorPosition?) {
+        guard let item = item as? ConsoleCodeSuggestion,
+              let location = cursorPosition?.range.location,
+              let result = result(before: location, in: textView.text) else { return }
+        insert(item.completion, replacing: stemRange(of: result, endingAt: location), in: textView)
+    }
+
+    /// CodeEditSourceEditor reads its text binding only when it is created, so changes from the
+    /// Console (clearing after Return, walking the history) have to be pushed into the editor.
+    /// The cursor goes to the end, as in the other inputs.
+    func syncText(_ text: String) {
+        guard let controller, controller.text != text else { return }
+        isSyncingText = true
+        defer { isSyncingText = false }
+        controller.setText(text)
+        controller.setCursorPositions([CursorPosition(range: NSRange(location: (text as NSString).length, length: 0))])
+        lastTextLength = (text as NSString).length
+    }
+
+    // MARK: TextViewCoordinator
+
+    func prepareCoordinator(controller: TextViewController) {
+        self.controller = controller
+        lastTextLength = (controller.text as NSString).length
+        installEventMonitor()
+    }
+
+    /// CodeEditSourceEditor opens the list only when text is added. After deleting back into
+    /// something completable (e.g. removing the spaces after `hs.application.front`), open it too.
+    func textViewDidChangeText(controller: TextViewController) {
+        let length = (controller.text as NSString).length
+        defer { lastTextLength = length }
+        guard !isSyncingText, length < lastTextLength, length > 0, !isSuggestionWindowVisible,
+              let location = controller.cursorPositions.first?.range.location,
+              result(before: location, in: controller.text) != nil else { return }
+        // Deferred until the editor has moved the cursor for this edit.
+        Task { @MainActor [weak self] in self?.showSuggestions() }
+    }
+
+    func destroy() {
+        removeEventMonitor()
+    }
+
+    // MARK: - Keys
+
+    private func installEventMonitor() {
+        removeEventMonitor()
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // Monitors fire on the main thread. Only Sendable values cross into the MainActor;
+            // the non-Sendable NSEvent stays out here (same pattern as HSChooser).
+            let keyCode = event.keyCode
+            // Arrow keys carry .numericPad and .function; they don't count as modifiers here.
+            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                .subtracting([.numericPad, .function])
+            let handled = MainActor.assumeIsolated {
+                self?.handleKeyDown(keyCode: keyCode, modifiers: modifiers) ?? false
+            }
+            return handled ? nil : event
+        }
+    }
+
+    private func removeEventMonitor() {
+        if let eventMonitor {
+            NSEvent.removeMonitor(eventMonitor)
+        }
+        eventMonitor = nil
+    }
+
+    /// Returns `true` when the key was handled and must not reach the editor.
+    private func handleKeyDown(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard let controller,
+              let window = unsafe controller.view.window, window.isKeyWindow,
+              window.firstResponder === controller.textView,
+              !isSuggestionWindowVisible else { return false }
+
+        switch keyCode {
+        case 36 where modifiers.isEmpty:   // Return: evaluate (Shift-Return inserts a newline)
+            onSubmit()
+            return true
+        case 48 where modifiers.isEmpty:   // Tab: complete
+            handleTab(in: controller)
+            return true
+        case 126 where modifiers.isEmpty && isCursorOnFirstLine(controller) && onHistoryUp():
+            // The new text arrives through the binding, see syncText(_:).
+            return true
+        case 125 where modifiers.isEmpty && isCursorOnLastLine(controller) && onHistoryDown():
+            return true
+        case 123 where modifiers == .command || modifiers == [.command, .shift]:   // ⌘← / ⇧⌘←
+            moveToLineBoundary(in: controller, forward: false, extending: modifiers.contains(.shift))
+            return true
+        case 124 where modifiers == .command || modifiers == [.command, .shift]:   // ⌘→ / ⇧⌘→
+            moveToLineBoundary(in: controller, forward: true, extending: modifiers.contains(.shift))
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Tab: a unique match is inserted directly, several open the suggestion window.
+    private func handleTab(in controller: TextViewController) {
+        guard let location = controller.cursorPositions.first?.range.location,
+              let result = result(before: location, in: controller.text) else {
+            NSSound.beep()
+            return
+        }
+        if result.isUnique {
+            insert(result.candidates[0].completion, replacing: stemRange(of: result, endingAt: location), in: controller)
+        } else {
+            showSuggestions()
+        }
+    }
+
+    /// ⌘←/⌘→ done here, because CodeEditTextView gets them wrong at the end of a text without a
+    /// trailing newline — where the Console cursor usually is: ⌘← doesn't move at all (no line
+    /// fragment is found at the end offset), and ⌘→ stops one character short (it always
+    /// subtracts a line ending). Lines are the text's own lines, split at "\n".
+    private func moveToLineBoundary(in controller: TextViewController, forward: Bool, extending: Bool) {
+        guard let selection = controller.cursorPositions.first?.range else { return }
+        let s = controller.text as NSString
+        let target: Int
+        if forward {
+            let from = min(NSMaxRange(selection), s.length)
+            let newline = s.range(of: "\n", range: NSRange(location: from, length: s.length - from))
+            target = newline.location == NSNotFound ? s.length : newline.location
+        } else {
+            let from = min(selection.location, s.length)
+            let newline = s.range(of: "\n", options: .backwards, range: NSRange(location: 0, length: from))
+            target = newline.location == NSNotFound ? 0 : newline.location + 1
+        }
+        let range: NSRange
+        if extending {
+            range = forward
+                ? NSRange(location: selection.location, length: target - selection.location)
+                : NSRange(location: target, length: NSMaxRange(selection) - target)
+        } else {
+            range = NSRange(location: target, length: 0)
+        }
+        controller.setCursorPositions([CursorPosition(range: range)])
+    }
+
+    private func isCursorOnFirstLine(_ controller: TextViewController) -> Bool {
+        let s = controller.text as NSString
+        let cursor = min(controller.cursorPositions.first?.range.location ?? 0, s.length)
+        return s.range(of: "\n", range: NSRange(location: 0, length: cursor)).location == NSNotFound
+    }
+
+    private func isCursorOnLastLine(_ controller: TextViewController) -> Bool {
+        let s = controller.text as NSString
+        let cursor = min(controller.cursorPositions.first.map { NSMaxRange($0.range) } ?? s.length, s.length)
+        return s.range(of: "\n", range: NSRange(location: cursor, length: s.length - cursor)).location == NSNotFound
+    }
+}

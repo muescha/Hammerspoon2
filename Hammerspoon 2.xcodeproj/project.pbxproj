@@ -20,6 +20,7 @@
 		4FACE0022F12345678900000 /* JavaScriptCoreExtras in Frameworks */ = {isa = PBXBuildFile; productRef = 4FACE0032F12345678900000 /* JavaScriptCoreExtras */; };
 		4FBB01002F70123400DEAD01 /* ScriptingBridge.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4FBB01012F70123400DEAD01 /* ScriptingBridge.framework */; };
 		4FCE0A032F00000000000003 /* CommandLineKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4FCE0A022F00000000000002 /* CommandLineKit */; };
+		4FCE5E032F00000000000003 /* CodeEditSourceEditor in Frameworks */ = {isa = PBXBuildFile; productRef = 4FCE5E022F00000000000002 /* CodeEditSourceEditor */; };
 		4FD7E0032F00000000000003 /* STTextView in Frameworks */ = {isa = PBXBuildFile; productRef = 4FD7E0022F00000000000002 /* STTextView */; };
 		4FE4C00C2F0000000000000C /* hs2 in Embed Tools */ = {isa = PBXBuildFile; fileRef = 4FE4C0012F00000000000001 /* hs2 */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -189,6 +190,7 @@
 				4F9CC6BC306B21AF004B4A15 /* AVKit.framework in Frameworks */,
 				4FACE0022F12345678900000 /* JavaScriptCoreExtras in Frameworks */,
 				4FD7E0032F00000000000003 /* STTextView in Frameworks */,
+				4FCE5E032F00000000000003 /* CodeEditSourceEditor in Frameworks */,
 				4FBB01002F70123400DEAD01 /* ScriptingBridge.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -323,6 +325,7 @@
 				4F463E9F2EA7A669000A2135 /* AXSwift */,
 				4FACE0032F12345678900000 /* JavaScriptCoreExtras */,
 				4FD7E0022F00000000000002 /* STTextView */,
+				4FCE5E022F00000000000002 /* CodeEditSourceEditor */,
 			);
 			productName = "Hammerspoon 2";
 			productReference = 4F5641832E8333830099EB4C /* Hammerspoon 2.app */;
@@ -436,6 +439,7 @@
 				4FACE0012F12345678900000 /* XCRemoteSwiftPackageReference "javascript-core-extras" */,
 				4FCE0A012F00000000000001 /* XCRemoteSwiftPackageReference "swift-commandlinekit" */,
 				4FD7E0012F00000000000001 /* XCRemoteSwiftPackageReference "STTextView" */,
+				4FCE5E012F00000000000001 /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4F5641842E8333830099EB4C /* Products */;
@@ -1086,6 +1090,14 @@
 				kind = branch;
 			};
 		};
+		4FCE5E012F00000000000001 /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/CodeEditApp/CodeEditSourceEditor";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.15.2;
+			};
+		};
 		4FD7E0012F00000000000001 /* XCRemoteSwiftPackageReference "STTextView" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/krzyzanowskim/STTextView";
@@ -1116,6 +1128,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4FCE0A012F00000000000001 /* XCRemoteSwiftPackageReference "swift-commandlinekit" */;
 			productName = CommandLineKit;
+		};
+		4FCE5E022F00000000000002 /* CodeEditSourceEditor */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4FCE5E012F00000000000001 /* XCRemoteSwiftPackageReference "CodeEditSourceEditor" */;
+			productName = CodeEditSourceEditor;
 		};
 		4FD7E0022F00000000000002 /* STTextView */ = {
 			isa = XCSwiftPackageProductDependency;

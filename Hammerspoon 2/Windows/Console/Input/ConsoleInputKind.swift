@@ -39,16 +39,14 @@ enum ConsoleInputKind: String, CaseIterable, Identifiable {
         case .stTextView:
             return "Completion popup (Tab, Esc or ⌃Space)."
         case .codeEditor:
-            return "CodeEditSourceEditor — not available yet."
+            return "CodeEditSourceEditor: syntax highlighting, suggestion window with icons. Depends on CodeEditSourceEditor."
         }
     }
 
     var isAvailable: Bool {
         switch self {
-        case .textField, .nsTextView, .stTextView:
+        case .textField, .nsTextView, .stTextView, .codeEditor:
             return true
-        case .codeEditor:
-            return false
         }
     }
 }
