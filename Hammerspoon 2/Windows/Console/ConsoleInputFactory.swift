@@ -13,9 +13,12 @@ import SwiftUI
 enum ConsoleInputFactory {
     static func makeCompletionProvider(for source: ConsoleCompletionSource) -> any ConsoleCompletionProviding {
         switch source {
-        case .apiReflection, .typeScript, .combined:
-            // TypeScript and Combined are not available yet; SettingsManager never stores them.
+        case .apiReflection:
             return ConsoleCompletionEngine.shared
+        case .typeScript:
+            return TypeScriptCompletionEngine.shared
+        case .combined:
+            return CombinedCompletionEngine.shared
         }
     }
 

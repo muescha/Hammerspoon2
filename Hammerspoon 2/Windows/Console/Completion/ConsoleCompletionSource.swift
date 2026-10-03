@@ -32,18 +32,16 @@ enum ConsoleCompletionSource: String, CaseIterable, Identifiable {
         case .apiReflection:
             return "Current engine: module data from api.json, live objects via reflection."
         case .typeScript:
-            return "Embedded typescript.js with hammerspoon.d.ts — not available yet."
+            return "Embedded typescript.js with hammerspoon.d.ts: return types, call chains, built-ins. Static only."
         case .combined:
-            return "TypeScript for types, reflection for runtime values — not available yet."
+            return "TypeScript for types, plus reflection for runtime values such as earlier Console variables."
         }
     }
 
     var isAvailable: Bool {
         switch self {
-        case .apiReflection:
+        case .apiReflection, .typeScript, .combined:
             return true
-        case .typeScript, .combined:
-            return false
         }
     }
 }

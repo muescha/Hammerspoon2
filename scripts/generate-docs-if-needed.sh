@@ -52,6 +52,28 @@ install_enhancements() {
     fi
 }
 
+# Copies the TypeScript compiler and its ES standard library declarations into
+# the app bundle's resources (TypeScript/), for the Console's "TypeScript
+# language service" completion engine (TypeScriptLanguageService.swift), which
+# runs typescript.js in its own JSContext together with hammerspoon.d.ts.
+# Runtime code like the enhancements, so it is installed on every build. Without
+# node_modules the engine finds no compiler and simply offers no completions.
+TYPESCRIPT_LIB="node_modules/typescript/lib"
+install_typescript_service() {
+    if [ ! -f "$TYPESCRIPT_LIB/typescript.js" ]; then
+        echo "${BASH_SOURCE[0]}:${LINENO}: warning: $TYPESCRIPT_LIB/typescript.js not found; the Console's TypeScript completion engine will offer no completions." >&2
+        return 0
+    fi
+    if [ -n "${TARGET_BUILD_DIR:-}" ] && [ -n "${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" ]; then
+        local dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TypeScript"
+        mkdir -p "$dest"
+        cp -p "$TYPESCRIPT_LIB/typescript.js" "$dest/"
+        # The ES libraries only: no DOM, web worker or scripthost declarations.
+        find "$TYPESCRIPT_LIB" -maxdepth 1 \( -name 'lib.es*.d.ts' -o -name 'lib.decorators*.d.ts' \) -exec cp -p {} "$dest/" \;
+        echo "Installed the TypeScript language service into $dest"
+    fi
+}
+
 # Marks output written by the placeholder fallback below, so that once real
 # documentation can be generated again the next build always regenerates for
 # real instead of trusting the placeholder as current.
@@ -81,6 +103,7 @@ fail_or_use_placeholder() {
     # The enhancements are runtime code, not docs: reuse an earlier
     # compilation if there is one, otherwise fail.
     install_enhancements
+    install_typescript_service
     exit 0
 }
 
@@ -134,3 +157,4 @@ else
 fi
 
 install_enhancements
+install_typescript_service

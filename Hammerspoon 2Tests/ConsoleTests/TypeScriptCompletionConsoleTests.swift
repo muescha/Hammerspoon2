@@ -1,0 +1,112 @@
+//
+//  TypeScriptCompletionConsoleTests.swift
+//  Hammerspoon 2Tests
+//
+
+import Testing
+import Foundation
+@testable import Hammerspoon_2
+
+/// The TypeScript engine needs typescript.js and the ES libraries in the host app's bundle,
+/// which scripts/generate-docs-if-needed.sh installs when Node.js is available.
+private nonisolated func isTypeScriptBundled() -> Bool {
+    Bundle.main.url(forResource: "typescript", withExtension: "js", subdirectory: "TypeScript") != nil
+}
+
+@Suite("Console TypeScript completion tests")
+struct TypeScriptCompletionConsoleTests {
+
+    // MARK: - Shared helpers in ConsoleCompletionResult
+
+    @Suite("ConsoleCompletionResult stem and narrowing")
+    struct ResultHelperTests {
+
+        @Test("stem is the partial identifier at the end of the text", arguments: [
+            ("hs.application.fro", "fro"),
+            ("hs.application.", ""),
+            ("const win = hs.app", "app"),
+            ("foo(", ""),
+            ("$el", "$el"),
+            ("", ""),
+        ])
+        func testStem(text: String, expected: String) {
+            #expect(ConsoleCompletionResult.stem(of: text) == expected)
+        }
+
+        private func makeResult() -> ConsoleCompletionResult {
+            ConsoleCompletionResult(
+                inputPrefix: "hs.application.",
+                prefix: "",
+                stem: "f",
+                candidates: [
+                    .init(name: "find", completion: "find(hint)"),
+                    .init(name: "frontmost", completion: "frontmost()"),
+                ]
+            )
+        }
+
+        @Test("narrowing keeps the candidates matching the longer stem")
+        func testNarrowing() {
+            let narrowed = makeResult().narrowed(to: "hs.application.FRO")
+            #expect(narrowed?.candidates.map(\.name) == ["frontmost"])
+            #expect(narrowed?.stem == "FRO")
+        }
+
+        @Test("narrowing to a different expression or without matches gives nil")
+        func testNarrowingMismatch() {
+            #expect(makeResult().narrowed(to: "hs.window.f") == nil)
+            #expect(makeResult().narrowed(to: "hs.application.x") == nil)
+        }
+    }
+
+    // MARK: - TypeScript language service
+
+    @Suite("TypeScript engine", .serialized, .enabled(if: isTypeScriptBundled(), "typescript.js not bundled"))
+    struct EngineTests {
+
+        private func names(for input: String) async -> [String] {
+            await TypeScriptCompletionEngine.shared.complete(input: input)?.candidates.map(\.name) ?? []
+        }
+
+        @Test("module members come from hammerspoon.d.ts")
+        func testModuleMembers() async {
+            let names = await names(for: "hs.window.")
+            #expect(names.contains("allWindows"))
+            #expect(names.contains("focusedWindow"))
+        }
+
+        @Test("follows a return type without evaluating the call")
+        func testReturnType() async {
+            let names = await names(for: "hs.application.frontmost().")
+            #expect(names.contains("bundleID"))
+            #expect(names.contains("activate"))
+        }
+
+        @Test("knows variables declared earlier in the same input")
+        func testVariableInInput() async {
+            let names = await names(for: "const app = hs.application.frontmost(); app.")
+            #expect(names.contains("bundleID"))
+        }
+
+        @Test("filters by the typed stem and formats methods with their parameters")
+        func testStemAndFormatting() async {
+            let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.front")
+            #expect(result?.stem == "front")
+            #expect(result?.base == "hs.application.")
+            #expect(result?.candidates.map(\.completion) == ["frontmost()"])
+
+            let withParameter = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.fromP")
+            #expect(withParameter?.candidates.map(\.completion) == ["fromPID(pid)"])
+        }
+
+        @Test("completes JavaScript built-ins")
+        func testBuiltIns() async {
+            #expect(await names(for: "[1, 2].ma").contains("map"))
+        }
+
+        @Test("offers nothing for an unknown type instead of guessing names from the text")
+        func testUnknownType() async {
+            #expect(await names(for: "hs.noSuchModule.").isEmpty)
+        }
+    }
+}
