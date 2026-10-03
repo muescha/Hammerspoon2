@@ -99,6 +99,14 @@ struct TypeScriptCompletionConsoleTests {
             #expect(withParameter?.candidates.map(\.completion) == ["fromPID(pid)"])
         }
 
+        @Test("carries the signature and doc comment from hammerspoon.d.ts")
+        func testSignatureAndDocumentation() async {
+            let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.front")
+            let frontmost = result?.candidates.first
+            #expect(frontmost?.signature?.contains("frontmost") == true)
+            #expect(frontmost?.documentation?.isEmpty == false)
+        }
+
         @Test("completes JavaScript built-ins")
         func testBuiltIns() async {
             #expect(await names(for: "[1, 2].ma").contains("map"))

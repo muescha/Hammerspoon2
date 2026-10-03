@@ -28,7 +28,9 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
             inputPrefix: String(input.dropLast(stem.count)),
             prefix: "",
             stem: stem,
-            candidates: entries.map { .init(name: $0.name, completion: Self.completion(for: $0)) }
+            candidates: entries.map {
+                .init(name: $0.name, completion: Self.completion(for: $0), signature: $0.signature, documentation: $0.documentation)
+            }
         )
     }
 

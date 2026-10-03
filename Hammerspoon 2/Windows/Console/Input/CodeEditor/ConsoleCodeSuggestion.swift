@@ -11,13 +11,16 @@ import CodeEditSourceEditor
 struct ConsoleCodeSuggestion: CodeSuggestionEntry {
     /// What gets inserted in place of the typed stem.
     let completion: String
+    /// Shown, syntax-highlighted, in the preview below the list.
+    let signature: String?
+    /// Shown below the signature in the preview.
+    let documentation: String?
 
     var label: String { completion }
     var detail: String? { nil }
-    var documentation: String? { nil }
     var pathComponents: [String]? { nil }
     var targetPosition: CursorPosition? { nil }
-    var sourcePreview: String? { nil }
+    var sourcePreview: String? { signature }
     var deprecated: Bool { false }
 
     var image: Image {

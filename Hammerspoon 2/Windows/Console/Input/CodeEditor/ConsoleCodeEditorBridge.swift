@@ -59,7 +59,9 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     }
 
     private func suggestions(for result: ConsoleCompletionResult) -> [ConsoleCodeSuggestion] {
-        result.candidates.map { ConsoleCodeSuggestion(completion: $0.completion) }
+        result.candidates.map {
+            ConsoleCodeSuggestion(completion: $0.completion, signature: $0.signature, documentation: $0.documentation)
+        }
     }
 
     /// The partial identifier right before `location` — what a completion replaces.

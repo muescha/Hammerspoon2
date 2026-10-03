@@ -13,6 +13,11 @@ struct ConsoleCompletionResult {
         let name: String
         /// What gets inserted into the input field.
         let completion: String
+        /// The declaration, e.g. `(method) HSApplication.activate(allWindows?: boolean): void`,
+        /// for inputs that can show it. `nil` when the engine doesn't know it.
+        var signature: String? = nil
+        /// The doc comment, for inputs that can show it.
+        var documentation: String? = nil
     }
 
     /// Text that precedes the expression being completed (e.g. `"var x = "`).

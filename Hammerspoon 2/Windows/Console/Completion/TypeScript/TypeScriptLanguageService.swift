@@ -13,6 +13,10 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
     let kind: String
     /// Parameter names for functions and methods, `nil` for everything else.
     let parameters: [String]?
+    /// The declaration as TypeScript shows it, e.g. `(method) HSApplication.activate(): void`.
+    let signature: String?
+    /// The doc comment from `hammerspoon.d.ts` or the ES library, if any.
+    let documentation: String?
 }
 
 /// The TypeScript language service (`typescript.js`, TS 6.0) running in its own `JSContext`,
@@ -20,7 +24,7 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
 ///
 /// An actor, so the service never runs on the main thread: loading `typescript.js` takes about
 /// 130 ms and the first completion about 650 ms while TypeScript builds its program; after that a
-/// completion takes 5–15 ms. The context is separate from the user's JS runtime and never
+/// completion takes 5–15 ms, plus 15–50 ms for the signatures and docs of all entries. The context is separate from the user's JS runtime and never
 /// evaluates user code; it only analyses the text it is given.
 ///
 /// The compiler and libraries are copied into the bundle's `TypeScript/` folder by
@@ -46,7 +50,13 @@ actor TypeScriptLanguageService {
               let entries = result.toArray() as? [[String: Any]] else { return nil }
         return entries.compactMap { entry in
             guard let name = entry["name"] as? String, let kind = entry["kind"] as? String else { return nil }
-            return TypeScriptCompletionEntry(name: name, kind: kind, parameters: entry["parameters"] as? [String])
+            return TypeScriptCompletionEntry(
+                name: name,
+                kind: kind,
+                parameters: entry["parameters"] as? [String],
+                signature: (entry["signature"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                documentation: (entry["documentation"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            )
         }
     }
 
@@ -143,14 +153,21 @@ actor TypeScriptLanguageService {
             .sort(function (a, b) { return a.sortText < b.sortText ? -1 : a.sortText > b.sortText ? 1 : (a.name < b.name ? -1 : 1); })
             .slice(0, 200)
             .map(function (e) {
+                var details = __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data);
+                var displayParts = details && details.displayParts || [];
                 var parameters = null;
                 if (__hsFunctionKinds[e.kind]) {
-                    var details = __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data);
-                    parameters = (details && details.displayParts || [])
+                    parameters = displayParts
                         .filter(function (part) { return part.kind === "parameterName"; })
                         .map(function (part) { return part.text; });
                 }
-                return { name: e.name, kind: e.kind, parameters: parameters };
+                return {
+                    name: e.name,
+                    kind: e.kind,
+                    parameters: parameters,
+                    signature: ts.displayPartsToString(displayParts),
+                    documentation: ts.displayPartsToString(details && details.documentation || [])
+                };
             });
     }
     """#
