@@ -275,8 +275,12 @@ import Foundation
                     if (!proto || proto === cur) break;
                     cur = proto;
                 }
+                // Only names that work after a dot: drops the indices of strings and arrays
+                // ('abc' has own properties "0", "1", "2"), which can't be written as `.0`.
+                var identifier = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
                 return Object.keys(seen).filter(function(n) {
                     return typeof n === 'string'
+                        && identifier.test(n)
                         && n.indexOf('__') !== 0
                         && n !== 'constructor'
                         && n !== 'typeName';

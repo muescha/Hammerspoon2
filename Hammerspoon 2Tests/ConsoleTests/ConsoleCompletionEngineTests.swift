@@ -266,6 +266,18 @@ struct ConsoleCompletionEngineIntegrationTests {
         #expect(result.stem == "pri")
     }
 
+    // MARK: Reflection
+
+    @Test("reflection offers no index properties for strings")
+    func reflectionSkipsStringIndices() {
+        JSEngine.shared.eval("var __completionTestString = 'abc'")
+        guard let result = ConsoleCompletionEngine.shared.complete(input: "__completionTestString.") else { return }
+        let names = result.candidates.map(\.name)
+        #expect(!names.contains("0"))
+        #expect(names.contains("length"))
+        #expect(names.contains("toUpperCase"))
+    }
+
     // MARK: Module-level completions
 
     @Test("complete returns candidates for the hs.screen module")
