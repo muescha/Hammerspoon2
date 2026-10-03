@@ -27,7 +27,7 @@ struct SettingsView: View {
                 SettingsAdvancedView()
             }
         }
-        .frame(width: 750, height: 400)
+        .frame(width: 750, height: 540)
         .onKeyPress { action in
             if action.key == "w" && action.modifiers == [.command] {
                 dismiss()
