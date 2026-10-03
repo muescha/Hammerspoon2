@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import AppKit
 import CodeEditSourceEditor
 
 /// One completion candidate as shown in CodeEditSourceEditor's suggestion window.
@@ -11,27 +12,103 @@ import CodeEditSourceEditor
 struct ConsoleCodeSuggestion: CodeSuggestionEntry {
     /// What gets inserted in place of the typed stem.
     let completion: String
-    /// Shown, syntax-highlighted, in the preview below the list.
+    /// The declaration and doc comment, shown in CodeEditSourceEditor's preview below the list
+    /// only when `showsPreview` is set; otherwise `ConsoleCodeDocPanel` shows them.
     let signature: String?
-    /// Shown below the signature in the preview.
-    let documentation: String?
+    let docComment: String?
+    let showsPreview: Bool
+    let kind: ConsoleCompletionKind
+    /// Shown after the name when set.
+    let type: String?
 
     var label: String { completion }
-    var detail: String? { nil }
+    var detail: String? { type }
+    var documentation: String? { showsPreview ? docComment : nil }
     var pathComponents: [String]? { nil }
     var targetPosition: CursorPosition? { nil }
-    var sourcePreview: String? { signature }
+    var sourcePreview: String? { showsPreview ? signature : nil }
     var deprecated: Bool { false }
 
+    /// The letters and colors of the TypeDoc docs' kind icons (docs/typedoc-theme), so the
+    /// Console and the docs look alike: just the colored letter (ƒ(x) for functions), no circle.
+    ///
+    /// Drawn as non-template images: CodeEditSourceEditor draws icons with
+    /// `.foregroundStyle(.white, imageColor)`, which turns every symbol layer it can recolor white
+    /// — a plain letter or ƒ(x) symbol would come out white and invisible. A non-template image
+    /// keeps its own color.
     var image: Image {
-        if completion.hasSuffix(".") {
-            return Image(systemName: "shippingbox")   // module
-        } else if completion.contains("(") {
-            return Image(systemName: "function")      // method
-        } else {
-            return Image(systemName: "circle.fill")   // property
+        Self.icons[kind] ?? Image(systemName: "questionmark")
+    }
+
+    private static let icons: [ConsoleCompletionKind: Image] = {
+        var icons: [ConsoleCompletionKind: Image] = [:]
+        for kind in [ConsoleCompletionKind.function, .property, .variable, .module, .classType, .interface, .enumType, .keyword] {
+            icons[kind] = kind == .function ? functionIcon(color: color(of: kind)) : letterIcon(letter(of: kind), color: color(of: kind))
+        }
+        return icons
+    }()
+
+    private static func letter(of kind: ConsoleCompletionKind) -> String {
+        switch kind {
+        case .function: return "ƒ"
+        case .property: return "P"
+        case .variable: return "V"
+        case .module: return "N"
+        case .classType: return "C"
+        case .interface: return "I"
+        case .enumType: return "E"
+        case .keyword: return "K"
         }
     }
 
-    var imageColor: Color { .secondary }
+    /// The TypeDoc theme's light-mode colors (--light-color-ts-*).
+    private static func color(of kind: ConsoleCompletionKind) -> NSColor {
+        func rgb(_ hex: Int) -> NSColor {
+            NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        switch kind {
+        case .function: return rgb(0x572BE7)
+        case .property: return rgb(0x9F5F30)
+        case .variable: return rgb(0x4760EC)
+        case .module: return rgb(0xB111C9)
+        case .classType: return rgb(0x1F70C2)
+        case .interface: return rgb(0x108024)
+        case .enumType: return rgb(0x7E6F15)
+        case .keyword: return rgb(0x056BD6)
+        }
+    }
+
+    /// Box shared by all icons, so names line up whatever the icon.
+    private static let iconSize = NSSize(width: 22, height: 16)
+
+    private static func letterIcon(_ letter: String, color: NSColor) -> Image {
+        let text = NSAttributedString(string: letter, attributes: [
+            .font: NSFont.systemFont(ofSize: 13, weight: .bold),
+            .foregroundColor: color,
+        ])
+        let image = NSImage(size: iconSize, flipped: false) { rect in
+            let size = text.size()
+            text.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+            return true
+        }
+        image.isTemplate = false
+        return Image(nsImage: image)
+    }
+
+    private static func functionIcon(color: NSColor) -> Image {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+            .applying(.init(paletteColors: [color]))
+        guard let symbol = NSImage(systemSymbolName: "function", accessibilityDescription: "function")?
+            .withSymbolConfiguration(configuration) else { return letterIcon("ƒ", color: color) }
+        let image = NSImage(size: iconSize, flipped: false) { rect in
+            let size = symbol.size
+            symbol.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
+            return true
+        }
+        image.isTemplate = false
+        return Image(nsImage: image)
+    }
+
+    /// Required by `CodeSuggestionEntry`; the icons carry their own color (see `image`).
+    var imageColor: Color { Color(nsColor: Self.color(of: kind)) }
 }

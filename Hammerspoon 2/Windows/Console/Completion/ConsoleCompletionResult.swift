@@ -18,6 +18,10 @@ struct ConsoleCompletionResult {
         var signature: String? = nil
         /// The doc comment, for inputs that can show it.
         var documentation: String? = nil
+        /// What the candidate is, for an icon. `nil` when the engine doesn't know it.
+        var kind: ConsoleCompletionKind? = nil
+        /// The value's type, or a function's return type (`HSWindow[]`, `void`).
+        var type: String? = nil
     }
 
     /// Text that precedes the expression being completed (e.g. `"var x = "`).

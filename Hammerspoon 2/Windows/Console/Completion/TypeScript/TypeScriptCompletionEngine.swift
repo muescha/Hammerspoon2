@@ -29,9 +29,44 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
             prefix: "",
             stem: stem,
             candidates: entries.map {
-                .init(name: $0.name, completion: Self.completion(for: $0), signature: $0.signature, documentation: $0.documentation)
+                .init(
+                    name: $0.name,
+                    completion: Self.completion(for: $0),
+                    signature: $0.signature,
+                    documentation: $0.documentation,
+                    kind: ConsoleCompletionKind(typeScriptKind: $0.kind),
+                    type: Self.type(for: $0)
+                )
             }
         )
+    }
+
+    /// For a bare name (no dot): the user's own Console variables and constants first, then
+    /// namespaces (`hs`), then everything else — JavaScript built-ins such as `WeakMap` and
+    /// keywords such as `while` — each group in TypeScript's order.
+    private static func prioritizedGlobals(_ entries: [TypeScriptCompletionEntry], declared: Set<String>) -> [TypeScriptCompletionEntry] {
+        let own = entries.filter { declared.contains($0.name) }
+        let namespaces = entries.filter { !declared.contains($0.name) && $0.kind == "module" }
+        let rest = entries.filter { !declared.contains($0.name) && $0.kind != "module" }
+        return own + namespaces + rest
+    }
+
+    /// The type from TypeScript's signature: the return type of a function
+    /// (`(method) HSApplication.activate(allWindows?: boolean): void` → `void`), otherwise the
+    /// type after the name (`(property) HSApplication.allWindows: HSWindow[]` → `HSWindow[]`).
+    /// `nil` when the signature has no type (modules, keywords).
+    private static func type(for entry: TypeScriptCompletionEntry) -> String? {
+        guard var signature = entry.signature else { return nil }
+        // Overloaded functions end in " (+1 overload)".
+        if let overloads = signature.range(of: #" \(\+\d+ overloads?\)$"#, options: .regularExpression) {
+            signature.removeSubrange(overloads)
+        }
+        let separator = entry.parameters != nil
+            ? signature.range(of: "): ", options: .backwards)
+            : signature.range(of: ": ")
+        guard let separator else { return nil }
+        let type = signature[separator.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return type.isEmpty ? nil : type
     }
 
     /// Functions and methods as `name(p1, p2)`, like the api.json engine, so the inputs can
