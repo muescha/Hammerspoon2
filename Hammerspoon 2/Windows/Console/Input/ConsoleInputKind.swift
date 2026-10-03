@@ -13,6 +13,7 @@ enum ConsoleInputKind: String, CaseIterable, Identifiable {
     var id: Self { self }
 
     case textField
+    case nsTextView
     case stTextView
     case codeEditor
 
@@ -20,6 +21,8 @@ enum ConsoleInputKind: String, CaseIterable, Identifiable {
         switch self {
         case .textField:
             return "Text field"
+        case .nsTextView:
+            return "NSTextView"
         case .stTextView:
             return "STTextView (experimental)"
         case .codeEditor:
@@ -31,6 +34,8 @@ enum ConsoleInputKind: String, CaseIterable, Identifiable {
         switch self {
         case .textField:
             return "SwiftUI text field, Tab cycles through completions. No dependencies."
+        case .nsTextView:
+            return "AppKit text view with the built-in completion list (Tab, Esc). No dependencies."
         case .stTextView:
             return "Completion popup (Tab, Esc or ⌃Space)."
         case .codeEditor:
@@ -40,7 +45,7 @@ enum ConsoleInputKind: String, CaseIterable, Identifiable {
 
     var isAvailable: Bool {
         switch self {
-        case .textField, .stTextView:
+        case .textField, .nsTextView, .stTextView:
             return true
         case .codeEditor:
             return false

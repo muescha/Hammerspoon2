@@ -39,6 +39,15 @@ enum ConsoleInputFactory {
                 onHistoryUp: onHistoryUp,
                 onHistoryDown: onHistoryDown
             )
+        case .nsTextView:
+            ConsoleNSTextViewInput(
+                text: text,
+                completion: completion,
+                onSubmit: onSubmit,
+                onHistoryUp: onHistoryUp,
+                onHistoryDown: onHistoryDown
+            )
+            .modifier(ConsoleEditorFrame())
         case .stTextView:
             ConsoleSTTextInput(
                 text: text,
