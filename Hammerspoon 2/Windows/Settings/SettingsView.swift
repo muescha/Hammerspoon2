@@ -27,7 +27,9 @@ struct SettingsView: View {
                 SettingsAdvancedView()
             }
         }
-        .frame(width: 750, height: 540)
+        // Width only: the Settings window then sizes itself to each tab's content (and to rows
+        // that appear or disappear), instead of a fixed height that has to be adjusted by hand.
+        .frame(width: 750)
         .onKeyPress { action in
             if action.key == "w" && action.modifiers == [.command] {
                 dismiss()

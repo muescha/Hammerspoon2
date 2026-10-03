@@ -30,6 +30,17 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// The result behind the open suggestion window. CodeEditSourceEditor asks synchronously while
     /// the user keeps typing, but the engines are async, so the list is narrowed from this.
     private var shownResult: ConsoleCompletionResult?
+    /// The text before the cursor the shown list was last built or narrowed for.
+    private var shownInput = ""
+    /// Member lists after a dot (`hs.`), so a repeated request shows the list right away.
+    /// Emptied when the Console session changes, since a new variable changes what TS knows.
+    private var memberCache: [String: ConsoleCompletionResult] = [:]
+    private var memberCacheSessionVersion = -1
+    /// Docs beside the list or above the input (Settings → Console → Code editor docs).
+    private let docPanel = ConsoleCodeDocPanel()
+    /// Hides `docPanel` when the suggestion window closes. CodeEditSourceEditor never calls
+    /// `completionWindowDidClose()`, so this watches the window itself.
+    private var suggestionWindowCloseObserver: (any NSObjectProtocol)?
 
     init(completion: any ConsoleCompletionProviding) {
         self.completion = completion
@@ -37,6 +48,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     isolated deinit {
         removeEventMonitor()
+        docPanel.hide()
+        if let suggestionWindowCloseObserver {
+            NotificationCenter.default.removeObserver(suggestionWindowCloseObserver)
+        }
     }
 
     // MARK: - Completion
@@ -59,8 +74,55 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     }
 
     private func suggestions(for result: ConsoleCompletionResult) -> [ConsoleCodeSuggestion] {
-        result.candidates.map {
-            ConsoleCodeSuggestion(completion: $0.completion, signature: $0.signature, documentation: $0.documentation)
+        let settings = SettingsManager.shared
+        let showsPreview = settings.consoleCodeEditorDocPlacement == .belowList
+        let showsType = settings.consoleCodeEditorShowsType
+        return result.candidates.map {
+            ConsoleCodeSuggestion(
+                completion: $0.completion,
+                signature: $0.signature,
+                docComment: $0.documentation,
+                showsPreview: showsPreview,
+                kind: $0.kind ?? ConsoleCompletionKind(guessingFrom: $0.completion),
+                type: showsType ? $0.type : nil
+            )
+        }
+    }
+
+    private var suggestionWindow: NSWindow? {
+        NSApp.windows.first { $0.windowController is SuggestionController }
+    }
+
+    /// Shows the selected suggestion's docs beside the list or above the input. Deferred: on
+    /// the first selection the list window isn't positioned yet.
+    private func showDocs(for item: ConsoleCodeSuggestion) {
+        let placement = SettingsManager.shared.consoleCodeEditorDocPlacement
+        guard placement == .besideList || placement == .aboveInput,
+              item.signature != nil || item.docComment != nil else {
+            docPanel.hide()
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let self, let controller, let parent = unsafe controller.view.window,
+                  let suggestionWindow, suggestionWindow.isVisible else { return }
+            let editorFrame = parent.convertToScreen(controller.view.convert(controller.view.bounds, to: nil))
+            docPanel.show(
+                signature: item.signature,
+                documentation: item.docComment,
+                placement: placement,
+                suggestionWindow: suggestionWindow,
+                editorFrame: editorFrame,
+                parent: parent
+            )
+        }
+    }
+
+    private func observeSuggestionWindowClose() {
+        guard suggestionWindowCloseObserver == nil, let suggestionWindow else { return }
+        suggestionWindowCloseObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: suggestionWindow, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.docPanel.hide() }
         }
     }
 
@@ -205,6 +267,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     func destroy() {
         removeEventMonitor()
+        docPanel.hide()
     }
 
     // MARK: - Keys

@@ -100,6 +100,40 @@ struct SettingsConsoleView: View {
                         .gridColumnAlignment(.leading)
                     }
 
+                    if settingsManager.consoleInputKind == .codeEditor {
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text("Code editor docs:")
+                                .gridColumnAlignment(.trailing)
+                            Picker("Code editor docs", selection: $settingsManager.consoleCodeEditorDocPlacement) {
+                                ForEach(ConsoleCodeEditorDocPlacement.allCases) { placement in
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(placement.displayName)
+                                        Text(placement.detail)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.bottom, 4)
+                                }
+                            }
+                            .pickerStyle(.radioGroup)
+                            .labelsHidden()
+                            .gridColumnAlignment(.leading)
+                        }
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text("Code editor types:")
+                                .gridColumnAlignment(.trailing)
+                            Toggle(isOn: $settingsManager.consoleCodeEditorShowsType) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("Show the type in each row")
+                                    Text("e.g. `void` or `HSWindow[]` after the name.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .gridColumnAlignment(.leading)
+                        }
+                    }
+
                     GridRow {
                         Divider()
                             .gridCellColumns(2)

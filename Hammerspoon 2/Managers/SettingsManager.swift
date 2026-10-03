@@ -125,6 +125,8 @@ final class SettingsManager {
         case consoleAlpha
         case consoleInputKind
         case consoleCompletionSource
+        case consoleCodeEditorDocPlacement
+        case consoleCodeEditorShowsType
 
         var id: String { "\(self)" }
 
@@ -150,6 +152,10 @@ final class SettingsManager {
                 return ConsoleInputKind.textField.rawValue
             case .consoleCompletionSource:
                 return ConsoleCompletionSource.apiReflection.rawValue
+            case .consoleCodeEditorDocPlacement:
+                return ConsoleCodeEditorDocPlacement.besideList.rawValue
+            case .consoleCodeEditorShowsType:
+                return false
             }
         }
     }
@@ -217,6 +223,20 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
+    /// Where the Console's code editor shows the docs of the selected suggestion.
+    var consoleCodeEditorDocPlacement: ConsoleCodeEditorDocPlacement {
+        didSet {
+            UserDefaults.standard.set(consoleCodeEditorDocPlacement.rawValue, forKey: Keys.consoleCodeEditorDocPlacement.rawValue)
+            notifyDelegates()
+        }
+    }
+    /// Whether the Console's code editor shows each suggestion's type in its row.
+    var consoleCodeEditorShowsType: Bool {
+        didSet {
+            UserDefaults.standard.set(consoleCodeEditorShowsType, forKey: Keys.consoleCodeEditorShowsType.rawValue)
+            notifyDelegates()
+        }
+    }
 
     @ObservationIgnored
     private var defaultsObserver: (any NSObjectProtocol)?
@@ -232,7 +252,9 @@ final class SettingsManager {
             Keys.consoleAlwaysOnTop.rawValue: Keys.consoleAlwaysOnTop.defaultValue,
             Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue,
             Keys.consoleInputKind.rawValue: Keys.consoleInputKind.defaultValue,
-            Keys.consoleCompletionSource.rawValue: Keys.consoleCompletionSource.defaultValue
+            Keys.consoleCompletionSource.rawValue: Keys.consoleCompletionSource.defaultValue,
+            Keys.consoleCodeEditorDocPlacement.rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue,
+            Keys.consoleCodeEditorShowsType.rawValue: Keys.consoleCodeEditorShowsType.defaultValue
         ])
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
             ?? (Keys.configLocation.defaultValue as! URL)
@@ -244,6 +266,8 @@ final class SettingsManager {
         consoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
         consoleInputKind = Self.storedConsoleInputKind()
         consoleCompletionSource = Self.storedConsoleCompletionSource()
+        consoleCodeEditorDocPlacement = Self.storedConsoleCodeEditorDocPlacement()
+        consoleCodeEditorShowsType = UserDefaults.standard.bool(forKey: Keys.consoleCodeEditorShowsType.rawValue)
 
         let dockMenuBehaviourString = UserDefaults.standard.string(forKey: Keys.dockMenuBehaviour.rawValue) ?? Keys.dockMenuBehaviour.defaultValue as! String
         dockMenuBehaviour = DockMenubarType(rawValue: dockMenuBehaviourString) ?? .both
@@ -305,6 +329,12 @@ final class SettingsManager {
 
         let newConsoleCompletionSource = Self.storedConsoleCompletionSource()
         if newConsoleCompletionSource != consoleCompletionSource { consoleCompletionSource = newConsoleCompletionSource }
+
+        let newDocPlacement = Self.storedConsoleCodeEditorDocPlacement()
+        if newDocPlacement != consoleCodeEditorDocPlacement { consoleCodeEditorDocPlacement = newDocPlacement }
+
+        let newShowsType = UserDefaults.standard.bool(forKey: Keys.consoleCodeEditorShowsType.rawValue)
+        if newShowsType != consoleCodeEditorShowsType { consoleCodeEditorShowsType = newShowsType }
     }
 
     /// The stored input kind, falling back to the default if the value is unknown or not available yet.
@@ -313,6 +343,13 @@ final class SettingsManager {
         guard let raw = UserDefaults.standard.string(forKey: Keys.consoleInputKind.rawValue),
               let kind = ConsoleInputKind(rawValue: raw), kind.isAvailable else { return fallback }
         return kind
+    }
+
+    /// The stored doc placement, falling back to the default if the value is unknown.
+    private static func storedConsoleCodeEditorDocPlacement() -> ConsoleCodeEditorDocPlacement {
+        let raw = UserDefaults.standard.string(forKey: Keys.consoleCodeEditorDocPlacement.rawValue)
+        return raw.flatMap(ConsoleCodeEditorDocPlacement.init(rawValue:))
+            ?? ConsoleCodeEditorDocPlacement(rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue as! String)!
     }
 
     /// The stored completion source, falling back to the default if the value is unknown or not available yet.
@@ -335,6 +372,8 @@ extension SettingsManager: SettingsManagerProtocol {
         consoleAlpha = Keys.consoleAlpha.defaultValue as! Double
         consoleInputKind = ConsoleInputKind(rawValue: Keys.consoleInputKind.defaultValue as! String)!
         consoleCompletionSource = ConsoleCompletionSource(rawValue: Keys.consoleCompletionSource.defaultValue as! String)!
+        consoleCodeEditorDocPlacement = ConsoleCodeEditorDocPlacement(rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue as! String)!
+        consoleCodeEditorShowsType = Keys.consoleCodeEditorShowsType.defaultValue as! Bool
 
         let dockMenuType = DockMenubarType(rawValue: Keys.dockMenuBehaviour.defaultValue as! String)!
         dockMenuBehaviour = dockMenuType
