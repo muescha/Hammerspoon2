@@ -80,17 +80,49 @@ struct SettingsConsoleView: View {
                             .gridCellColumns(2)
                     }
 
-                    GridRow() {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("Use experimental STTextView:")
-                            Text("Code editor input with a completion popup (Tab, Esc or ⌃Space).")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Input field:")
+                            .gridColumnAlignment(.trailing)
+                        Picker("Input field", selection: $settingsManager.consoleInputKind) {
+                            ForEach(ConsoleInputKind.allCases) { kind in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(kind.displayName)
+                                    Text(kind.detail)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.bottom, 4)
+                                .selectionDisabled(!kind.isAvailable)
+                            }
                         }
-                        .gridColumnAlignment(.trailing)
-                        Toggle("Use experimental STTextView", isOn: $settingsManager.consoleUseSTTextView)
-                            .labelsHidden()
-                            .gridColumnAlignment(.leading)
+                        .pickerStyle(.radioGroup)
+                        .labelsHidden()
+                        .gridColumnAlignment(.leading)
+                    }
+
+                    GridRow {
+                        Divider()
+                            .gridCellColumns(2)
+                    }
+
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Completion engine:")
+                            .gridColumnAlignment(.trailing)
+                        Picker("Completion engine", selection: $settingsManager.consoleCompletionSource) {
+                            ForEach(ConsoleCompletionSource.allCases) { source in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(source.displayName)
+                                    Text(source.detail)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.bottom, 4)
+                                .selectionDisabled(!source.isAvailable)
+                            }
+                        }
+                        .pickerStyle(.radioGroup)
+                        .labelsHidden()
+                        .gridColumnAlignment(.leading)
                     }
                 }
                 Spacer()

@@ -123,7 +123,8 @@ final class SettingsManager {
         case garbageLoggingEnabled
         case consoleAlwaysOnTop
         case consoleAlpha
-        case consoleUseSTTextView
+        case consoleInputKind
+        case consoleCompletionSource
 
         var id: String { "\(self)" }
 
@@ -145,8 +146,10 @@ final class SettingsManager {
                 return false
             case .consoleAlpha:
                 return 1.0
-            case .consoleUseSTTextView:
-                return false
+            case .consoleInputKind:
+                return ConsoleInputKind.textField.rawValue
+            case .consoleCompletionSource:
+                return ConsoleCompletionSource.apiReflection.rawValue
             }
         }
     }
@@ -200,10 +203,17 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
-    /// Experimental: use an STTextView-based input field (with a completion popup) in the Console.
-    var consoleUseSTTextView: Bool {
+    /// The editor component used for the Console's input field.
+    var consoleInputKind: ConsoleInputKind {
         didSet {
-            UserDefaults.standard.set(consoleUseSTTextView, forKey: Keys.consoleUseSTTextView.rawValue)
+            UserDefaults.standard.set(consoleInputKind.rawValue, forKey: Keys.consoleInputKind.rawValue)
+            notifyDelegates()
+        }
+    }
+    /// Where the Console's completion candidates come from.
+    var consoleCompletionSource: ConsoleCompletionSource {
+        didSet {
+            UserDefaults.standard.set(consoleCompletionSource.rawValue, forKey: Keys.consoleCompletionSource.rawValue)
             notifyDelegates()
         }
     }
@@ -221,7 +231,8 @@ final class SettingsManager {
             Keys.garbageLoggingEnabled.rawValue: Keys.garbageLoggingEnabled.defaultValue,
             Keys.consoleAlwaysOnTop.rawValue: Keys.consoleAlwaysOnTop.defaultValue,
             Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue,
-            Keys.consoleUseSTTextView.rawValue: Keys.consoleUseSTTextView.defaultValue
+            Keys.consoleInputKind.rawValue: Keys.consoleInputKind.defaultValue,
+            Keys.consoleCompletionSource.rawValue: Keys.consoleCompletionSource.defaultValue
         ])
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
             ?? (Keys.configLocation.defaultValue as! URL)
@@ -231,7 +242,8 @@ final class SettingsManager {
         garbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
         consoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         consoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
-        consoleUseSTTextView = UserDefaults.standard.bool(forKey: Keys.consoleUseSTTextView.rawValue)
+        consoleInputKind = Self.storedConsoleInputKind()
+        consoleCompletionSource = Self.storedConsoleCompletionSource()
 
         let dockMenuBehaviourString = UserDefaults.standard.string(forKey: Keys.dockMenuBehaviour.rawValue) ?? Keys.dockMenuBehaviour.defaultValue as! String
         dockMenuBehaviour = DockMenubarType(rawValue: dockMenuBehaviourString) ?? .both
@@ -288,8 +300,27 @@ final class SettingsManager {
         let newConsoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
         if newConsoleAlpha != consoleAlpha { consoleAlpha = newConsoleAlpha }
 
-        let newConsoleUseSTTextView = UserDefaults.standard.bool(forKey: Keys.consoleUseSTTextView.rawValue)
-        if newConsoleUseSTTextView != consoleUseSTTextView { consoleUseSTTextView = newConsoleUseSTTextView }
+        let newConsoleInputKind = Self.storedConsoleInputKind()
+        if newConsoleInputKind != consoleInputKind { consoleInputKind = newConsoleInputKind }
+
+        let newConsoleCompletionSource = Self.storedConsoleCompletionSource()
+        if newConsoleCompletionSource != consoleCompletionSource { consoleCompletionSource = newConsoleCompletionSource }
+    }
+
+    /// The stored input kind, falling back to the default if the value is unknown or not available yet.
+    private static func storedConsoleInputKind() -> ConsoleInputKind {
+        let fallback = ConsoleInputKind(rawValue: Keys.consoleInputKind.defaultValue as! String)!
+        guard let raw = UserDefaults.standard.string(forKey: Keys.consoleInputKind.rawValue),
+              let kind = ConsoleInputKind(rawValue: raw), kind.isAvailable else { return fallback }
+        return kind
+    }
+
+    /// The stored completion source, falling back to the default if the value is unknown or not available yet.
+    private static func storedConsoleCompletionSource() -> ConsoleCompletionSource {
+        let fallback = ConsoleCompletionSource(rawValue: Keys.consoleCompletionSource.defaultValue as! String)!
+        guard let raw = UserDefaults.standard.string(forKey: Keys.consoleCompletionSource.rawValue),
+              let source = ConsoleCompletionSource(rawValue: raw), source.isAvailable else { return fallback }
+        return source
     }
 }
 
@@ -302,6 +333,8 @@ extension SettingsManager: SettingsManagerProtocol {
         garbageLoggingEnabled = Keys.garbageLoggingEnabled.defaultValue as! Bool
         consoleAlwaysOnTop = Keys.consoleAlwaysOnTop.defaultValue as! Bool
         consoleAlpha = Keys.consoleAlpha.defaultValue as! Double
+        consoleInputKind = ConsoleInputKind(rawValue: Keys.consoleInputKind.defaultValue as! String)!
+        consoleCompletionSource = ConsoleCompletionSource(rawValue: Keys.consoleCompletionSource.defaultValue as! String)!
 
         let dockMenuType = DockMenubarType(rawValue: Keys.dockMenuBehaviour.defaultValue as! String)!
         dockMenuBehaviour = dockMenuType

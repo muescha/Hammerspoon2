@@ -7,11 +7,11 @@ import SwiftUI
 import AppKit
 import STTextView
 
-/// Experimental Console input field backed by STTextView (TextKit 2), enabled via
-/// Settings → Console → "Use experimental STTextView".
+/// Experimental Console input field backed by STTextView (TextKit 2), selected via
+/// Settings → Console → Input field. Depends on the STTextView package.
 ///
-/// Completion data still comes from `ConsoleCompletionEngine`; STTextView only provides the
-/// editor and the completion popup. Keys:
+/// Completion data comes from the injected `ConsoleCompletionProviding`; STTextView only provides
+/// the editor and the completion popup. Keys:
 /// - Tab: unique match is inserted directly, otherwise the popup opens
 /// - Esc / ⌃Space: open (or close) the popup
 /// - Return: evaluate, Shift-Return: newline
@@ -19,6 +19,7 @@ import STTextView
 @_documentation(visibility: private)
 struct ConsoleSTTextInput: NSViewRepresentable {
     @Binding var text: String
+    let completion: any ConsoleCompletionProviding
     var onSubmit: () -> Void
     var onHistoryUp: () -> Bool
     var onHistoryDown: () -> Bool
@@ -123,8 +124,8 @@ struct ConsoleSTTextInput: NSViewRepresentable {
             let fullText = (textView.text ?? "") as NSString
             let cursor = min(textView.textSelection.location, fullText.length)
             let beforeCursor = fullText.substring(to: cursor)
-            guard let result = ConsoleCompletionEngine.shared.complete(input: beforeCursor) else { return [] }
-            let base = result.inputPrefix + result.prefix
+            guard let result = parent.completion.complete(input: beforeCursor) else { return [] }
+            let base = result.base
             return result.candidates.map { candidate in
                 CompletionItem(
                     id: candidate.completion,
@@ -142,7 +143,7 @@ struct ConsoleSTTextInput: NSViewRepresentable {
             let afterCursor = fullText.substring(from: cursor)
             textView.text = item.replacement + afterCursor
             parent.text = textView.text ?? ""
-            textView.textSelection = firstParamSelection(in: item.replacement as NSString, from: item.completionOffset)
+            textView.textSelection = ConsoleCompletionResult.firstParameterRange(in: item.replacement as NSString, from: item.completionOffset)
             // A module completion ends in "." (e.g. `hs.application.`) — offer its members right away.
             // Deferred, because the popup that inserted this item is still closing.
             if item.replacement.hasSuffix(".") {
@@ -151,20 +152,6 @@ struct ConsoleSTTextInput: NSViewRepresentable {
                     textView.complete(nil)
                 }
             }
-        }
-
-        /// Selects the first parameter of a call inserted at `offset`, mirroring
-        /// `ConsoleView.selectFirstParam`; otherwise places the cursor at the end of the insertion.
-        private func firstParamSelection(in s: NSString, from offset: Int) -> NSRange {
-            let end = NSRange(location: s.length, length: 0)
-            let open = s.range(of: "(", range: NSRange(location: offset, length: s.length - offset))
-            guard open.location != NSNotFound else { return end }
-            let paramStart = open.location + 1
-            guard paramStart < s.length, s.character(at: paramStart) != UInt16(UInt8(ascii: ")")) else { return end }
-            let separators = CharacterSet(charactersIn: ",)")
-            let close = s.rangeOfCharacter(from: separators, range: NSRange(location: paramStart, length: s.length - paramStart))
-            let paramEnd = close.location == NSNotFound ? s.length : close.location
-            return NSRange(location: paramStart, length: paramEnd - paramStart)
         }
 
         // MARK: STTextViewDelegate
@@ -196,7 +183,7 @@ struct ConsoleSTTextInput: NSViewRepresentable {
         /// STTextView falls back to this from a `Task` whenever the sync variant returns no items.
         /// Without an explicit async witness, the sync method above satisfies this requirement and
         /// runs off the main thread (STTextView's proxy is nonisolated), tripping the MainActor check
-        /// in `ConsoleCompletionEngine`. Being isolated and async, this method hops to the MainActor.
+        /// in the completion engines. Being isolated and async, this method hops to the MainActor.
         func textView(_ textView: STTextView, completionItemsAtLocation location: any NSTextLocation) async -> [any STCompletionItem]? {
             completionItems(for: textView)
         }

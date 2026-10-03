@@ -1,0 +1,49 @@
+//
+//  ConsoleInputKind.swift
+//  Hammerspoon 2
+//
+
+import Foundation
+
+/// The editor component used for the Console's input field.
+///
+/// New editors are added as a case here; `isAvailable` keeps a case visible in Settings
+/// (but not selectable) until it is implemented.
+enum ConsoleInputKind: String, CaseIterable, Identifiable {
+    var id: Self { self }
+
+    case textField
+    case stTextView
+    case codeEditor
+
+    var displayName: String {
+        switch self {
+        case .textField:
+            return "Text field"
+        case .stTextView:
+            return "STTextView (experimental)"
+        case .codeEditor:
+            return "Code editor"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .textField:
+            return "SwiftUI text field, Tab cycles through completions. No dependencies."
+        case .stTextView:
+            return "Completion popup (Tab, Esc or ⌃Space)."
+        case .codeEditor:
+            return "CodeEditSourceEditor — not available yet."
+        }
+    }
+
+    var isAvailable: Bool {
+        switch self {
+        case .textField, .stTextView:
+            return true
+        case .codeEditor:
+            return false
+        }
+    }
+}

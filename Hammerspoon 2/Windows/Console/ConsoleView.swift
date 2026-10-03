@@ -33,11 +33,6 @@ struct ConsoleView: View {
     @State var evalHistory: [String] = []
     @State var evalIndex: Int = -1
 
-    /// Non-nil while a completion session is active (user keeps pressing Tab).
-    @State var activeCompletion: ConsoleCompletionEngine.Result? = nil
-    @State var completionCycleIndex: Int = 0
-    @State var textSelection: TextSelection? = nil
-
     @State var searchString: String = ""
     @State var searchPresented: Bool = false
 
@@ -107,92 +102,41 @@ struct ConsoleView: View {
         }
     }
 
-    fileprivate func handleUpArrow() -> KeyPress.Result {
-        guard !evalHistory.isEmpty else { return .ignored }
+    /// Steps back through the eval history. Returns `false` when there is nothing to step to.
+    /// Where the cursor ends up is the input's job.
+    fileprivate func handleUpArrow() -> Bool {
+        guard !evalHistory.isEmpty else { return false }
         switch (evalIndex) {
         case -1:
             // Start walking up the history
             evalIndex = evalHistory.count - 1
         case 0:
             // We can go no further, evalIndex has taken us to the start of history
-            return .ignored
+            return false
         default:
             evalIndex = evalIndex - 1
         }
         evalString = evalHistory[evalIndex]
-        // The system's default up-arrow action (move cursor to start) fires before this
-        // handler runs. Override it by explicitly placing the cursor at the end.
-        textSelection = TextSelection(range: evalString.endIndex..<evalString.endIndex)
-        return .handled
+        return true
     }
 
-    fileprivate func handleDownArrow() -> KeyPress.Result {
+    /// Steps forward through the eval history, back to an empty input after the newest entry.
+    /// Returns `false` when not in the history.
+    fileprivate func handleDownArrow() -> Bool {
         switch (evalIndex) {
         case -1:
             // We're not in history yet, pressing down here has no effect
-            return .ignored
+            return false
         case evalHistory.count - 1:
             // We've reached the end of history, return to emptiness
             evalString = ""
             evalIndex = -1
-            textSelection = nil
-            return .handled
+            return true
         default:
             evalIndex = evalIndex + 1
         }
         evalString = evalHistory[evalIndex]
-        textSelection = TextSelection(range: evalString.endIndex..<evalString.endIndex)
-        return .handled
-    }
-
-    /// If `evalString` contains a call with parameters starting at `completionOffset`,
-    /// selects the first parameter so the user can immediately type its value.
-    /// Always writes to `textSelection` — sets nil when there is no parameter to select,
-    /// which causes the cursor to move to the end of the new text.
-    private func selectFirstParam(completionOffset: Int) {
-        let s = evalString
-        guard completionOffset < s.count,
-              let openParen = s[s.index(s.startIndex, offsetBy: completionOffset)...].firstIndex(of: "(")
-        else { textSelection = nil; return }
-        let afterOpen = s.index(after: openParen)
-        // Empty parens — nothing to select, move cursor to end.
-        guard afterOpen < s.endIndex, s[afterOpen] != ")" else { textSelection = nil; return }
-        let end = s[afterOpen...].firstIndex(where: { $0 == "," || $0 == ")" }) ?? s.endIndex
-        textSelection = TextSelection(range: afterOpen..<end)
-    }
-
-    fileprivate func handleTab() -> KeyPress.Result {
-        if let active = activeCompletion {
-            // Subsequent Tab presses cycle through the candidate list.
-            completionCycleIndex = (completionCycleIndex + 1) % active.candidates.count
-            evalString = active.inputPrefix + active.prefix + active.candidates[completionCycleIndex].completion
-            selectFirstParam(completionOffset: active.inputPrefix.count + active.prefix.count)
-            return .handled
-        }
-
-        guard let result = ConsoleCompletionEngine.shared.complete(input: evalString) else {
-            NSSound.beep()
-            return .handled
-        }
-
-        if result.isUnique {
-            evalString = result.inputPrefix + result.prefix + result.candidates[0].completion
-            selectFirstParam(completionOffset: result.inputPrefix.count + result.prefix.count)
-            // No cycling state needed for a unique match.
-            return .handled
-        }
-
-        // Multiple candidates: fill to the longest common prefix and print all options.
-        let lcp = result.longestCommonPrefix
-        evalString = result.inputPrefix + result.prefix + lcp
-        textSelection = nil   // move cursor to end
-
-        AKAutocomplete(result.displayString)
-
-        // Enter cycling state so the next Tab cycles through candidates.
-        activeCompletion = result
-        completionCycleIndex = -1
-        return .handled
+        return true
     }
 
     fileprivate func handleSubmit() {
@@ -212,39 +156,6 @@ struct ConsoleView: View {
             }
         }
         evalString = ""
-    }
-
-    /// The classic SwiftUI input field with Tab-cycling completion.
-    private var evalTextField: some View {
-        TextField(">", text: $evalString, selection: $textSelection, prompt: Text("Javascript: >"), axis: .vertical)
-            .padding()
-            .onKeyPress(keys: [.upArrow], phases: .up, action: { _ in
-                activeCompletion = nil
-                return handleUpArrow()
-            })
-            .onKeyPress(keys: [.downArrow], phases: .up, action: { _ in
-                activeCompletion = nil
-                return handleDownArrow()
-            })
-            .onKeyPress(keys: [.tab], phases: .down, action: { _ in
-                return handleTab()
-            })
-            .onChange(of: evalString) { _, newValue in
-                // Any edit that isn't a completion or the LCP fill cancels the cycling session.
-                if let active = activeCompletion {
-                    let isCandidate = active.candidates.contains(where: {
-                        active.inputPrefix + active.prefix + $0.completion == newValue
-                    })
-                    let isLCP = newValue == active.inputPrefix + active.prefix + active.longestCommonPrefix
-                    if !isCandidate && !isLCP {
-                        activeCompletion = nil
-                    }
-                }
-            }
-            .onSubmit {
-                activeCompletion = nil
-                handleSubmit()
-            }
     }
 
     var body: some View {
@@ -281,23 +192,14 @@ struct ConsoleView: View {
                 }
             }
 
-            if settingsManager.consoleUseSTTextView {
-                ConsoleSTTextInput(
-                    text: $evalString,
-                    onSubmit: { handleSubmit() },
-                    onHistoryUp: { handleUpArrow() == .handled },
-                    onHistoryDown: { handleDownArrow() == .handled }
-                )
-                .frame(minHeight: 22, maxHeight: 120)
-                .padding(4)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(.separator)
-                }
-                .padding()
-            } else {
-                evalTextField
-            }
+            ConsoleInputFactory.makeInput(
+                kind: settingsManager.consoleInputKind,
+                source: settingsManager.consoleCompletionSource,
+                text: $evalString,
+                onSubmit: { handleSubmit() },
+                onHistoryUp: { handleUpArrow() },
+                onHistoryDown: { handleDownArrow() }
+            )
         }
         .onChange(of: settingsManager.consoleAlpha, initial: true) {
             // viewModel.alpha applies itself once the window attaches, so this is safe

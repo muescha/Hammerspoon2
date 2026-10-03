@@ -22,47 +22,13 @@ import Foundation
 /// - Properties → bare name (e.g. `frame`)
 /// - 0-param methods → `name()` (e.g. `all()`)
 /// - N-param methods → `name(p1, p2, …)` (e.g. `setMode(width, height, scale, frequency)`)
-@MainActor final class ConsoleCompletionEngine {
+@MainActor final class ConsoleCompletionEngine: ConsoleCompletionProviding {
 
     static let shared = ConsoleCompletionEngine()
     private init() {}
 
-    // MARK: - Result type
-
-    struct Result {
-        struct Candidate {
-            /// Bare name, used for stem filtering and LCP computation.
-            let name: String
-            /// What gets inserted into the input field.
-            let completion: String
-        }
-
-        /// Text that precedes the expression being completed (e.g. `"var x = "`).
-        /// Must be prepended when writing back to the input field.
-        let inputPrefix: String
-        /// The object expression plus a trailing dot (e.g. `"hs.screen."`).
-        let prefix: String
-        let stem: String
-        let candidates: [Candidate]
-
-        var isUnique: Bool { candidates.count == 1 }
-
-        /// Longest common prefix across all candidate *names* (always ≥ stem).
-        var longestCommonPrefix: String {
-            guard let first = candidates.first else { return stem }
-            var lcp = first.name
-            for c in candidates.dropFirst() {
-                while !c.name.hasPrefix(lcp) { lcp = String(lcp.dropLast()) }
-                if lcp.isEmpty { break }
-            }
-            return lcp
-        }
-
-        /// Space-separated list of completions, suitable for printing to the console.
-        var displayString: String {
-            candidates.map(\.completion).joined(separator: "  ")
-        }
-    }
+    /// Kept so existing call sites and tests can keep writing `ConsoleCompletionEngine.Result`.
+    typealias Result = ConsoleCompletionResult
 
     // MARK: - Startup
 
