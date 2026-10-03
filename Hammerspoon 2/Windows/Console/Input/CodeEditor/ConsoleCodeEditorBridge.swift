@@ -139,13 +139,31 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// CodeEditSourceEditor reads its text binding only when it is created, so changes from the
     /// Console (clearing after Return, walking the history) have to be pushed into the editor.
     /// The cursor goes to the end, as in the other inputs.
+    ///
+    /// Replaced as a normal edit rather than with `setText`, which rebuilds the highlighter.
+    /// A normal edit would let the suggestion window open (text ending in a letter), so the
+    /// completion delegate is detached while replacing.
+    ///
+    /// The highlighter only colors the range it last saw as visible, and recomputes that only when
+    /// the text view's or scroll view's frame changes. A one-line Console never changes its frame,
+    /// so after Return (visible range: 0 characters) a history entry stayed uncolored until the
+    /// next keystroke. Posting the frame notification once the new text is laid out fixes that.
     func syncText(_ text: String) {
         guard let controller, controller.text != text else { return }
         isSyncingText = true
-        defer { isSyncingText = false }
-        controller.setText(text)
+        let completionDelegate = controller.completionDelegate
+        controller.completionDelegate = nil
+        defer {
+            controller.completionDelegate = completionDelegate
+            isSyncingText = false
+        }
+        controller.textView.replaceCharacters(in: NSRange(location: 0, length: (controller.text as NSString).length), with: text)
         controller.setCursorPositions([CursorPosition(range: NSRange(location: (text as NSString).length, length: 0))])
         lastTextLength = (text as NSString).length
+        Task { @MainActor [weak textView = controller.textView] in
+            guard let textView else { return }
+            NotificationCenter.default.post(name: NSView.frameDidChangeNotification, object: textView)
+        }
     }
 
     // MARK: TextViewCoordinator
