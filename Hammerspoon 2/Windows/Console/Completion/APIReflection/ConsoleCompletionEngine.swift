@@ -95,6 +95,11 @@ import Foundation
         // Stem must look like a partial identifier — no brackets.
         guard !stem.contains("("), !stem.contains(")") else { return nil }
         guard !objectExpr.isEmpty else { return nil }
+        // An empty member (`win.` before the last dot when typing `win..`, `.foo`, `a..b`) is a
+        // syntax error. The reflection below evaluates objectExpr, and JSC reports syntax errors
+        // while parsing, before any try/catch in that script can catch them — so they ended up
+        // as "JavaScript Exception" log lines on every keystroke.
+        guard !objectExpr.hasPrefix("."), !objectExpr.hasSuffix("."), !objectExpr.contains("..") else { return nil }
 
         if !objectExpr.contains("(") {
             // Pure property chain: `hs.screen` etc.
