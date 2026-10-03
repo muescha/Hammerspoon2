@@ -41,6 +41,13 @@ actor TypeScriptLanguageService {
         _ = completions(for: "", stem: "")
     }
 
+    /// Replaces the code from earlier Console lines (`session.js`), whose declarations the
+    /// completed text can use: both files are scripts, so they share the global scope.
+    func setSession(_ source: String) {
+        guard loadIfNeeded() != nil else { return }
+        context?.objectForKeyedSubscript("__hsSetFile").call(withArguments: ["session.js", source])
+    }
+
     /// Completions at the end of `text` whose names start with `stem` (case-insensitive),
     /// in TypeScript's order. `nil` when the service isn't available.
     func completions(for text: String, stem: String) -> [TypeScriptCompletionEntry]? {
@@ -110,8 +117,8 @@ actor TypeScriptLanguageService {
         Task { @MainActor in AKError(message) }
     }
 
-    /// An in-memory `LanguageServiceHost` over the library files, `hammerspoon.d.ts` and one
-    /// `console.js` holding the text being completed.
+    /// An in-memory `LanguageServiceHost` over the library files, `hammerspoon.d.ts`,
+    /// `session.js` (earlier Console lines) and `console.js` holding the text being completed.
     private static let hostScript = #"""
     var __hsFiles = {};
     var __hsVersions = {};

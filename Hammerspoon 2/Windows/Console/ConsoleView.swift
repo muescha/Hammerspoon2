@@ -145,7 +145,13 @@ struct ConsoleView: View {
 
         evalHistory.append(evalString)
         evalIndex = -1
-        if let result = JSEngine.shared.eval(evalString) {
+        let exceptionsBefore = JSEngine.shared.exceptionCount
+        let result = JSEngine.shared.eval(evalString)
+        // Only code that ran without an exception defines variables the completion should know.
+        if JSEngine.shared.exceptionCount == exceptionsBefore {
+            ConsoleSession.shared.record(evalString)
+        }
+        if let result {
             // FIXME: This is a disgusting hack, there must be a better way to detect if result is a Bool type of NSNumber?
             let typeString = "\(type(of: result))"
             if typeString == "__NSCFBoolean" {

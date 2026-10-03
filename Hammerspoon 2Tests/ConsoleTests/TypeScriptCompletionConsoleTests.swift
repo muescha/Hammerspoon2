@@ -59,6 +59,20 @@ struct TypeScriptCompletionConsoleTests {
         }
     }
 
+    // MARK: - Console session
+
+    @Suite("ConsoleSession declarations")
+    struct SessionTests {
+        @Test("finds top-level declarations in recorded code")
+        func testDeclaredNames() {
+            ConsoleSession.shared.record("const declTestA = 1; let declTestB = 2\nfunction declTestC() {}")
+            let names = ConsoleSession.shared.declaredNames
+            #expect(names.contains("declTestA"))
+            #expect(names.contains("declTestB"))
+            #expect(names.contains("declTestC"))
+        }
+    }
+
     // MARK: - TypeScript language service
 
     @Suite("TypeScript engine", .serialized, .enabled(if: isTypeScriptBundled(), "typescript.js not bundled"))
@@ -105,6 +119,22 @@ struct TypeScriptCompletionConsoleTests {
             let frontmost = result?.candidates.first
             #expect(frontmost?.signature?.contains("frontmost") == true)
             #expect(frontmost?.documentation?.isEmpty == false)
+        }
+
+        @Test("knows variables from earlier Console lines, with their type")
+        func testSessionVariables() async {
+            ConsoleSession.shared.record("const sessionTestApp = hs.application.frontmost()")
+            #expect(await names(for: "sessionTest").first == "sessionTestApp")
+            #expect(await names(for: "sessionTestApp.").contains("bundleID"))
+        }
+
+        @Test("orders a bare name: own variables, then namespaces, then built-ins and keywords")
+        func testBareNameOrder() async {
+            ConsoleSession.shared.record("const hsOrderTest = 1")
+            let ordered = await names(for: "h")
+            #expect(ordered.first == "hsOrderTest")
+            #expect(ordered.dropFirst().first == "hs")
+            #expect(await names(for: "wh").contains("while"))
         }
 
         @Test("completes JavaScript built-ins")

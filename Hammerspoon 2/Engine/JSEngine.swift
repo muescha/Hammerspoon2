@@ -26,6 +26,9 @@ class JSEngine {
     static let shared = JSEngine()
 
     private(set) var id = UUID()
+    /// Counts JavaScript exceptions reported by the context, so callers can tell whether an
+    /// evaluation failed (the exception handler only logs them).
+    private(set) var exceptionCount = 0
     private var vm: JSVirtualMachine?
     private var context: JSContext?
 
@@ -49,7 +52,8 @@ class JSEngine {
         unsafe objc_setAssociatedObject(context, &contextTrackerKey, ContextLifetimeTracker(id: id), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 
         // Set up exception handler to catch JavaScript errors
-        context.exceptionHandler = { context, exception in
+        context.exceptionHandler = { [weak self] context, exception in
+            self?.exceptionCount += 1
             if let exception = exception {
                 AKError("JavaScript Exception: \(exception.toString() ?? "unknown")")
                 if let stack = exception.objectForKeyedSubscript("stack") {

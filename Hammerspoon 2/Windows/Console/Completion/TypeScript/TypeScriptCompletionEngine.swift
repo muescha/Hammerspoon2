@@ -15,15 +15,28 @@ import Foundation
 final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     static let shared = TypeScriptCompletionEngine()
 
+    /// The `ConsoleSession` version last handed to the language service.
+    private var sessionVersion = -1
+
     private init() {
         // Building TypeScript's program takes about 650 ms; do it before the first request.
         Task { await TypeScriptLanguageService.shared.prewarm() }
     }
 
     func complete(input: String) async -> ConsoleCompletionResult? {
+        let session = ConsoleSession.shared
+        if session.version != sessionVersion {
+            sessionVersion = session.version
+            await TypeScriptLanguageService.shared.setSession(session.source)
+        }
+
         let stem = ConsoleCompletionResult.stem(of: input)
-        guard let entries = await TypeScriptLanguageService.shared.completions(for: input, stem: stem),
-              !entries.isEmpty else { return nil }
+        guard var entries = await TypeScriptLanguageService.shared.completions(for: input, stem: stem) else { return nil }
+        let base = input.dropLast(stem.count)
+        if !base.hasSuffix(".") {
+            entries = Self.prioritizedGlobals(entries, declared: Set(session.declaredNames))
+        }
+        guard !entries.isEmpty else { return nil }
         return ConsoleCompletionResult(
             inputPrefix: String(input.dropLast(stem.count)),
             prefix: "",

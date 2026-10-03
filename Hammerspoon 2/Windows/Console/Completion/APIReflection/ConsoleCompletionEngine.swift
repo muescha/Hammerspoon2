@@ -137,6 +137,10 @@ import Foundation
         }
         // Always include "hs" — it may not be enumerable on globalThis.
         var names = (reflectedGlobalNames() ?? []).filter { !$0.hasPrefix("_jsCoreExtras") }
+        // Top-level const/let/class from earlier Console lines aren't on globalThis.
+        for name in ConsoleSession.shared.declaredNames where !names.contains(name) {
+            names.append(name)
+        }
         if !names.contains("hs") { names.insert("hs", at: 0) }
         let candidates = names.compactMap { name -> Result.Candidate? in
             guard stem.isEmpty || name.range(of: stem, options: [.caseInsensitive, .anchored]) != nil else { return nil }
