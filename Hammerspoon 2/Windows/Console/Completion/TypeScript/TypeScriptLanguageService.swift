@@ -235,6 +235,30 @@ actor TypeScriptLanguageService {
         return comments.join("\n\n");
     }
 
+    // The JSDoc tags the docs panel shows, as Markdown: parameters, return value, remarks and
+    // examples (fenced, so the panel shows them as code with copy and insert buttons). The
+    // source link (@see) is left out.
+    function tagsMarkdown(tags) {
+        var parameters = [], blocks = [];
+        tags.forEach(function (tag) {
+            var parts = tag.text || [];
+            if (tag.name === "param") {
+                var name = "", rest = [];
+                parts.forEach(function (part) { if (part.kind === "parameterName") { name = part.text; } else { rest.push(part); } });
+                parameters.push("- `" + name + "` " + ts.displayPartsToString(rest).trim());
+            } else if (tag.name === "returns" || tag.name === "return") {
+                blocks.push("**Returns:** " + ts.displayPartsToString(parts).trim());
+            } else if (tag.name === "remarks") {
+                blocks.push(ts.displayPartsToString(parts).trim());
+            } else if (tag.name === "example") {
+                var code = ts.displayPartsToString(parts).trim();
+                blocks.push(code.indexOf("```") === 0 ? code : "```js\n" + code + "\n```");
+            }
+        });
+        if (parameters.length) { blocks.unshift("**Parameters:**\n" + parameters.join("\n")); }
+        return blocks.join("\n\n");
+    }
+
     // Type, signature, parameters and docs for every symbol the completion can offer, from the
     // type checker in one pass: after a dot the members of the receiver's type, otherwise the
     // symbols in scope. Keyed by name.
@@ -274,7 +298,8 @@ actor TypeScriptLanguageService {
             var name = symbol.getName();
             var info = { documentation: (symbol.flags & ts.SymbolFlags.Module)
                 ? namespaceDocumentation(symbol)
-                : ts.displayPartsToString(symbol.getDocumentationComment(checker)) };
+                : [ts.displayPartsToString(symbol.getDocumentationComment(checker)), tagsMarkdown(symbol.getJsDocTags(checker))]
+                    .filter(function (part) { return part; }).join("\n\n") };
             if (symbol.flags & ts.SymbolFlags.Module) {
                 info.signature = "namespace " + prefix + name;
             } else {

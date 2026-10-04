@@ -177,6 +177,15 @@ struct TypeScriptCompletionConsoleTests {
             #expect(await names(for: "runtimeTestCount.toFi").contains("toFixed"))
         }
 
+        @Test("shows a member's parameters, return value and examples, not only its description")
+        func testDocumentationTags() async {
+            let candidates = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.runningApp")?.candidates ?? []
+            let docs = candidates.first { $0.name == "runningApplications" }?.documentation ?? ""
+            #expect(docs.contains("**Returns:**"))
+            #expect(docs.contains("```js"))
+            #expect(!docs.contains("[Source]"))
+        }
+
         @Test("names the receiver's type after a call")
         func testSignatureAfterCall() async {
             let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.frontmost().act")
