@@ -297,7 +297,9 @@ conversions can live in the module file.
 
 ### Both categories
 - [ ] `@objc protocol HSFooAPI: HSTypeAPI, JSExport` — protocol inherits both
-- [ ] `@objc var typeName = "HSFoo"` on the class — satisfies `HSTypeAPI`
+- [ ] `@objc var typeName = "HSFoo"` on the class — satisfies `HSTypeAPI`. It must be exactly the
+      class name, which is also the protocol name without `API`: the Console's completion types
+      runtime objects by `typeName`, and `dtsgen` fails the docs build when they differ
 - [ ] Protocol has docstrings with `- Example:` on every member
 - [ ] `super.init()` called at the end of every `init`
 - [ ] `@objc` on every property and method in the protocol

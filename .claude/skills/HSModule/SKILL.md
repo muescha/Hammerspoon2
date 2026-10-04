@@ -599,7 +599,8 @@ If the natural default behaviour maps to `true`, invert the parameter name so `f
   - Every watcher MUST have a `destroy()` method (see Child object tracking section).
   - shutdown() MUST call `destroy()` on all tracked watchers, not just `stop()`.
   - start()/stop() and setCallback() MUST return self for chaining.
-  - typeName MUST be set to match the Swift class name for JS introspection.
+  - typeName MUST be set to match the Swift class name for JS introspection (the Console's
+    completion types runtime objects by it; dtsgen fails the docs build on a mismatch).
   - identifier MUST be a UUID().uuidString assigned at init time.
   }
 
@@ -608,7 +609,8 @@ If the natural default behaviour maps to `true`, invert the parameter name so `f
   - Every watcher MUST have a `destroy()` method (see Child object tracking section).
   - shutdown() MUST call `destroy()` on all tracked watchers, not just `stop()`.
   - start()/stop() and setCallback() MUST return self for chaining.
-  - typeName MUST be set to match the Swift class name for JS introspection.
+  - typeName MUST be set to match the Swift class name for JS introspection (the Console's
+    completion types runtime objects by it; dtsgen fails the docs build on a mismatch).
   - identifier MUST be a UUID().uuidString assigned at init time.
   - OS delegate callbacks arriving off-@MainActor MUST use MainActor.assumeIsolated { }.
   - Discard the unused JSValue? result from callback?.call() with _ = callback?.call(...).
