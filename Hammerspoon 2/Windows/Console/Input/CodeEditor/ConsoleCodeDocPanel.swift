@@ -23,8 +23,16 @@ final class ConsoleCodeDocPanel {
         let isWarning: Bool
     }
 
-    /// Wide enough for the docs' code examples (about 70 columns) not to wrap.
-    private static let width: CGFloat = 520
+    /// Wide enough for the docs' code examples (about 70 columns) not to wrap by default; the
+    /// user can drag either side edge, and the width is remembered.
+    private static let defaultWidth: CGFloat = 520
+    private static let widthRange: ClosedRange<CGFloat> = 320...1200
+    private static let widthKey = "consoleDocPanelWidth"
+    private var width: CGFloat = {
+        let stored = CGFloat(UserDefaults.standard.double(forKey: ConsoleCodeDocPanel.widthKey))
+        let range = ConsoleCodeDocPanel.widthRange
+        return stored > 0 ? min(max(stored, range.lowerBound), range.upperBound) : ConsoleCodeDocPanel.defaultWidth
+    }()
     private static let maxHeight: CGFloat = 320
     private static let padding: CGFloat = 10
     private static let gap: CGFloat = 6
@@ -36,6 +44,7 @@ final class ConsoleCodeDocPanel {
     private let background = NSVisualEffectView()
     private let scrollView = NSScrollView()
     private let textView = DocTextView()
+    private var resizeHandles: [ResizeHandle] = []
     /// What the label shows and the panel size it needs, so an unchanged selection costs nothing.
     private var shownText: NSAttributedString?
     private var shownSize = NSSize.zero
@@ -111,13 +120,39 @@ final class ConsoleCodeDocPanel {
 
     /// The panel size the text needs at the current width, at most `maxHeight` high.
     private func measuredSize() -> NSSize {
-        textView.setFrameSize(NSSize(width: Self.width, height: textView.frame.height))
+        textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
         var textHeight: CGFloat = 0
         if let layoutManager = textView.layoutManager, let container = textView.textContainer {
             layoutManager.ensureLayout(for: container)
             textHeight = layoutManager.usedRect(for: container).height
         }
-        return NSSize(width: Self.width, height: min(ceil(textHeight) + 2 * Self.padding, Self.maxHeight))
+        return NSSize(width: width, height: min(ceil(textHeight) + 2 * Self.padding, Self.maxHeight))
+    }
+
+    /// Dragging a side edge (`ResizeHandle`): the other edge and the top stay where they are.
+    private func resize(by delta: CGFloat, leftEdge: Bool) {
+        guard let panel else { return }
+        let frame = panel.frame
+        let newWidth = min(max(frame.width + (leftEdge ? -delta : delta), Self.widthRange.lowerBound), Self.widthRange.upperBound)
+        guard newWidth != width else { return }
+        width = newWidth
+        shownSize = measuredSize()
+        let x = leftEdge ? frame.maxX - newWidth : frame.minX
+        panel.setFrame(NSRect(x: x, y: frame.maxY - shownSize.height, width: newWidth, height: shownSize.height), display: true)
+        scrollView.frame = background.bounds
+        layoutResizeHandles()
+    }
+
+    private func layoutResizeHandles() {
+        let bounds = background.bounds
+        for handle in resizeHandles {
+            let handleWidth = ResizeHandle.width
+            handle.frame = NSRect(x: handle.leftEdge ? 0 : bounds.maxX - handleWidth, y: 0, width: handleWidth, height: bounds.height)
+        }
+    }
+
+    private func finishResize() {
+        UserDefaults.standard.set(Double(width), forKey: Self.widthKey)
     }
 
     private func present(at origin: NSPoint, size: NSSize, screen: NSRect, level: NSWindow.Level, parent: NSWindow) {
@@ -130,6 +165,7 @@ final class ConsoleCodeDocPanel {
         // Set rather than autoresized: the scroll view was added while the panel had no size, so
         // autoresizing grew it by the whole first size and only its empty lower part showed.
         scrollView.frame = background.bounds
+        layoutResizeHandles()
         textView.scroll(.zero)
         // A CGColor doesn't follow light and dark mode by itself.
         parent.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -169,18 +205,25 @@ final class ConsoleCodeDocPanel {
         textView.textContainer?.widthTracksTextView = true
         textView.isVerticallyResizable = true
         textView.minSize = .zero
-        textView.maxSize = NSSize(width: Self.width, height: .greatestFiniteMagnitude)
+        textView.maxSize = NSSize(width: Self.widthRange.upperBound, height: .greatestFiniteMagnitude)
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
-        textView.frame = NSRect(x: 0, y: 0, width: Self.width, height: Self.maxHeight)
+        textView.frame = NSRect(x: 0, y: 0, width: width, height: Self.maxHeight)
 
         scrollView.documentView = textView
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.scrollerStyle = .overlay
-        scrollView.frame = NSRect(x: 0, y: 0, width: Self.width, height: Self.maxHeight)
+        scrollView.frame = NSRect(x: 0, y: 0, width: width, height: Self.maxHeight)
         background.addSubview(scrollView)
+        for leftEdge in [true, false] {
+            let handle = ResizeHandle(leftEdge: leftEdge)
+            handle.onDrag = { [weak self] delta in self?.resize(by: delta, leftEdge: leftEdge) }
+            handle.onEnd = { [weak self] in self?.finishResize() }
+            background.addSubview(handle)
+            resizeHandles.append(handle)
+        }
         self.panel = panel
     }
 
@@ -281,12 +324,28 @@ private final class DocTextView: NSTextView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let trackingArea { removeTrackingArea(trackingArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeAlways, .inVisibleRect], owner: self)
         addTrackingArea(area)
         trackingArea = area
     }
 
+    /// Not selectable, so no I-beam; near a side edge the resize handle's cursor, which the text
+    /// view (covering the whole panel) would otherwise replace.
+    override func resetCursorRects() {}
+
+    override func cursorUpdate(with event: NSEvent) {
+        updateCursor(for: event)
+    }
+
+    private func updateCursor(for event: NSEvent) {
+        let x = event.locationInWindow.x
+        let width = unsafe window?.frame.width ?? 0
+        let nearEdge = x <= ResizeHandle.width + 1 || x >= width - ResizeHandle.width - 1
+        (nearEdge ? NSCursor.resizeLeftRight : NSCursor.arrow).set()
+    }
+
     override func mouseMoved(with event: NSEvent) {
+        updateCursor(for: event)
         let point = convert(event.locationInWindow, from: nil)
         let hit = button(at: point)
         guard hit?.start != hovered?.start || hit?.button != hovered?.button else { return }
@@ -523,3 +582,73 @@ private final class DocTextView: NSTextView {
     }
 }
 
+/// A thin strip on a side edge of the doc panel for changing its width by dragging. The panel
+/// is borderless and never becomes the key window, so it has no resizable frame of its own.
+@_documentation(visibility: private)
+private final class ResizeHandle: NSView {
+    static let width: CGFloat = 5
+
+    let leftEdge: Bool
+    /// The horizontal mouse movement since the last call, in points.
+    var onDrag: (CGFloat) -> Void = { _ in }
+    var onEnd: () -> Void = {}
+    private var lastX: CGFloat = 0
+
+    init(leftEdge: Bool) {
+        self.leftEdge = leftEdge
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    // The Console below is the key window: its cursor rects (the editor's I-beam) took over as
+    // soon as the mouse stopped, so the resize cursor seemed to vanish. They're off while the
+    // mouse is on the handle.
+    override func cursorUpdate(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
+
+    override func mouseEntered(with event: NSEvent) {
+        unsafe window?.parent?.disableCursorRects()
+        NSCursor.resizeLeftRight.set()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard !isDragging else { return }
+        restoreCursorRects()
+    }
+
+    private var isDragging = false
+
+    private func restoreCursorRects() {
+        unsafe window?.parent?.enableCursorRects()
+        unsafe window?.parent?.resetCursorRects()
+        NSCursor.arrow.set()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        // Screen coordinates: the panel moves while the left edge is dragged.
+        lastX = NSEvent.mouseLocation.x
+        isDragging = true
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        NSCursor.resizeLeftRight.set()
+        let x = NSEvent.mouseLocation.x
+        onDrag(x - lastX)
+        lastX = x
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        isDragging = false
+        onEnd()
+        let inside = bounds.contains(convert(event.locationInWindow, from: nil))
+        if !inside { restoreCursorRects() }
+    }
+}
