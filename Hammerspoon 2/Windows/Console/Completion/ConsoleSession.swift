@@ -17,8 +17,14 @@ import Foundation
 final class ConsoleSession {
     static let shared = ConsoleSession()
 
-    /// Bumped on every change, so engines can tell whether they have the current code.
-    private(set) var version = 0
+    /// Bumped on every change, so engines can tell whether they have the current code. Also
+    /// checks for a new JS context first: the engines read this before `source`, so after a
+    /// reload they otherwise kept the old Console lines.
+    var version: Int {
+        resetIfContextChanged()
+        return storedVersion
+    }
+    private var storedVersion = 0
 
     private var entries: [String] = []
     private var contextID: UUID?
@@ -34,7 +40,7 @@ final class ConsoleSession {
         if entries.count > maxEntries {
             entries.removeFirst(entries.count - maxEntries)
         }
-        version += 1
+        storedVersion += 1
     }
 
     /// All recorded code, one entry per statement block.
@@ -70,7 +76,7 @@ final class ConsoleSession {
         contextID = current
         if !entries.isEmpty {
             entries = []
-            version += 1
+            storedVersion += 1
         }
     }
 }

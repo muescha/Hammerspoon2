@@ -33,10 +33,11 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// The text before the cursor the shown list was last built or narrowed for.
     private var shownInput = ""
     /// Answers by fetch input (see `fetchInput(for:)`), so a repeated or prefetched list shows
-    /// right away. Emptied when the Console session changes, since a new variable changes what
-    /// the engines know.
+    /// right away. Emptied when the Console session or the JS context (reload) changes, since
+    /// that changes the variables the engines know.
     private var cache: [String: ConsoleCompletionResult] = [:]
     private var cacheSessionVersion = -1
+    private var cacheContextID: UUID?
     /// Docs beside the list or above the input (Settings → Console → Code editor docs).
     private let docPanel = ConsoleCodeDocPanel()
     /// The pending `showDocs(for:)`; replaced on each selection, so fast typing shows only the last.
@@ -96,9 +97,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     }
 
     private func resetCacheIfSessionChanged() {
-        guard cacheSessionVersion != ConsoleSession.shared.version else { return }
+        guard cacheSessionVersion != ConsoleSession.shared.version || cacheContextID != JSEngine.shared.id else { return }
         cache = [:]
         cacheSessionVersion = ConsoleSession.shared.version
+        cacheContextID = JSEngine.shared.id
     }
 
     /// Asks the engine about `fetchInput` (see `fetchInput(for:)`), from `cache` when possible;
