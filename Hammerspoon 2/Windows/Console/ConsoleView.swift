@@ -175,7 +175,7 @@ struct ConsoleView: View {
                     Text(displayedLogText)
                         .multilineTextAlignment(.leading)
                         .textSelection(.enabled)
-                        .fontDesign(.monospaced)
+                        .font(.system(size: settingsManager.consoleFontSize, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
 

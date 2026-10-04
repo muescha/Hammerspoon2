@@ -28,6 +28,7 @@ struct ConsoleTextFieldInput: View {
 
     var body: some View {
         TextField(">", text: $text, selection: $textSelection, prompt: Text("Javascript: >"), axis: .vertical)
+            .font(.system(size: SettingsManager.shared.consoleFontSize))
             .padding()
             .onKeyPress(keys: [.upArrow], phases: .up, action: { _ in
                 activeCompletion = nil

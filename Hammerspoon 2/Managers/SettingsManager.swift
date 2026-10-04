@@ -127,6 +127,7 @@ final class SettingsManager {
         case consoleCompletionSource
         case consoleCodeEditorDocPlacement
         case consoleCodeEditorShowsType
+        case consoleFontSize
 
         var id: String { "\(self)" }
 
@@ -156,6 +157,8 @@ final class SettingsManager {
                 return ConsoleCodeEditorDocPlacement.besideList.rawValue
             case .consoleCodeEditorShowsType:
                 return false
+            case .consoleFontSize:
+                return Double(NSFont.systemFontSize)
             }
         }
     }
@@ -238,6 +241,15 @@ final class SettingsManager {
         }
     }
 
+    /// Font size of the Console's log, input field, suggestion docs and error messages.
+    var consoleFontSize: Double {
+        didSet {
+            UserDefaults.standard.set(consoleFontSize, forKey: Keys.consoleFontSize.rawValue)
+            notifyDelegates()
+        }
+    }
+    static let consoleFontSizeRange: ClosedRange<Double> = 9...24
+
     @ObservationIgnored
     private var defaultsObserver: (any NSObjectProtocol)?
 
@@ -254,7 +266,8 @@ final class SettingsManager {
             Keys.consoleInputKind.rawValue: Keys.consoleInputKind.defaultValue,
             Keys.consoleCompletionSource.rawValue: Keys.consoleCompletionSource.defaultValue,
             Keys.consoleCodeEditorDocPlacement.rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue,
-            Keys.consoleCodeEditorShowsType.rawValue: Keys.consoleCodeEditorShowsType.defaultValue
+            Keys.consoleCodeEditorShowsType.rawValue: Keys.consoleCodeEditorShowsType.defaultValue,
+            Keys.consoleFontSize.rawValue: Keys.consoleFontSize.defaultValue
         ])
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
             ?? (Keys.configLocation.defaultValue as! URL)
@@ -268,6 +281,7 @@ final class SettingsManager {
         consoleCompletionSource = Self.storedConsoleCompletionSource()
         consoleCodeEditorDocPlacement = Self.storedConsoleCodeEditorDocPlacement()
         consoleCodeEditorShowsType = UserDefaults.standard.bool(forKey: Keys.consoleCodeEditorShowsType.rawValue)
+        consoleFontSize = Self.storedConsoleFontSize()
 
         let dockMenuBehaviourString = UserDefaults.standard.string(forKey: Keys.dockMenuBehaviour.rawValue) ?? Keys.dockMenuBehaviour.defaultValue as! String
         dockMenuBehaviour = DockMenubarType(rawValue: dockMenuBehaviourString) ?? .both
@@ -335,6 +349,14 @@ final class SettingsManager {
 
         let newShowsType = UserDefaults.standard.bool(forKey: Keys.consoleCodeEditorShowsType.rawValue)
         if newShowsType != consoleCodeEditorShowsType { consoleCodeEditorShowsType = newShowsType }
+
+        let newFontSize = Self.storedConsoleFontSize()
+        if newFontSize != consoleFontSize { consoleFontSize = newFontSize }
+    }
+
+    /// The stored Console font size, clamped to the range the settings allow.
+    private static func storedConsoleFontSize() -> Double {
+        min(max(UserDefaults.standard.double(forKey: Keys.consoleFontSize.rawValue), consoleFontSizeRange.lowerBound), consoleFontSizeRange.upperBound)
     }
 
     /// The stored input kind, falling back to the default if the value is unknown or not available yet.
@@ -374,6 +396,7 @@ extension SettingsManager: SettingsManagerProtocol {
         consoleCompletionSource = ConsoleCompletionSource(rawValue: Keys.consoleCompletionSource.defaultValue as! String)!
         consoleCodeEditorDocPlacement = ConsoleCodeEditorDocPlacement(rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue as! String)!
         consoleCodeEditorShowsType = Keys.consoleCodeEditorShowsType.defaultValue as! Bool
+        consoleFontSize = Keys.consoleFontSize.defaultValue as! Double
 
         let dockMenuType = DockMenubarType(rawValue: Keys.dockMenuBehaviour.defaultValue as! String)!
         dockMenuBehaviour = dockMenuType

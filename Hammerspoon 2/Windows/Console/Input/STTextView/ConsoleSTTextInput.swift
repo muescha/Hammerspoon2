@@ -30,7 +30,7 @@ struct ConsoleSTTextInput: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let textView = ConsoleSTTextView()
-        textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.font = Self.font
         textView.textColor = .labelColor
         textView.isHorizontallyResizable = false
         textView.highlightSelectedLine = false
@@ -57,9 +57,17 @@ struct ConsoleSTTextInput: NSViewRepresentable {
         return scrollView
     }
 
+    /// Monospaced, in the size from Settings → Console (read here, so SwiftUI updates on a change).
+    private static var font: NSFont {
+        .monospacedSystemFont(ofSize: SettingsManager.shared.consoleFontSize, weight: .regular)
+    }
+
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        if textView.font != Self.font {
+            textView.font = Self.font
+        }
         // External changes (history navigation, clearing after submit) — put the cursor at the end.
         if textView.text != text {
             textView.text = text
@@ -81,7 +89,7 @@ struct ConsoleSTTextInput: NSViewRepresentable {
 
         var view: NSView {
             NSHostingView(rootView: Text(highlightedLabel)
-                .font(.system(.body, design: .monospaced))
+                .font(.system(size: SettingsManager.shared.consoleFontSize, design: .monospaced))
                 .foregroundStyle(Color(nsColor: .labelColor))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -91,7 +99,7 @@ struct ConsoleSTTextInput: NSViewRepresentable {
         private var highlightedLabel: AttributedString {
             var text = AttributedString(label)
             let end = text.index(text.startIndex, offsetByCharacters: min(matchLength, label.count))
-            text[text.startIndex..<end].font = .system(.body, design: .monospaced).bold()
+            text[text.startIndex..<end].font = .system(size: SettingsManager.shared.consoleFontSize, design: .monospaced).bold()
             return text
         }
     }

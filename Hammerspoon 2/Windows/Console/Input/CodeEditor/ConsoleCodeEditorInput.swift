@@ -69,7 +69,8 @@ struct ConsoleCodeEditorInput: View {
             appearance: .init(
                 theme: .console(for: colorScheme),
                 useThemeBackground: false,
-                font: .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
+                // Settings → Console; read in `body`, so a change re-configures the editor.
+                font: .monospacedSystemFont(ofSize: SettingsManager.shared.consoleFontSize, weight: .regular),
                 wrapLines: true
             ),
             peripherals: .init(

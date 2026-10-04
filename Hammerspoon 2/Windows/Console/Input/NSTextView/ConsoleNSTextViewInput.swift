@@ -30,7 +30,7 @@ struct ConsoleNSTextViewInput: NSViewRepresentable {
         let textView = ConsoleNSTextView(frame: .zero)
         textView.isRichText = false
         textView.allowsUndo = true
-        textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.font = Self.font
         textView.textColor = .labelColor
         textView.drawsBackground = false
         // JavaScript source: no smart quotes, dashes, replacements or spelling fixes.
@@ -69,9 +69,17 @@ struct ConsoleNSTextViewInput: NSViewRepresentable {
         return scrollView
     }
 
+    /// Monospaced, in the size from Settings → Console (read here, so SwiftUI updates on a change).
+    private static var font: NSFont {
+        .monospacedSystemFont(ofSize: SettingsManager.shared.consoleFontSize, weight: .regular)
+    }
+
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        if textView.font != Self.font {
+            textView.font = Self.font
+        }
         // External changes (history navigation, clearing after submit) — put the cursor at the end.
         if textView.string != text {
             textView.string = text

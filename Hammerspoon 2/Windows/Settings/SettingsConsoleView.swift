@@ -74,6 +74,20 @@ struct SettingsConsoleView: View {
                                 .frame(width: 44, alignment: .trailing)
                         }
                     }
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Font size:")
+                            .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Stepper(value: $settingsManager.consoleFontSize, in: SettingsManager.consoleFontSizeRange, step: 1) {
+                                Text("\(Int(settingsManager.consoleFontSize)) pt")
+                                    .monospacedDigit()
+                            }
+                            Text("Log, input field, suggestion docs and error messages.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
 
                     GridRow {
                         Divider()
