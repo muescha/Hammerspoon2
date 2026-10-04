@@ -26,6 +26,16 @@ From a future pre-release onwards, builds will require at least macOS 26, and on
 
 This is an Xcode project. Open `Hammerspoon 2.xcodeproj` in Xcode to build. To generate doc artifacts, run `npm install` in the top level of the repository.
 
+### Editing the JavaScript enhancements
+
+Some modules have a TypeScript enhancement next to them (`Hammerspoon 2/Modules/<mod>/hs.<mod>.ts`). For your editor to know the Swift-bridged `hs.*` API in these files, generate its declarations (`build/generated/dts/swift.d.ts`, not committed):
+
+```bash
+npm run types
+```
+
+This builds `tools/dtsgen` with Swift and reruns quickly afterwards; an Xcode build generates the same file. Rerun it after changing a module's JS-visible Swift API. The `tsconfig.json` at the top level points editors at these declarations, and `npx tsc` type-checks the enhancements without emitting anything.
+
 ## License
 
 See the LICENSE file for details.

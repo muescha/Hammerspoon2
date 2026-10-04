@@ -1,0 +1,7 @@
+{
+  "//": "Editor and type-check entry point for the JavaScript enhancements (Hammerspoon 2/Modules/<mod>/hs.<mod>.ts), so editors that only look for tsconfig.json (e.g. VS Code) see the Swift-bridged hs.* types. Needs build/generated/dts/swift.d.ts: run `npm run types`. The declaration files (swift.d.ts, swift.internal.d.ts, engine.d.ts) come from the inherited `files`; setting `files` or `include` here would replace that list, not extend it. `npx tsc` type-checks without emitting; the build compiles via tsconfig.enhancements.json.",
+  "extends": "./tsconfig.enhancements.json",
+  "compilerOptions": {
+    "noEmit": true
+  }
+}

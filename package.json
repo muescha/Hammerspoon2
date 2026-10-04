@@ -4,6 +4,8 @@
   "description": "Documentation extraction for Hammerspoon 2 JavaScript API",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/postinstall-hint.js",
+    "types": "npm run docs:dtsgen",
     "docs:extract": "node scripts/extract-docs.js",
     "docs:generate": "npm run docs:extract && npm run docs:html && npm run docs:dtsgen && npm run docs:enhancements && npm run docs:merge && npm run docs:tshtml && npm run docs:apijson",
     "docs:html": "node scripts/generate-html.js",
