@@ -32,12 +32,15 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     private var shownResult: ConsoleCompletionResult?
     /// The text before the cursor the shown list was last built or narrowed for.
     private var shownInput = ""
-    /// Member lists after a dot (`hs.`), so a repeated request shows the list right away.
-    /// Emptied when the Console session changes, since a new variable changes what TS knows.
-    private var memberCache: [String: ConsoleCompletionResult] = [:]
-    private var memberCacheSessionVersion = -1
+    /// Answers by fetch input (see `fetchInput(for:)`), so a repeated or prefetched list shows
+    /// right away. Emptied when the Console session changes, since a new variable changes what
+    /// the engines know.
+    private var cache: [String: ConsoleCompletionResult] = [:]
+    private var cacheSessionVersion = -1
     /// Docs beside the list or above the input (Settings → Console → Code editor docs).
     private let docPanel = ConsoleCodeDocPanel()
+    /// The pending `showDocs(for:)`; replaced on each selection, so fast typing shows only the last.
+    private var docsTask: Task<Void, Never>?
     /// Hides `docPanel` when the suggestion window closes. CodeEditSourceEditor never calls
     /// `completionWindowDidClose()`, so this watches the window itself.
     private var suggestionWindowCloseObserver: (any NSObjectProtocol)?
@@ -61,23 +64,48 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         return fullText.substring(to: min(location, fullText.length))
     }
 
-    /// Asks the engine about `input`; `nil` when there is nothing to complete. Member lists
-    /// (input ending in ".") come from `memberCache` when possible.
-    private func result(for input: String) async -> ConsoleCompletionResult? {
-        let isMemberList = input.hasSuffix(".")
-        if isMemberList {
-            if memberCacheSessionVersion != ConsoleSession.shared.version {
-                memberCache = [:]
-                memberCacheSessionVersion = ConsoleSession.shared.version
-            }
-            if let cached = memberCache[input] { return cached }
-        }
-        guard let result = await completion.complete(input: input), !result.candidates.isEmpty else { return nil }
-        if isMemberList {
-            if memberCache.count > 50 { memberCache = [:] }
-            memberCache[input] = result
-        }
+    /// What to ask the engine for so the answer narrows to `input` and to everything reachable
+    /// by typing on or deleting back within the same expression: the input without its partial
+    /// name — all members after a dot (`hs.app` → `hs.`), all globals for a bare name (`hs` → ``).
+    /// All globals take about 20 ms and are fetched when the editor appears (see
+    /// `prepareCoordinator`), so bare names then only narrow locally.
+    private static func fetchInput(for input: String) -> String {
+        String(input.dropLast(ConsoleCompletionResult.stem(of: input).count))
+    }
+
+    /// The cached answer for `input` narrowed to it, without asking the engine; `nil` if none.
+    private func cachedResult(for input: String) -> (fetched: ConsoleCompletionResult, narrowed: ConsoleCompletionResult)? {
+        resetCacheIfSessionChanged()
+        guard let fetched = cache[Self.fetchInput(for: input)], let narrowed = fetched.narrowed(to: input) else { return nil }
+        return (fetched, narrowed)
+    }
+
+    private func resetCacheIfSessionChanged() {
+        guard cacheSessionVersion != ConsoleSession.shared.version else { return }
+        cache = [:]
+        cacheSessionVersion = ConsoleSession.shared.version
+    }
+
+    /// Asks the engine about `fetchInput` (see `fetchInput(for:)`), from `cache` when possible;
+    /// `nil` when there is nothing to complete.
+    private func result(for fetchInput: String) async -> ConsoleCompletionResult? {
+        resetCacheIfSessionChanged()
+        if let cached = cache[fetchInput] { return cached }
+        guard let result = await completion.complete(input: fetchInput), !result.candidates.isEmpty else { return nil }
+        if cache.count > 100 { cache = [:] }
+        cache[fetchInput] = result
         return result
+    }
+
+    /// While a member list is open (`hs.`), fetch the list for the expression without its dot
+    /// (`hs`), so deleting the dot can switch to it without closing and reopening the window.
+    private func prefetchBeforeDot(of input: String) {
+        guard input.hasSuffix(".") else { return }
+        let withoutDot = String(input.dropLast())
+        guard Self.opensByItself(for: withoutDot) else { return }
+        Task { @MainActor [weak self] in
+            _ = await self?.result(for: Self.fetchInput(for: withoutDot))
+        }
     }
 
     /// Whether the list may open by itself for `input`: while a name is being typed, or right
@@ -120,11 +148,13 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         let placement = SettingsManager.shared.consoleCodeEditorDocPlacement
         guard placement == .besideList || placement == .aboveInput,
               item.signature != nil || item.docComment != nil else {
+            docsTask?.cancel()
             docPanel.hide()
             return
         }
-        Task { @MainActor [weak self] in
-            guard let self, let controller, let parent = unsafe controller.view.window,
+        docsTask?.cancel()
+        docsTask = Task { @MainActor [weak self] in
+            guard !Task.isCancelled, let self, let controller, let parent = unsafe controller.view.window,
                   let suggestionWindow, suggestionWindow.isVisible else { return }
             let editorFrame = parent.convertToScreen(controller.view.convert(controller.view.bounds, to: nil))
             docPanel.show(
@@ -212,12 +242,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         var input = text(before: cursorPosition.range.location, in: textView.text)
         var shown: (fetched: ConsoleCompletionResult, narrowed: ConsoleCompletionResult)?
         for _ in 0..<3 {
-            // After a dot, fetch all members of the expression (empty stem) and narrow locally,
-            // so the list can shrink while typing and grow again while deleting (`hs.applicatio`
-            // back to `hs.app` brings back `appinfo`) without closing and reopening the window.
-            // Bare names (no dot) are fetched with their stem: all globals would be too many.
-            let base = String(input.dropLast(ConsoleCompletionResult.stem(of: input).count))
-            let fetched = base.hasSuffix(".") ? await result(for: base) : await result(for: input)
+            // Fetch broadly (see `fetchInput(for:)`) and narrow locally, so the list can shrink
+            // while typing and grow again while deleting (`hs.applicatio` back to `hs.app` brings
+            // back `appinfo`) without closing and reopening the window.
+            let fetched = await result(for: Self.fetchInput(for: input))
             guard let current = textBeforeCursor() else { return nil }
             if let fetched, let narrowed = fetched.narrowed(to: current) {
                 shown = (fetched, narrowed)
@@ -231,6 +259,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         let result = shown.narrowed
         shownResult = shown.fetched
         shownInput = input
+        prefetchBeforeDot(of: input)
         moveSuggestionWindowToEditorScreen()
         observeSuggestionWindowClose()
         let anchor = NSRange(location: stemRange(endingAt: location, in: textView.text).location, length: 0)
@@ -250,6 +279,14 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             shownInput = input
             return suggestions(for: narrowed)
         }
+        // A different expression whose answer is already cached (deleting the dot of `hs.`, its
+        // list was prefetched): switch to it in place, without closing the window.
+        if let cached = cachedResult(for: input) {
+            shownResult = cached.fetched
+            shownInput = input
+            prefetchBeforeDot(of: input)
+            return suggestions(for: cached.narrowed)
+        }
         // Can't narrow, so the window closes. While typing, CodeEditSourceEditor requests anew by
         // itself on letters and "."; asking here as well raced with it and could show an empty
         // "No Completions" window. So only after deleting (the dot, or a bare name getting shorter)
@@ -259,7 +296,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         }
         Task { @MainActor [weak self] in
             guard let self, let current = textBeforeCursor(), current == input,
-                  await result(for: input) != nil, textBeforeCursor() == input else { return }
+                  await result(for: Self.fetchInput(for: input))?.narrowed(to: input) != nil,
+                  textBeforeCursor() == input else { return }
             showSuggestions()
         }
         return nil
@@ -312,6 +350,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         self.controller = controller
         lastTextLength = (controller.text as NSString).length
         installEventMonitor()
+        // Fetch all globals ahead, so the first bare name doesn't wait for the engine.
+        Task { @MainActor [weak self] in _ = await self?.result(for: "") }
     }
 
     /// CodeEditSourceEditor opens the list only when text is added. After deleting back into
@@ -323,7 +363,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // Deferred until the editor has moved the cursor for this edit.
         Task { @MainActor [weak self] in
             guard let self, let input = textBeforeCursor(), Self.opensByItself(for: input),
-                  await result(for: input) != nil, textBeforeCursor() == input else { return }
+                  await result(for: Self.fetchInput(for: input))?.narrowed(to: input) != nil,
+                  textBeforeCursor() == input else { return }
             showSuggestions()
         }
     }
@@ -393,7 +434,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         guard let input = textBeforeCursor() else { return }
         Task { @MainActor [weak self, weak controller] in
             guard let self, let controller else { return }
-            let result = await result(for: input)
+            let result = await result(for: Self.fetchInput(for: input))?.narrowed(to: input)
             // The engine may take a moment; drop the result if the user kept typing.
             guard textBeforeCursor() == input, let location = controller.cursorPositions.first?.range.location else { return }
             guard let result else {
@@ -448,3 +489,4 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         return s.range(of: "\n", range: NSRange(location: cursor, length: s.length - cursor)).location == NSNotFound
     }
 }
+

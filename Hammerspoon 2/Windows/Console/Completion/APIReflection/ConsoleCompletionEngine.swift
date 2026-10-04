@@ -174,12 +174,17 @@ import Foundation
 
         // JS reflection fallback for dynamic objects (e.g. `hs.` root).
         guard let names = reflectedNames(of: objectExpr) else { return nil }
-        let candidates = names.compactMap { name -> Result.Candidate? in
+        let candidates = names.compactMap { member -> Result.Candidate? in
+            let name = member.name
             guard stem.isEmpty || name.range(of: stem, options: [.caseInsensitive, .anchored]) != nil else { return nil }
             // If this name is itself a known module, append "." so the user lands
             // directly in module-completion on the next Tab press.
             let isModule = apiData?.moduleItems[objectExpr + "." + name] != nil
-            return Result.Candidate(name: name, completion: isModule ? name + "." : name)
+            // The runtime kind, for an icon: no docs exist for these, but `typeof` tells a
+            // function from a value (`Math.f16round` exists in JSC but not in TS's ES2022 lib).
+            let kind: ConsoleCompletionKind = isModule ? .module : member.kind == "function" ? .function : .property
+            let type = ["function", "accessor", "object"].contains(member.kind) ? nil : member.kind
+            return Result.Candidate(name: name, completion: isModule ? name + "." : name, kind: kind, type: type)
         }
         guard !candidates.isEmpty else { return nil }
         return Result(inputPrefix: inputPrefix, prefix: objectExpr + ".", stem: stem, candidates: candidates)
@@ -265,7 +270,9 @@ import Foundation
         return names.isEmpty ? nil : names
     }
 
-    private func reflectedNames(of expression: String) -> [String]? {
+    /// The members of `expression` along its prototype chain, with what each one holds:
+    /// `typeof` of a plain value, or `"accessor"` for a getter/setter, which is not called.
+    private func reflectedNames(of expression: String) -> [(name: String, kind: String)]? {
         let js = """
         (function() {
             try {
@@ -273,8 +280,14 @@ import Foundation
                 if (obj === null || obj === undefined) return [];
                 var seen = Object.create(null);
                 var cur = obj;
-                while (cur !== null && cur !== undefined) {
-                    Object.getOwnPropertyNames(cur).forEach(function(n) { seen[n] = true; });
+                // Stops before Object.prototype: hasOwnProperty, isPrototypeOf, … are on every
+                // object and only clutter the list.
+                while (cur !== null && cur !== undefined && cur !== Object.prototype) {
+                    Object.getOwnPropertyNames(cur).forEach(function(n) {
+                        if (n in seen) return;
+                        var d = Object.getOwnPropertyDescriptor(cur, n);
+                        seen[n] = d && 'value' in d ? typeof d.value : 'accessor';
+                    });
                     var proto = Object.getPrototypeOf(cur);
                     if (!proto || proto === cur) break;
                     cur = proto;
@@ -288,7 +301,7 @@ import Foundation
                         && n.indexOf('__') !== 0
                         && n !== 'constructor'
                         && n !== 'typeName';
-                }).sort();
+                }).sort().map(function(n) { return [n, seen[n]]; });
             } catch (e) {
                 return [];
             }
@@ -296,7 +309,10 @@ import Foundation
         """
         guard let raw = JSEngine.shared.eval(js),
               let array = raw as? [Any] else { return nil }
-        let names = array.compactMap { $0 as? String }
+        let names = array.compactMap { item -> (name: String, kind: String)? in
+            guard let pair = item as? [Any], let name = pair.first as? String, let kind = pair.last as? String else { return nil }
+            return (name, kind)
+        }
         return names.isEmpty ? nil : names
     }
 }
