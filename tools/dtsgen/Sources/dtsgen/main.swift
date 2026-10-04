@@ -130,6 +130,11 @@ func run() throws {
     let types = swiftFiles(in: app.appendingPathComponent("Engine/Types"), recursive: false)
         .flatMap { parsed($0).protocols }
 
+    let typeNameProblems = index.typeNameProblems(declaredClasses: Set((types + namespaces.flatMap(\.types)).map(\.typeName)))
+    guard typeNameProblems.isEmpty else {
+        throw DtsgenError("typeName mismatch:\n  " + typeNameProblems.joined(separator: "\n  "))
+    }
+
     var exports: [String: Set<String>] = [:]
     if let path = options.exports {
         let data = try Data(contentsOf: URL(fileURLWithPath: path))

@@ -16,6 +16,8 @@ final class ImplementationIndex {
     private var conformances: [String: Set<String>] = [:]
     /// class name -> method name -> per-overload "has default" flags
     private var methods: [String: [String: [[Bool]]]] = [:]
+    /// class name -> the string its `typeName` is set to (`@objc var typeName = "HSHotkey"`)
+    private var typeNames: [String: String] = [:]
 
     func record(_ tree: SourceFileSyntax) {
         final class Visitor: SyntaxVisitor {
@@ -43,9 +45,32 @@ final class ImplementationIndex {
             conformances[type, default: []].insert(inherited.type.trimmedDescription)
         }
         for member in members.members {
+            if let variable = member.decl.as(VariableDeclSyntax.self) {
+                for binding in variable.bindings where binding.pattern.trimmedDescription == "typeName" {
+                    if let literal = binding.initializer?.value.as(StringLiteralExprSyntax.self) {
+                        typeNames[type] = literal.segments.trimmedDescription
+                    }
+                }
+            }
             guard let fn = member.decl.as(FunctionDeclSyntax.self) else { continue }
             let defaults = fn.signature.parameterClause.parameters.map { $0.defaultValue != nil }
             methods[type, default: [:]][fn.name.text, default: []].append(defaults)
+        }
+    }
+
+    /// Classes whose `typeName` doesn't name them, or names no class in the declarations.
+    /// The Console's completion types runtime objects by `typeName` (a copy-paste slip like
+    /// `typeName = "HSTimer"` in another class would give them the wrong members), so these
+    /// must match.
+    func typeNameProblems(declaredClasses: Set<String>) -> [String] {
+        typeNames.sorted { $0.key < $1.key }.compactMap { type, typeName in
+            if typeName != type {
+                return "\(type).typeName is \"\(typeName)\", expected \"\(type)\""
+            }
+            if !declaredClasses.contains(typeName) {
+                return "\(type).typeName \"\(typeName)\" has no declared class (no HSTypeAPI protocol \(type)API?)"
+            }
+            return nil
         }
     }
 
