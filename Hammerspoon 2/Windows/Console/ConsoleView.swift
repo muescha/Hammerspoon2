@@ -165,7 +165,7 @@ struct ConsoleView: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 0) {
             // This is just a neat place to hide a view that populates viewModel.window
             NSWindowAccessor(delegate: viewModel)
                 .frame(width: 0, height: 0)
@@ -177,7 +177,7 @@ struct ConsoleView: View {
                         .textSelection(.enabled)
                         .font(.system(size: settingsManager.consoleFontSize, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
+                        .padding(8)
 
                     Color.clear
                         .frame(height: 0)
@@ -196,6 +196,17 @@ struct ConsoleView: View {
                 .task {
                     rebuildDisplayedLogText()
                 }
+            }
+            .frame(minHeight: ConsoleInputDivider.minimumLogHeight)
+            // The same fine border as the input.
+            .consoleFrame()
+            .padding([.horizontal, .top])
+
+            if settingsManager.consoleInputKind == .textField {
+                // The TextField grows with its text; no height to drag.
+                Spacer().frame(height: 4)
+            } else {
+                ConsoleInputDivider()
             }
 
             ConsoleInputFactory.makeInput(

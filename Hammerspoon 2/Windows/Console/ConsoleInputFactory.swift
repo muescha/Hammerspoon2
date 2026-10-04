@@ -76,16 +76,71 @@ enum ConsoleInputFactory {
     }
 }
 
-/// Size and border for AppKit-backed inputs, which don't bring the TextField's own chrome.
+/// Size and border for AppKit-backed inputs, which don't bring the TextField's own chrome. The
+/// height is set by dragging the divider above the input (`ConsoleInputDivider`).
 private struct ConsoleEditorFrame: ViewModifier {
+    @AppStorage(ConsoleInputDivider.heightKey) private var height = ConsoleInputDivider.defaultHeight
+
     func body(content: Content) -> some View {
         content
-            .frame(minHeight: 22, maxHeight: 120)
-            .padding(4)
+            .frame(height: max(height, ConsoleInputDivider.minimumHeight))
+            .consoleFrame()
+            .padding([.horizontal, .bottom])
+    }
+}
+
+extension View {
+    /// The fine rounded border of the Console's log and input.
+    func consoleFrame() -> some View {
+        padding(4)
             .overlay {
                 RoundedRectangle(cornerRadius: 6)
                     .strokeBorder(.separator)
             }
-            .padding()
+    }
+}
+
+/// The handle between the Console's log and its input: dragging it changes the input's height,
+/// which is remembered.
+@_documentation(visibility: private)
+struct ConsoleInputDivider: View {
+    static let heightKey = "consoleInputHeight"
+    static let defaultHeight = 60.0
+    static let maximumHeight = 600.0
+
+    /// One line of the Console font, roughly as the editors lay it out.
+    static var lineHeight: Double { ceil(SettingsManager.shared.consoleFontSize * 1.25) }
+    /// One and a half lines, so a second line shows as cut off rather than hidden.
+    static var minimumHeight: Double { lineHeight * 1.5 }
+    /// Three lines of the log stay visible.
+    static var minimumLogHeight: Double { lineHeight * 3 + 16 }
+
+    @AppStorage(heightKey) private var height = defaultHeight
+    @State private var heightAtDragStart: Double?
+
+    var body: some View {
+        Color.clear
+            .frame(height: 10)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            // Not NSCursor.push() on hover: the window resets the cursor as soon as the mouse
+            // stops, so the handle seemed to vanish.
+            .pointerStyle(.rowResize)
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { drag in
+                        // The pointer leaves the thin handle while dragging; keep the cursor.
+                        if heightAtDragStart == nil { NSCursor.resizeUpDown.push() }
+                        NSCursor.resizeUpDown.set()
+                        let start = heightAtDragStart ?? height
+                        heightAtDragStart = start
+                        // Dragging up makes the input taller.
+                        height = min(max(start - drag.translation.height, Self.minimumHeight), Self.maximumHeight)
+                    }
+                    .onEnded { _ in
+                        heightAtDragStart = nil
+                        NSCursor.pop()
+                    }
+            )
     }
 }
