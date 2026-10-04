@@ -43,6 +43,12 @@ is stuck).
 `.error()`/`.info()`/`.debug()` write to it. Keep it open while you work — most mistakes show
 up there first, as a thrown JS exception with a file/line number.
 
+Settings → Console picks the input field, the completion engine and the font size. With the
+code editor input, typing shows suggestions with their types and docs, mistakes are underlined
+as you type (a typo in a member name, a wrong number of arguments, a name declared twice), and
+an example from the docs goes into the input with one click — wrapped in its own block, so you
+can run it again without "already declared" errors.
+
 **Offline docs:** `hs.docs.show()` opens the full API reference bundled into the app, in case
 you're scripting somewhere without a browser handy.
 

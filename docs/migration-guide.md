@@ -645,4 +645,5 @@ the lowercase **`console`** module gives you `console.log()`/`error()`/`warn()`/
 (`open`/`close`/`clear`) moved to the bare `hs` object (`hs.openConsole()`, `hs.closeConsole()`,
 `hs.clearConsole()`). There is currently no v2 API for console window styling, colors, fonts,
 history access, or a toolbar — if a v1 config customized the console's appearance or read its
-history programmatically, that capability is gone.
+history programmatically, that capability is gone. (The font size, opacity and keeping the
+window on top are settings in Settings → Console, not something a config can change.)
