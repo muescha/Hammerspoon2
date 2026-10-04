@@ -95,7 +95,7 @@ private extension EditorTheme {
             selection: .selectedTextBackgroundColor,
             keywords: .init(color: .systemPink),
             commands: .init(color: .systemPurple),
-            types: .init(color: .systemTeal),
+            types: .init(color: .consoleType),
             attributes: .init(color: .systemBrown),
             variables: .init(color: .systemBlue),
             values: .init(color: .systemPurple),
