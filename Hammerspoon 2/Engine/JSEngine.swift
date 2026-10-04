@@ -35,6 +35,8 @@ class JSEngine {
     // MARK: - JSContext Managing
     private func createContext() throws(HammerspoonError) {
         id = UUID()
+        // A line in the log where a fresh context starts (first launch or after a reload's cleanup).
+        AKInfo("──────────── Starting a new JavaScript context ────────────")
         AKDebug("Creating JSContext: \(id)")
         vm = JSVirtualMachine()
         guard vm != nil else {

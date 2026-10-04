@@ -68,6 +68,11 @@ class ManagerManager {
     }
 
     func boot() throws {
+        // Lines in the log around a reload: the old context's cleanup (its deinit messages come
+        // from the synchronous GC in resetContext()) and where the config starts running again.
+        if engine.hasContext() {
+            AKInfo("──────────── Reload: cleaning up the old JavaScript context ────────────")
+        }
         try engine.resetContext()
 
         let configDir = settings.configLocation.deletingLastPathComponent()
@@ -85,6 +90,7 @@ class ManagerManager {
             AKError("No config file found at: \(settings.configLocation.path)")
             return
         }
+        AKInfo("──────────── Running \(settings.configLocation.lastPathComponent) ────────────")
         try engine.evalFromURL(settings.configLocation, wrapInIIFE: false)
     }
 
