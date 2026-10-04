@@ -16,7 +16,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         AKGarbage("applicationDidFinishLaunching: Creating/booting shared manager")
 
         AppDelegate.instance = self
-        ConsoleCompletionEngine.shared.prewarm()
+        APICompletionEngine.shared.prewarm()
         let managerManager = ManagerManager.shared
         do {
             try managerManager.boot()

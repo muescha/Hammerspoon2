@@ -377,8 +377,10 @@ final class SettingsManager {
     /// The stored completion source, falling back to the default if the value is unknown or not available yet.
     private static func storedConsoleCompletionSource() -> ConsoleCompletionSource {
         let fallback = ConsoleCompletionSource(rawValue: Keys.consoleCompletionSource.defaultValue as! String)!
-        guard let raw = UserDefaults.standard.string(forKey: Keys.consoleCompletionSource.rawValue),
-              let source = ConsoleCompletionSource(rawValue: raw), source.isAvailable else { return fallback }
+        guard let raw = UserDefaults.standard.string(forKey: Keys.consoleCompletionSource.rawValue) else { return fallback }
+        // "combined" is the old name of typeScriptReflection.
+        guard let source = raw == "combined" ? .typeScriptReflection : ConsoleCompletionSource(rawValue: raw),
+              source.isAvailable else { return fallback }
         return source
     }
 }

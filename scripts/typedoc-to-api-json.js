@@ -4,7 +4,7 @@
  * Builds docs/api.json from TypeDoc's JSON model of docs/hammerspoon.d.ts.
  *
  * api.json is bundled into the app and read at runtime by the console's
- * completion engine (Windows/ConsoleCompletionEngine.swift) and by hs.docs
+ * completion engines (Windows/Console/Completion/API/APICompletionEngine.swift) and by hs.docs
  * (Modules/hs.docs/HSDocsModule.swift). This adapter keeps the schema they
  * expect - { modules: [{ name, description, methods, properties, types }],
  * types, generatedAt } - but derives it from the one source of truth instead
