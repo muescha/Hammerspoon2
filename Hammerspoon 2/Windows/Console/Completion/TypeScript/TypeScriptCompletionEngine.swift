@@ -10,13 +10,16 @@ import Foundation
 /// Purely static: it analyses the input text and never evaluates it, so it follows return types
 /// (`hs.application.frontmost().`), call chains with arguments and variables declared in the same
 /// input (`const win = hs.application.frontmost(); win.`), and completes JavaScript built-ins.
-/// It does not know values that exist only at runtime, such as variables from earlier Console
-/// lines; the Combined engine adds those from reflection.
+/// It also reads the earlier Console lines, so their variables are typed too. Globals that exist
+/// only at runtime (from the config and the files it loads) come from the "+ reflection" engine,
+/// as declarations from their runtime type (`setRuntimeGlobals(_:)`).
 final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     static let shared = TypeScriptCompletionEngine()
 
     /// The `ConsoleSession` version last handed to the language service.
     private var sessionVersion = -1
+    /// The runtime globals last handed to the language service.
+    private var runtimeGlobals: [TypeScriptRuntimeGlobal] = []
 
     private init() {
         // Building TypeScript's program takes about 650 ms; do it before the first request.
@@ -57,6 +60,15 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     func diagnostics(in text: String) async -> [TypeScriptDiagnostic] {
         await syncSession()
         return await TypeScriptLanguageService.shared.diagnostics(in: text)
+    }
+
+    /// Declares globals that exist only at runtime (`var cahKey = hs.hotkey.bind(…)` in the
+    /// config), so their members are completed with types and docs. Only resent on a change,
+    /// since a changed file makes TypeScript rebuild its program.
+    func setRuntimeGlobals(_ globals: [TypeScriptRuntimeGlobal]) async {
+        guard globals != runtimeGlobals else { return }
+        runtimeGlobals = globals
+        await TypeScriptLanguageService.shared.setRuntimeGlobals(globals)
     }
 
     /// Hands the language service the current Console session, if it changed.

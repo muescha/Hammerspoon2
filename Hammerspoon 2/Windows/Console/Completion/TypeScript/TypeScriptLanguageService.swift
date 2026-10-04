@@ -32,6 +32,16 @@ nonisolated struct TypeScriptDiagnostic: Sendable {
     var isWarning: Bool { TypeScriptLanguageService.warningDiagnosticCodes.contains(code) }
 }
 
+/// A global that exists at runtime, for `TypeScriptLanguageService.setRuntimeGlobals(_:)`.
+nonisolated struct TypeScriptRuntimeGlobal: Sendable, Equatable {
+    let name: String
+    /// The value's class: `typeName` of Hammerspoon objects (`HSHotkey`), otherwise its
+    /// constructor's name; empty if unknown.
+    let typeName: String
+    /// `typeof` the value, the fallback when `typeName` isn't a declared class.
+    let typeOf: String
+}
+
 /// The TypeScript language service (`typescript.js`, TS 6.0) running in its own `JSContext`,
 /// with the bundled `hammerspoon.d.ts` and the ES standard library declarations.
 ///
@@ -58,10 +68,24 @@ actor TypeScriptLanguageService {
     }
 
     /// Replaces the code from earlier Console lines (`session.js`), whose declarations the
-    /// completed text can use: both files are scripts, so they share the global scope.
+    /// completed text can use: the files are scripts, so they share the global scope.
     func setSession(_ source: String) {
+        setFile("session.js", source)
+    }
+
+    /// Declares globals that exist only at runtime (`runtime.d.ts`): by their class where
+    /// `hammerspoon.d.ts` declares it (`declare var cahKey: HSHotkey;`), else by `typeof`. Names
+    /// TypeScript already knows are left out.
+    func setRuntimeGlobals(_ globals: [TypeScriptRuntimeGlobal]) {
+        guard loadIfNeeded() != nil,
+              let declarations = context?.objectForKeyedSubscript("__hsRuntimeDeclarations")
+                .call(withArguments: [globals.map { [$0.name, $0.typeName, $0.typeOf] }])?.toString() else { return }
+        setFile("runtime.d.ts", declarations)
+    }
+
+    private func setFile(_ name: String, _ source: String) {
         guard loadIfNeeded() != nil else { return }
-        context?.objectForKeyedSubscript("__hsSetFile").call(withArguments: ["session.js", source])
+        context?.objectForKeyedSubscript("__hsSetFile").call(withArguments: [name, source])
     }
 
     /// The errors in `text` the Console shows while typing (also against earlier Console lines,
@@ -162,7 +186,8 @@ actor TypeScriptLanguageService {
     }
 
     /// An in-memory `LanguageServiceHost` over the library files, `hammerspoon.d.ts`,
-    /// `session.js` (earlier Console lines) and `console.js` holding the text being completed.
+    /// `runtime.d.ts` (globals that exist only at runtime), `session.js` (earlier Console lines)
+    /// and `console.js` holding the text being completed.
     private static let hostScript = #"""
     var __hsFiles = {};
     var __hsVersions = {};
@@ -268,6 +293,26 @@ actor TypeScriptLanguageService {
             infos[name] = info;
         });
         return infos;
+    }
+
+    // Classes and global names hammerspoon.d.ts declares, read once.
+    var __hsDeclared = null;
+    function __hsRuntimeDeclarations(globals) {
+        if (!__hsDeclared) {
+            __hsDeclared = { classes: {}, names: {} };
+            var pattern = /^declare (class|var|let|const|function|namespace|enum) ([A-Za-z_$][\w$]*)/gm, match;
+            while ((match = pattern.exec(__hsFiles["hammerspoon.d.ts"] || ""))) {
+                if (match[1] === "class") { __hsDeclared.classes[match[2]] = true; }
+                __hsDeclared.names[match[2]] = true;
+            }
+        }
+        var byTypeOf = { "number": "number", "string": "string", "boolean": "boolean", "bigint": "bigint", "function": "(...args: any[]) => any" };
+        return globals.map(function (global) {
+            var name = global[0], typeName = global[1], typeOf = global[2];
+            if (__hsDeclared.names[name]) { return ""; }
+            var type = __hsDeclared.classes[typeName] ? typeName : typeName === "Array" ? "any[]" : byTypeOf[typeOf];
+            return type ? "declare var " + name + ": " + type + ";\n" : "";
+        }).join("");
     }
 
     function __hsDiagnostics(text, codes) {

@@ -164,6 +164,19 @@ struct TypeScriptCompletionConsoleTests {
             #expect(modules.first { $0.name == "application" }?.documentation?.isEmpty == false)
         }
 
+        @Test("types runtime globals by their class, or by typeof as the fallback")
+        func testRuntimeGlobals() async {
+            await TypeScriptCompletionEngine.shared.setRuntimeGlobals([
+                .init(name: "runtimeTestKey", typeName: "HSHotkey", typeOf: "object"),
+                .init(name: "runtimeTestCount", typeName: "", typeOf: "number"),
+            ])
+            let members = await TypeScriptCompletionEngine.shared.complete(input: "runtimeTestKey.")?.candidates ?? []
+            let enable = members.first { $0.name == "enable" }
+            #expect(enable?.type == "boolean")
+            #expect(enable?.documentation?.isEmpty == false)
+            #expect(await names(for: "runtimeTestCount.toFi").contains("toFixed"))
+        }
+
         @Test("names the receiver's type after a call")
         func testSignatureAfterCall() async {
             let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.frontmost().act")
