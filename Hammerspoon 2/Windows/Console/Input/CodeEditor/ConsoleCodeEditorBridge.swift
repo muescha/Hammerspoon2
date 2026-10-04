@@ -339,11 +339,6 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// Replaced as a normal edit rather than with `setText`, which rebuilds the highlighter.
     /// A normal edit would let the suggestion window open (text ending in a letter), so the
     /// completion delegate is detached while replacing.
-    ///
-    /// The highlighter only colors the range it last saw as visible, and recomputes that only when
-    /// the text view's or scroll view's frame changes. A one-line Console never changes its frame,
-    /// so after Return (visible range: 0 characters) a history entry stayed uncolored until the
-    /// next keystroke. Posting the frame notification once the new text is laid out fixes that.
     func syncText(_ text: String) {
         guard let controller, controller.text != text else { return }
         isSyncingText = true
@@ -356,7 +351,15 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         controller.textView.replaceCharacters(in: NSRange(location: 0, length: (controller.text as NSString).length), with: text)
         controller.setCursorPositions([CursorPosition(range: NSRange(location: (text as NSString).length, length: 0))])
         lastTextLength = (text as NSString).length
-        Task { @MainActor [weak textView = controller.textView] in
+        refreshHighlighting()
+    }
+
+    /// The highlighter only colors the range it last saw as visible, and recomputes that only when
+    /// the text view's or scroll view's frame changes. A one-line Console often keeps its frame,
+    /// so text put in at once (a history entry after Return, a paste) stayed uncolored until the
+    /// next keystroke. Posting the frame notification once the new text is laid out fixes that.
+    private func refreshHighlighting() {
+        Task { @MainActor [weak textView = controller?.textView] in
             guard let textView else { return }
             NotificationCenter.default.post(name: NSView.frameDidChangeNotification, object: textView)
         }
@@ -404,6 +407,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // new text made CodeEditTextView raise an exception, so they go before the next draw.
         clearDiagnostics()
         checkDiagnostics()
+        if length - lastTextLength > 1 {
+            // Several characters at once: a paste.
+            refreshHighlighting()
+        }
         guard !isSyncingText, length < lastTextLength, length > 0, !isSuggestionWindowVisible else { return }
         // Deferred until the editor has moved the cursor for this edit.
         Task { @MainActor [weak self] in
