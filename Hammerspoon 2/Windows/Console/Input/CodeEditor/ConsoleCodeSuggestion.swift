@@ -57,7 +57,7 @@ struct ConsoleCodeSuggestion: CodeSuggestionEntry {
         case .classType: return "C"
         case .interface: return "I"
         case .enumType: return "E"
-        case .keyword: return "K"
+        case .keyword: return "JS"
         }
     }
 
@@ -83,7 +83,8 @@ struct ConsoleCodeSuggestion: CodeSuggestionEntry {
 
     private static func letterIcon(_ letter: String, color: NSColor) -> Image {
         let text = NSAttributedString(string: letter, attributes: [
-            .font: NSFont.systemFont(ofSize: 13, weight: .bold),
+            // Two letters (JS for keywords) a little smaller, so they fit the same box.
+            .font: NSFont.systemFont(ofSize: letter.count > 1 ? 10 : 13, weight: .bold),
             .foregroundColor: color,
         ])
         let image = NSImage(size: iconSize, flipped: false) { rect in

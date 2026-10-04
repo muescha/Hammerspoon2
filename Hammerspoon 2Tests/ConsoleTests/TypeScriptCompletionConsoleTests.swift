@@ -163,6 +163,11 @@ struct TypeScriptCompletionConsoleTests {
             #expect(result?.candidates.first?.type == "void")
         }
 
+        @Test("knows ES2025 additions JavaScriptCore has, such as Math.f16round")
+        func testES2025() async {
+            #expect(await names(for: "Math.f16").contains("f16round"))
+        }
+
         @Test("completes JavaScript built-ins")
         func testBuiltIns() async {
             #expect(await names(for: "[1, 2].ma").contains("map"))

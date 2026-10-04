@@ -143,9 +143,11 @@ actor TypeScriptLanguageService {
         },
         getCurrentDirectory: function () { return "/"; },
         getCompilationSettings: function () {
-            return { target: ts.ScriptTarget.ES2022, lib: ["lib.es2022.d.ts"], allowJs: true, checkJs: false, noEmit: true, types: [] };
+            // ES2025: what JavaScriptCore implements (e.g. Math.f16round); not ESNext, whose
+            // Temporal and other proposals JavaScriptCore doesn't have.
+            return { target: ts.ScriptTarget.ES2022, lib: ["lib.es2025.d.ts"], allowJs: true, checkJs: false, noEmit: true, types: [] };
         },
-        getDefaultLibFileName: function () { return "lib.es2022.d.ts"; },
+        getDefaultLibFileName: function () { return "lib.es2025.d.ts"; },
         fileExists: function (name) { return __hsFiles[name] !== undefined; },
         readFile: function (name) { return __hsFiles[name]; }
     };

@@ -23,7 +23,7 @@ enum ConsoleCompletionSource: String, CaseIterable, Identifiable {
         case .typeScript:
             return "TypeScript language service"
         case .combined:
-            return "Combined"
+            return "TypeScript language service + reflection"
         }
     }
 
