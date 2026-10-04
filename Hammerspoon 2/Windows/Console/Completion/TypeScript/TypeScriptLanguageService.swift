@@ -13,8 +13,10 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
     let kind: String
     /// Parameter names for functions and methods, `nil` for everything else.
     let parameters: [String]?
-    /// The declaration as TypeScript shows it, e.g. `(method) HSApplication.activate(): void`.
+    /// The declaration, e.g. `HSApplication.activate(allWindows?: boolean): void`.
     let signature: String?
+    /// The value's type, or a function's return type.
+    let type: String?
     /// The doc comment from `hammerspoon.d.ts` or the ES library, if any.
     let documentation: String?
 }
@@ -24,8 +26,10 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
 ///
 /// An actor, so the service never runs on the main thread: loading `typescript.js` takes about
 /// 130 ms and the first completion about 650 ms while TypeScript builds its program; after that a
-/// completion takes 3–15 ms. Signatures and docs cost about 1 ms per entry, so they are only
-/// fetched for the first entries (and for functions, which need their parameter names). The context is separate from the user's JS runtime and never
+/// completion takes 3–15 ms, plus 3–12 ms for the types, signatures and docs of all entries.
+/// Those come from the type checker in one pass (`__hsSymbolInfos`): asking
+/// `getCompletionEntryDetails` per entry recomputed the whole completion each time and cost
+/// about 1 ms per entry (160 ms for all globals). The context is separate from the user's JS runtime and never
 /// evaluates user code; it only analyses the text it is given.
 ///
 /// The compiler and libraries are copied into the bundle's `TypeScript/` folder by
@@ -63,6 +67,7 @@ actor TypeScriptLanguageService {
                 kind: kind,
                 parameters: entry["parameters"] as? [String],
                 signature: (entry["signature"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                type: (entry["type"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                 documentation: (entry["documentation"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             )
         }
@@ -146,7 +151,64 @@ actor TypeScriptLanguageService {
     };
     var __hsService = null;
     var __hsFunctionKinds = { "method": true, "function": true, "local function": true, "constructor": true };
-    var __hsDetailLimit = 30;
+
+    // Type, signature, parameters and docs for every symbol the completion can offer, from the
+    // type checker in one pass: after a dot the members of the receiver's type, otherwise the
+    // symbols in scope. Keyed by name.
+    function __hsSymbolInfos(text) {
+        var program = __hsService.getProgram();
+        var checker = program.getTypeChecker();
+        var file = program.getSourceFile("console.js");
+        var pos = text.length;
+        // The member access whose (possibly still missing) name ends at the cursor: `hs.window.`
+        var access = null;
+        var deepest = file;
+        (function visit(node) {
+            if (ts.isPropertyAccessExpression(node) && node.end === pos) { access = node; }
+            if (node.pos <= pos && pos <= node.end) { deepest = node; }
+            ts.forEachChild(node, visit);
+        })(file);
+
+        var container = null, symbols;
+        if (access) {
+            var receiver = checker.getNonNullableType(checker.getTypeAtLocation(access.expression));
+            var receiverSymbol = checker.getSymbolAtLocation(access.expression);
+            var isNamespace = receiverSymbol && (receiverSymbol.flags & ts.SymbolFlags.Module);
+            var hasCall = /[()]/.test(access.expression.getText());
+            // `hs.window.allWindows()` for namespaces and plain names, `HSApplication.activate()`
+            // after a call, `String.at()` for a string literal.
+            container = isNamespace || !hasCall && ts.isIdentifier(access.expression)
+                ? access.expression.getText()
+                : checker.typeToString(checker.getBaseTypeOfLiteralType(receiver));
+            symbols = checker.getPropertiesOfType(checker.getApparentType(receiver));
+        } else {
+            symbols = checker.getSymbolsInScope(deepest, ts.SymbolFlags.Value | ts.SymbolFlags.Namespace | ts.SymbolFlags.Alias);
+        }
+        var location = access || deepest;
+        var prefix = container ? container + "." : "";
+        var infos = {};
+        symbols.forEach(function (symbol) {
+            var name = symbol.getName();
+            var info = { documentation: ts.displayPartsToString(symbol.getDocumentationComment(checker)) };
+            if (symbol.flags & ts.SymbolFlags.Module) {
+                info.signature = "namespace " + prefix + name;
+            } else {
+                var type = checker.getTypeOfSymbolAtLocation(symbol, location);
+                var signatures = type.getCallSignatures();
+                if (signatures.length) {
+                    var overloads = signatures.length > 1 ? " (+" + (signatures.length - 1) + " overload" + (signatures.length > 2 ? "s" : "") + ")" : "";
+                    info.parameters = signatures[0].parameters.map(function (p) { return p.getName(); });
+                    info.signature = prefix + name + checker.signatureToString(signatures[0]) + overloads;
+                    info.type = checker.typeToString(signatures[0].getReturnType());
+                } else {
+                    info.type = checker.typeToString(type);
+                    info.signature = prefix + name + ": " + info.type;
+                }
+            }
+            infos[name] = info;
+        });
+        return infos;
+    }
 
     function __hsComplete(text, stem) {
         __hsSetFile("console.js", text);
@@ -156,19 +218,31 @@ actor TypeScriptLanguageService {
         var completions = __hsService.getCompletionsAtPosition("console.js", text.length, {});
         if (!completions) { return []; }
         var lowerStem = stem.toLowerCase();
-        return completions.entries
+        var entries = completions.entries
             // "warning" entries are just names seen in the file, offered when the type is unknown.
             .filter(function (e) { return e.kind !== "warning" && e.name.toLowerCase().indexOf(lowerStem) === 0; })
             .sort(function (a, b) { return a.sortText < b.sortText ? -1 : a.sortText > b.sortText ? 1 : (a.name < b.name ? -1 : 1); })
-            .slice(0, 200)
-            .map(function (e, index) {
-                // Details (signature, docs, parameters) cost about 1 ms per entry: 160 globals took
-                // 160 ms. Fetch them for the first entries — what the list shows and a little
-                // scrolling — and for functions, whose parameter names the completion inserts.
-                var needsDetails = index < __hsDetailLimit || __hsFunctionKinds[e.kind];
-                var details = needsDetails
-                    ? __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data)
-                    : null;
+            .slice(0, 1000);
+        var infos = __hsSymbolInfos(text);
+        return entries
+            .map(function (e) {
+                var info = infos[e.name];
+                if (info) {
+                    return {
+                        name: e.name,
+                        kind: e.kind,
+                        parameters: __hsFunctionKinds[e.kind] ? (info.parameters || []) : null,
+                        signature: info.signature,
+                        documentation: info.documentation,
+                        type: info.type
+                    };
+                }
+                // Keywords have no docs or type.
+                if (e.kind === "keyword") {
+                    return { name: e.name, kind: e.kind, parameters: null, signature: null, documentation: null, type: null };
+                }
+                // Not found by the checker pass (rare): the slower per-entry details.
+                var details = __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data);
                 var displayParts = details && details.displayParts || [];
                 var parameters = null;
                 if (__hsFunctionKinds[e.kind]) {

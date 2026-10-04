@@ -48,7 +48,7 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
                     signature: $0.signature,
                     documentation: $0.documentation,
                     kind: ConsoleCompletionKind(typeScriptKind: $0.kind),
-                    type: Self.type(for: $0)
+                    type: $0.type ?? Self.type(for: $0)
                 )
             }
         )
@@ -64,7 +64,8 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
         return own + namespaces + rest
     }
 
-    /// The type from TypeScript's signature: the return type of a function
+    /// Fallback for entries without a type from the checker pass: the type from TypeScript's
+    /// signature, the return type of a function
     /// (`(method) HSApplication.activate(allWindows?: boolean): void` → `void`), otherwise the
     /// type after the name (`(property) HSApplication.allWindows: HSWindow[]` → `HSWindow[]`).
     /// `nil` when the signature has no type (modules, keywords).

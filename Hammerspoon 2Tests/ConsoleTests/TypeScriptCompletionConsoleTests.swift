@@ -146,6 +146,23 @@ struct TypeScriptCompletionConsoleTests {
             #expect(await names(for: "wh").contains("while"))
         }
 
+        @Test("every entry, not only the first ones, gets a signature and a type (namespaces: no type)")
+        func testDetailsForAllEntries() async {
+            let candidates = await TypeScriptCompletionEngine.shared.complete(input: "")?.candidates ?? []
+            let withoutDetails = candidates.filter {
+                $0.kind != .keyword && ($0.signature == nil || ($0.type == nil && $0.kind != .module))
+            }
+            #expect(candidates.count > 30)
+            #expect(withoutDetails.map(\.name) == [])
+        }
+
+        @Test("names the receiver's type after a call")
+        func testSignatureAfterCall() async {
+            let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.frontmost().act")
+            #expect(result?.candidates.first?.signature?.hasPrefix("HSApplication.activate(") == true)
+            #expect(result?.candidates.first?.type == "void")
+        }
+
         @Test("completes JavaScript built-ins")
         func testBuiltIns() async {
             #expect(await names(for: "[1, 2].ma").contains("map"))
