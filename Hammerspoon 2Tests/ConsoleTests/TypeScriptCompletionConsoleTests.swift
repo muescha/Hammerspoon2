@@ -156,6 +156,14 @@ struct TypeScriptCompletionConsoleTests {
             #expect(withoutDetails.map(\.name) == [])
         }
 
+        @Test("documents a namespace only with its own comment, not with those of all its sub-namespaces")
+        func testNamespaceDocumentation() async {
+            let candidates = await TypeScriptCompletionEngine.shared.complete(input: "")?.candidates ?? []
+            #expect(candidates.first { $0.name == "hs" }?.documentation == "Root Hammerspoon namespace")
+            let modules = await TypeScriptCompletionEngine.shared.complete(input: "hs.")?.candidates ?? []
+            #expect(modules.first { $0.name == "application" }?.documentation?.isEmpty == false)
+        }
+
         @Test("names the receiver's type after a call")
         func testSignatureAfterCall() async {
             let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.frontmost().act")

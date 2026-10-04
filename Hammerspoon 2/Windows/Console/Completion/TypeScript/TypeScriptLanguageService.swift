@@ -195,6 +195,21 @@ actor TypeScriptLanguageService {
     var __hsService = null;
     var __hsFunctionKinds = { "method": true, "function": true, "local function": true, "constructor": true };
 
+    // `declare namespace hs.appinfo { … }` is short for `hs { appinfo { … } }`, so the doc comment
+    // in front of each module also belongs to `hs`, and getDocumentationComment returned all
+    // 53 module descriptions for it. Only declarations with a body of their own count.
+    function namespaceDocumentation(symbol) {
+        var comments = [];
+        (symbol.declarations || []).forEach(function (declaration) {
+            if (declaration.body && declaration.body.kind === ts.SyntaxKind.ModuleDeclaration) return;
+            ts.getJSDocCommentsAndTags(declaration).forEach(function (node) {
+                var text = ts.isJSDoc(node) ? ts.getTextOfJSDocComment(node.comment) : undefined;
+                if (text && comments.indexOf(text) < 0) comments.push(text);
+            });
+        });
+        return comments.join("\n\n");
+    }
+
     // Type, signature, parameters and docs for every symbol the completion can offer, from the
     // type checker in one pass: after a dot the members of the receiver's type, otherwise the
     // symbols in scope. Keyed by name.
@@ -232,7 +247,9 @@ actor TypeScriptLanguageService {
         var infos = {};
         symbols.forEach(function (symbol) {
             var name = symbol.getName();
-            var info = { documentation: ts.displayPartsToString(symbol.getDocumentationComment(checker)) };
+            var info = { documentation: (symbol.flags & ts.SymbolFlags.Module)
+                ? namespaceDocumentation(symbol)
+                : ts.displayPartsToString(symbol.getDocumentationComment(checker)) };
             if (symbol.flags & ts.SymbolFlags.Module) {
                 info.signature = "namespace " + prefix + name;
             } else {
