@@ -10,7 +10,7 @@ declare class EventEmitter {
     events: Record<string, HSEventListener[]>;
     on(event: string, listener: HSEventListener): void;
     removeListener(event: string, listener: HSEventListener): void;
-    emit(event: string, ...args: any[]): void;
+    emit(event: string, ...args: Parameters<HSEventListener>): void;
     off(event: string, listener: HSEventListener): void;
     once(event: string, listener: HSEventListener): this;
 }
