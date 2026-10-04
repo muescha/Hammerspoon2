@@ -96,17 +96,23 @@ actor TypeScriptLanguageService {
     /// - 2349 "This expression is not callable"
     /// - 2345 "Argument of type … is not assignable to parameter of type …" — only a warning
     ///   (see `warningDiagnosticCodes`)
-    /// Not 2339 (property without a suggestion) or 2304 (unknown name): methods attached at
-    /// runtime and variables from init.js are unknown to TypeScript and would be flagged.
+    /// Not 2339 (property without a suggestion): methods attached at runtime are unknown to
+    /// TypeScript and would be flagged.
     static let shownDiagnosticCodes: Set<Int> = [2451, 2300, 2551, 2554, 2555, 2349, 2345]
+    /// 2304 "Cannot find name …" and 2552 (the same with a suggestion): only once the runtime
+    /// globals are declared (`setRuntimeGlobals(_:)`), since otherwise every global from the
+    /// config would be flagged.
+    static let unknownNameDiagnosticCodes: Set<Int> = [2304, 2552]
     /// Shown as warnings: the types in hammerspoon.d.ts aren't exact everywhere, and the bridge
-    /// converts some values at runtime, so a mismatch is likely but not certain to fail.
-    static let warningDiagnosticCodes: Set<Int> = [2345]
+    /// converts some values at runtime, so a mismatch is likely but not certain to fail; a name
+    /// TypeScript can't find may still exist at runtime.
+    static let warningDiagnosticCodes: Set<Int> = [2345, 2304, 2552]
 
-    func diagnostics(in text: String) -> [TypeScriptDiagnostic] {
+    func diagnostics(in text: String, includingUnknownNames: Bool = false) -> [TypeScriptDiagnostic] {
+        let codes = includingUnknownNames ? Self.shownDiagnosticCodes.union(Self.unknownNameDiagnosticCodes) : Self.shownDiagnosticCodes
         guard loadIfNeeded() != nil,
               let result = context?.objectForKeyedSubscript("__hsDiagnostics")
-                .call(withArguments: [text, Array(Self.shownDiagnosticCodes)]),
+                .call(withArguments: [text, Array(codes)]),
               let items = result.toArray() as? [[Any]] else { return [] }
         return items.compactMap { item in
             guard item.count == 4, let code = item[0] as? Int, let location = item[1] as? Int,

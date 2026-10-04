@@ -20,6 +20,8 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     private var sessionVersion = -1
     /// The runtime globals last handed to the language service.
     private var runtimeGlobals: [TypeScriptRuntimeGlobal] = []
+    /// Set once runtime globals were declared: only then is an unknown name worth a warning.
+    private var knowsRuntimeGlobals = false
 
     private init() {
         // Building TypeScript's program takes about 650 ms; do it before the first request.
@@ -62,13 +64,14 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     /// e.g. `const win` a second time, which JavaScriptCore would reject on Return.
     func diagnostics(in text: String) async -> [TypeScriptDiagnostic] {
         await syncSession()
-        return await TypeScriptLanguageService.shared.diagnostics(in: text)
+        return await TypeScriptLanguageService.shared.diagnostics(in: text, includingUnknownNames: knowsRuntimeGlobals)
     }
 
     /// Declares globals that exist only at runtime (`var cahKey = hs.hotkey.bind(…)` in the
     /// config), so their members are completed with types and docs. Only resent on a change,
     /// since a changed file makes TypeScript rebuild its program.
     func setRuntimeGlobals(_ globals: [TypeScriptRuntimeGlobal]) async {
+        knowsRuntimeGlobals = true
         guard globals != runtimeGlobals else { return }
         runtimeGlobals = globals
         await TypeScriptLanguageService.shared.setRuntimeGlobals(globals)

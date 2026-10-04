@@ -186,6 +186,14 @@ struct TypeScriptCompletionConsoleTests {
             #expect(!docs.contains("[Source]"))
         }
 
+        @Test("warns about an unknown name once the runtime globals are known")
+        func testUnknownNames() async {
+            await TypeScriptCompletionEngine.shared.setRuntimeGlobals([.init(name: "unknownNameTestKnown", typeName: "", typeOf: "number")])
+            let issues = await TypeScriptCompletionEngine.shared.diagnostics(in: "Math.max(unknownNameTestPattern)")
+            #expect(issues.contains { $0.code == 2304 && $0.isWarning })
+            #expect(await TypeScriptCompletionEngine.shared.diagnostics(in: "unknownNameTestKnown + 1").isEmpty)
+        }
+
         @Test("names the receiver's type after a call")
         func testSignatureAfterCall() async {
             let result = await TypeScriptCompletionEngine.shared.complete(input: "hs.application.frontmost().act")
