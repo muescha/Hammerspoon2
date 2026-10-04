@@ -6,7 +6,8 @@
  *   build/generated/dts/swift.d.ts            Swift-bridged API (tools/dtsgen)
  *   build/generated/enhancements/dts/**.d.ts  JavaScript enhancements (tsc --declaration)
  *
- * Both declare `namespace hs.<mod>`; TypeScript merges them. Enhancements that only
+ * Both declare the namespace `hs.<mod>` (dtsgen nested as `namespace hs { namespace <mod> }`,
+ * tsc in the dotted form); TypeScript merges them. Enhancements that only
  * keep internal state (watcher emitters) declare nothing public and are skipped.
  *
  * Usage: node scripts/merge-dts.js [<out>]   (default: docs/hammerspoon.d.ts)

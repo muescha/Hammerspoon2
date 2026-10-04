@@ -27,10 +27,24 @@ struct Emitter {
         return out
     }
 
+    /// A module `hs.camera` is written nested, `declare namespace hs { namespace camera { … } }`,
+    /// not as `declare namespace hs.camera { … }`: that dotted form is short for the nested one,
+    /// so the module's doc comment in front of it documented `hs` as well, and tools showed all
+    /// module descriptions for `hs` (TypeScript hover, the Console's completion docs).
     private func namespaceDeclaration(_ ns: Namespace) -> String {
         let exported = enhancementExports[ns.name] ?? []
-        var out = docBlock([ns.description], indent: "")
-        out += "declare namespace \(ns.name) {\n"
+        let path = ns.name.split(separator: ".").map(String.init)
+        let outer = path.dropLast().joined(separator: ".")
+        let indent = outer.isEmpty ? "    " : "        "
+        var out: String
+        if outer.isEmpty {
+            out = docBlock([ns.description], indent: "")
+            out += "declare namespace \(ns.name) {\n"
+        } else {
+            out = "declare namespace \(outer) {\n"
+            out += docBlock([ns.description], indent: "    ")
+            out += "    namespace \(path.last!) {\n"
+        }
         for method in ns.methods where !exported.contains(method.name) {
             let tsName = Self.reservedFunctionNames.contains(method.name) ? "_\(method.name)" : method.name
             var lines = [method.doc.description]
@@ -38,14 +52,14 @@ struct Emitter {
                 lines.append("@remarks TypeScript-only name -- `\(method.name)` is a reserved word in TypeScript declarations, but the actual JavaScript call is `\(ns.name).\(method.name)(...)`, not `\(ns.name).\(tsName)(...)`.")
             }
             lines += remarks(method) + paramTags(method) + returnsTag(method) + exampleTags(method) + seeTag(method)
-            out += docBlock(lines, indent: "    ")
-            out += "    function \(tsName)(\(paramList(method, allowOptional: true))): \(returnType(method));\n\n"
+            out += docBlock(lines, indent: indent)
+            out += "\(indent)function \(tsName)(\(paramList(method, allowOptional: true))): \(returnType(method));\n\n"
         }
         for prop in ns.properties where !exported.contains(prop.name) {
-            out += docBlock([prop.doc.description] + remarks(prop) + exampleTags(prop) + seeTag(prop), indent: "    ")
-            out += "    \(prop.isWritable ? "let" : "const") \(prop.name): \(propertyType(prop));\n\n"
+            out += docBlock([prop.doc.description] + remarks(prop) + exampleTags(prop) + seeTag(prop), indent: indent)
+            out += "\(indent)\(prop.isWritable ? "let" : "const") \(prop.name): \(propertyType(prop));\n\n"
         }
-        out += "}\n\n"
+        out += outer.isEmpty ? "}\n\n" : "    }\n}\n\n"
         for type in ns.types { out += typeDeclaration(type) }
         return out
     }

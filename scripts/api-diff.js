@@ -242,8 +242,11 @@ function buildModel(file, text) {
                 names.push(nameOf(cur));
             }
             const fqn = q(names.join('.'));
-            const mod = prefix ? module : moduleFor(fqn);
-            if (!prefix && (fqn === 'hs' || fqn.startsWith('hs.'))) ctx.module = mod;
+            // `hs.camera` may be written nested (`namespace hs { namespace camera {} }`), so a
+            // namespace under `hs` names its module itself rather than taking its parent's.
+            const isHs = fqn === 'hs' || fqn.startsWith('hs.');
+            const mod = !prefix || isHs ? moduleFor(fqn) : module;
+            if (isHs) ctx.module = mod;
             add({ fqn, module: mod, kind: 'namespace', doc: readDoc(st) });
             if (cur.body && ts.isModuleBlock(cur.body)) visitStatements(cur.body.statements, fqn, mod);
             return;
