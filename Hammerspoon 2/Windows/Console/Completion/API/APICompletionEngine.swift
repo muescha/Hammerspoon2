@@ -61,7 +61,7 @@ import Foundation
         switch parsed.target {
         case .global:
             // api.json knows no globals besides the `hs` root.
-            guard parsed.stem.isEmpty || "hs".range(of: parsed.stem, options: [.caseInsensitive, .anchored]) != nil else { return nil }
+            guard ConsoleCompletionResult.matchTier(of: "hs", for: parsed.stem) != nil else { return nil }
             return Result(inputPrefix: parsed.inputPrefix, prefix: "", stem: parsed.stem, candidates: [.init(name: "hs", completion: "hs")])
         case .member(let object, let callee):
             let candidates = callee.map { afterCallCandidates(callee: $0, stem: parsed.stem) }
@@ -99,10 +99,7 @@ import Foundation
 
     private func candidates(from items: [APICompletionItem],
                             stem: String) -> [Result.Candidate] {
-        items
-            .filter { stem.isEmpty || $0.name.range(of: stem, options: [.caseInsensitive, .anchored]) != nil }
-            .sorted { $0.name < $1.name }
-            .map { Result.Candidate(name: $0.name, completion: $0.formattedCompletion) }
+        Result.ranked(items.sorted { $0.name < $1.name }.map { Result.Candidate(name: $0.name, completion: $0.formattedCompletion) }, for: stem)
     }
 }
 

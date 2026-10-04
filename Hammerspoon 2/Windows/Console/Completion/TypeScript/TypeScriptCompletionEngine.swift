@@ -31,26 +31,29 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
         await syncSession()
 
         let stem = ConsoleCompletionResult.stem(of: input)
-        guard var entries = await TypeScriptLanguageService.shared.completions(for: input, stem: stem) else { return nil }
+        // All entries, filtered here: names that start with the stem first, then those that
+        // contain it, then those with its letters in order (`ConsoleCompletionResult.ranked`).
+        guard var entries = await TypeScriptLanguageService.shared.completions(for: input, stem: "") else { return nil }
         let base = input.dropLast(stem.count)
         if !base.hasSuffix(".") {
             entries = Self.prioritizedGlobals(entries, declared: Set(session.declaredNames))
         }
-        guard !entries.isEmpty else { return nil }
+        let candidates = ConsoleCompletionResult.ranked(entries.map {
+            ConsoleCompletionResult.Candidate(
+                name: $0.name,
+                completion: Self.completion(for: $0),
+                signature: $0.signature,
+                documentation: $0.documentation,
+                kind: ConsoleCompletionKind(typeScriptKind: $0.kind),
+                type: $0.type ?? Self.type(for: $0)
+            )
+        }, for: stem)
+        guard !candidates.isEmpty else { return nil }
         return ConsoleCompletionResult(
             inputPrefix: String(input.dropLast(stem.count)),
             prefix: "",
             stem: stem,
-            candidates: entries.map {
-                .init(
-                    name: $0.name,
-                    completion: Self.completion(for: $0),
-                    signature: $0.signature,
-                    documentation: $0.documentation,
-                    kind: ConsoleCompletionKind(typeScriptKind: $0.kind),
-                    type: $0.type ?? Self.type(for: $0)
-                )
-            }
+            candidates: candidates
         )
     }
 

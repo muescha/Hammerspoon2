@@ -32,6 +32,23 @@ private extension ConsoleCompletionResult {
 /// These depend on no external state and always run.
 struct ResultTests {
 
+    // MARK: ranked
+
+    @Test("ranked lists names starting with the stem, then containing it, then with its letters in order")
+    func rankedTiers() {
+        let names = ["focusedWindow", "windows", "allWindows", "frontmost", "WINdowFor"]
+        let candidates = names.map { ConsoleCompletionResult.Candidate(name: $0, completion: $0) }
+        #expect(ConsoleCompletionResult.ranked(candidates, for: "win").map(\.name) == ["windows", "WINdowFor", "focusedWindow", "allWindows"])
+        #expect(ConsoleCompletionResult.ranked(candidates, for: "fwi").map(\.name) == ["focusedWindow"])
+        #expect(ConsoleCompletionResult.ranked(candidates, for: "").map(\.name) == names)
+    }
+
+    @Test("longestCommonPrefix ignores names that only contain the stem")
+    func lcpIgnoresContainedMatches() {
+        let result = ConsoleCompletionResult.make(stem: "win", candidates: [("windows", "windows"), ("windowFor", "windowFor"), ("focusedWindow", "focusedWindow")])
+        #expect(result.longestCommonPrefix == "window")
+    }
+
     // MARK: longestCommonPrefix
 
     @Test("longestCommonPrefix returns stem when candidates list is empty")
@@ -335,10 +352,10 @@ struct APIReflectionCompletionEngineIntegrationTests {
         #expect(names.contains("primary"), "'primary' must match stem 'PRIM'")
     }
 
-    @Test("complete does not match mid-word stems in module items")
-    func midWordStemReturnsNil() {
-        // "reen" is not a prefix of any hs.screen member.
-        #expect(APIReflectionCompletionEngine.shared.complete(input: "hs.screen.reen") == nil)
+    @Test("complete returns nil when no module item matches the stem at all")
+    func unmatchedStemReturnsNil() {
+        // No hs.screen member has these letters in this order.
+        #expect(APIReflectionCompletionEngine.shared.complete(input: "hs.screen.qqq") == nil)
     }
 
     // MARK: After-call completions

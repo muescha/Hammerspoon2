@@ -41,10 +41,7 @@ import JavaScriptCore
             names.append(name)
         }
         if !names.contains("hs") { names.insert("hs", at: 0) }
-        let candidates = names.compactMap { name -> Result.Candidate? in
-            guard stem.isEmpty || name.range(of: stem, options: [.caseInsensitive, .anchored]) != nil else { return nil }
-            return Result.Candidate(name: name, completion: name)
-        }
+        let candidates = Result.ranked(names.map { Result.Candidate(name: $0, completion: $0) }, for: stem)
         guard !candidates.isEmpty else { return nil }
         return Result(inputPrefix: inputPrefix, prefix: "", stem: stem, candidates: candidates)
     }
@@ -53,9 +50,8 @@ import JavaScriptCore
     /// are themselves modules (the api.json engine knows them); they complete with a dot.
     func memberResult(of object: String, stem: String, inputPrefix: String, isModule: (String) -> Bool = { _ in false }) -> Result? {
         guard let names = members(of: object) else { return nil }
-        let candidates = names.compactMap { member -> Result.Candidate? in
+        let all = names.map { member -> Result.Candidate in
             let name = member.name
-            guard stem.isEmpty || name.range(of: stem, options: [.caseInsensitive, .anchored]) != nil else { return nil }
             // A module completes with "." so the next Tab lands in its members.
             let module = isModule(object + "." + name)
             // The runtime kind, for an icon: no docs exist for these, but `typeof` tells a
@@ -67,6 +63,7 @@ import JavaScriptCore
             let completion = module ? name + "." : kind == .function ? name + "()" : name
             return Result.Candidate(name: name, completion: completion, kind: kind, type: type)
         }
+        let candidates = Result.ranked(all, for: stem)
         guard !candidates.isEmpty else { return nil }
         return Result(inputPrefix: inputPrefix, prefix: object + ".", stem: stem, candidates: candidates)
     }

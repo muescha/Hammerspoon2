@@ -34,11 +34,14 @@ struct ConsoleCompletionResult {
 
     var isUnique: Bool { candidates.count == 1 }
 
-    /// Longest common prefix across all candidate *names* (always ≥ stem).
+    /// Longest common prefix across the candidate *names* that start with the stem (always ≥
+    /// stem). Names that only contain the stem are left out: filling in their common prefix
+    /// would delete what was typed.
     var longestCommonPrefix: String {
-        guard let first = candidates.first else { return stem }
+        let prefixed = candidates.filter { Self.matchTier(of: $0.name, for: stem) == 0 }
+        guard let first = prefixed.first else { return stem }
         var lcp = first.name
-        for c in candidates.dropFirst() {
+        for c in prefixed.dropFirst() {
             while !c.name.hasPrefix(lcp) { lcp = String(lcp.dropLast()) }
             if lcp.isEmpty { break }
         }
@@ -61,13 +64,38 @@ extension ConsoleCompletionResult {
         base + candidate.completion
     }
 
+    /// How `name` matches `stem`, ignoring case: 0 starts with it, 1 contains it, 2 has its
+    /// letters in this order (`fwi` → `focusedWindow`); `nil` no match.
+    static func matchTier(of name: String, for stem: String) -> Int? {
+        guard !stem.isEmpty else { return 0 }
+        let name = name.lowercased(), stem = stem.lowercased()
+        if name.hasPrefix(stem) { return 0 }
+        if name.contains(stem) { return 1 }
+        var rest = Substring(stem)
+        for character in name where character == rest.first {
+            rest = rest.dropFirst()
+            if rest.isEmpty { return 2 }
+        }
+        return nil
+    }
+
+    /// The candidates matching `stem`: those starting with it first, then those containing it,
+    /// then those with its letters in order — each group in the given order.
+    static func ranked(_ candidates: [Candidate], for stem: String) -> [Candidate] {
+        var tiers: [[Candidate]] = [[], [], []]
+        for candidate in candidates {
+            if let tier = matchTier(of: candidate.name, for: stem) { tiers[tier].append(candidate) }
+        }
+        return tiers.flatMap { $0 }
+    }
+
     /// The partial identifier at the end of `text` — what a completion replaces (`"fro"` in
     /// `"hs.application.fro"`, `""` right after a dot).
     static func stem(of text: String) -> String {
         String(text.reversed().prefix(while: { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" }).reversed())
     }
 
-    /// This result narrowed to candidates whose names start with `stem` (case-insensitive), for
+    /// This result narrowed to candidates matching `stem` (see `ranked(_:for:)`), for
     /// refiltering while the user keeps typing without asking the engine again. `nil` when `text`
     /// no longer continues this result (different base), the stem got shorter (deleting: the
     /// list would have to grow, which narrowing can't do) or nothing matches.
@@ -75,7 +103,7 @@ extension ConsoleCompletionResult {
         let newStem = Self.stem(of: text)
         guard String(text.dropLast(newStem.count)) == base,
               newStem.lowercased().hasPrefix(stem.lowercased()) else { return nil }
-        let matching = candidates.filter { $0.name.lowercased().hasPrefix(newStem.lowercased()) }
+        let matching = Self.ranked(candidates, for: newStem)
         guard !matching.isEmpty else { return nil }
         return ConsoleCompletionResult(inputPrefix: inputPrefix, prefix: prefix, stem: newStem, candidates: matching)
     }
