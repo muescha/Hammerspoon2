@@ -60,6 +60,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     init(completion: any ConsoleCompletionProviding) {
         self.completion = completion
+        docPanel.onInsert = { [weak self] code in self?.insertExample(code) }
         diagnosticHover.onEnter = { [weak self] index in self?.showDiagnosticMessage(at: index) }
         diagnosticHover.onExit = { [weak self] in self?.hideDiagnosticMessage() }
     }
@@ -359,6 +360,29 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             guard let textView else { return }
             NotificationCenter.default.post(name: NSView.frameDidChangeNotification, object: textView)
         }
+    }
+
+    /// Above an inserted example: why it has its own scope, and that what it starts can't be
+    /// stopped through its variables afterwards.
+    private static let exampleComment = """
+        // own scope: its const/let stay inside,
+        // so the example can run again
+        // watchers, hotkeys and timers started here
+        // keep running until you reload the config
+        """
+
+    /// The doc panel's insert button: puts a code example into the input, ready to run with
+    /// Return. Wrapped in a block, so its `const`s and `let`s stay inside and it can run again
+    /// (top-level ones can't be declared a second time). Closes the list and the docs.
+    private func insertExample(_ code: String) {
+        guard let controller else { return }
+        let indented = code.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.isEmpty ? "" : "    " + $0 }
+            .joined(separator: "\n")
+        (suggestionWindow?.windowController as? SuggestionController)?.close()
+        docPanel.hide()
+        syncText(Self.exampleComment + "\n{\n" + indented + "\n}")
+        _ = unsafe controller.view.window?.makeFirstResponder(controller.textView)
     }
 
     // MARK: TextViewCoordinator

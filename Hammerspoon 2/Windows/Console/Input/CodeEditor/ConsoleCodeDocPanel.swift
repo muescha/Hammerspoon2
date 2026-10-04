@@ -29,10 +29,13 @@ final class ConsoleCodeDocPanel {
     private static let padding: CGFloat = 10
     private static let gap: CGFloat = 6
 
+    /// The insert button of a code example: called with its source.
+    var onInsert: (String) -> Void = { _ in }
+
     private var panel: NSPanel?
     private let background = NSVisualEffectView()
     private let scrollView = NSScrollView()
-    private let textView = NSTextView()
+    private let textView = DocTextView()
     /// What the label shows and the panel size it needs, so an unchanged selection costs nothing.
     private var shownText: NSAttributedString?
     private var shownSize = NSSize.zero
@@ -99,15 +102,22 @@ final class ConsoleCodeDocPanel {
         if panel == nil { makePanel() }
         if let shownText, shownText.isEqual(to: text) { return shownSize }
         textView.textStorage?.setAttributedString(text)
+        textView.resetCopied()
+        textView.scroll(.zero)
+        shownText = text
+        shownSize = measuredSize()
+        return shownSize
+    }
+
+    /// The panel size the text needs at the current width, at most `maxHeight` high.
+    private func measuredSize() -> NSSize {
+        textView.setFrameSize(NSSize(width: Self.width, height: textView.frame.height))
         var textHeight: CGFloat = 0
         if let layoutManager = textView.layoutManager, let container = textView.textContainer {
             layoutManager.ensureLayout(for: container)
             textHeight = layoutManager.usedRect(for: container).height
         }
-        textView.scroll(.zero)
-        shownText = text
-        shownSize = NSSize(width: Self.width, height: min(ceil(textHeight) + 2 * Self.padding, Self.maxHeight))
-        return shownSize
+        return NSSize(width: Self.width, height: min(ceil(textHeight) + 2 * Self.padding, Self.maxHeight))
     }
 
     private func present(at origin: NSPoint, size: NSSize, screen: NSRect, level: NSWindow.Level, parent: NSWindow) {
@@ -152,6 +162,7 @@ final class ConsoleCodeDocPanel {
 
         textView.isEditable = false
         textView.isSelectable = false
+        textView.onInsert = { [weak self] code in self?.onInsert(code) }
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: Self.padding, height: Self.padding)
         textView.textContainer?.lineFragmentPadding = 0
@@ -238,3 +249,277 @@ final class ConsoleCodeDocPanel {
         return result
     }
 }
+
+/// The doc panel's text view. Draws a box around each code block (`ConsoleDocMarkdown.codeBlockKey`)
+/// with line numbers and, stacked at its top right, a copy button (reads "Copied ✓" for a few
+/// seconds after a click) and a button that inserts the example into the Console.
+/// Takes the click itself, on the first click: the panel never becomes the key window (the
+/// Console must keep the keyboard).
+@_documentation(visibility: private)
+private final class DocTextView: NSTextView {
+    var onInsert: (String) -> Void = { _ in }
+    /// How long a button reads "Copied ✓".
+    private static let copiedDuration: Duration = .seconds(5)
+    /// Code blocks (by their start in the text) whose button reads "Copied ✓".
+    private var copied: Set<Int> = []
+    private var revertTasks: [Int: Task<Void, Never>] = [:]
+
+    /// The button under the mouse, whose label shows next to it.
+    private var hovered: (start: Int, button: Button)?
+    private var trackingArea: NSTrackingArea?
+
+    /// For new content: every button reads "Copy" again.
+    func resetCopied() {
+        revertTasks.values.forEach { $0.cancel() }
+        revertTasks = [:]
+        copied = []
+        hovered = nil
+    }
+
+    // MARK: - Hover
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let hit = button(at: point)
+        guard hit?.start != hovered?.start || hit?.button != hovered?.button else { return }
+        hovered = hit
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard hovered != nil else { return }
+        hovered = nil
+        needsDisplay = true
+    }
+
+    private func button(at point: NSPoint) -> (start: Int, button: Button)? {
+        for block in codeBlocks() {
+            for button in [Button.copy, .insert] where buttonRect(button, for: block).insetBy(dx: -4, dy: -4).contains(point) {
+                return (block.start, button)
+            }
+        }
+        return nil
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let blocks = codeBlocks()
+        for block in blocks {
+            let box = NSBezierPath(roundedRect: block.box, xRadius: 6, yRadius: 6)
+            Self.boxFill.setFill()
+            box.fill()
+            NSColor.separatorColor.setStroke()
+            box.lineWidth = 1
+            box.stroke()
+        }
+        super.draw(dirtyRect)
+        for block in blocks {
+            drawLineNumbers(for: block)
+            drawButton(for: block)
+        }
+    }
+
+    /// Lighter than the panel: nearly white in light mode, a light veil in dark mode.
+    private static let boxFill = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.07)
+            : NSColor.white.withAlphaComponent(0.75)
+    }
+
+    /// A number right-aligned in the gutter, at the first line fragment of each line.
+    private func drawLineNumbers(for block: CodeBlock) {
+        guard let layoutManager, let textStorage else { return }
+        let attributes: [NSAttributedString.Key: Any] = [.font: block.info.numberFont, .foregroundColor: NSColor.tertiaryLabelColor]
+        let text = textStorage.string as NSString
+        let right = block.box.minX + ConsoleDocMarkdown.codeBlockPadding.width + block.info.gutterWidth - 8
+        var number = 0
+        text.enumerateSubstrings(in: block.range, options: [.byParagraphs, .substringNotRequired]) { _, range, _, _ in
+            number += 1
+            let glyph = layoutManager.glyphIndexForCharacter(at: range.location)
+            let line = layoutManager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+            let label = String(number) as NSString
+            let size = label.size(withAttributes: attributes)
+            label.draw(at: NSPoint(x: right - size.width, y: self.textContainerOrigin.y + line.midY - size.height / 2), withAttributes: attributes)
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let hit = button(at: point), let block = codeBlocks().first(where: { $0.start == hit.start }) else { return }
+        switch hit.button {
+        case .insert: onInsert(block.info.code)
+        case .copy: copy(block)
+        }
+    }
+
+    private func copy(_ block: CodeBlock) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(block.info.code, forType: .string)
+        copied.insert(block.start)
+        revertTasks[block.start]?.cancel()
+        revertTasks[block.start] = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.copiedDuration)
+            guard !Task.isCancelled, let self else { return }
+            copied.remove(block.start)
+            revertTasks[block.start] = nil
+            needsDisplay = true
+        }
+        needsDisplay = true
+    }
+
+    // MARK: - Layout
+
+    private struct CodeBlock {
+        let start: Int
+        let range: NSRange
+        let info: ConsoleDocMarkdown.CodeBlock
+        /// The box in view coordinates (flipped: minY is the top).
+        let box: NSRect
+    }
+
+    private func codeBlocks() -> [CodeBlock] {
+        guard let layoutManager, let textContainer, let textStorage, textStorage.length > 0 else { return [] }
+        var blocks: [CodeBlock] = []
+        let padding = ConsoleDocMarkdown.codeBlockPadding
+        textStorage.enumerateAttribute(ConsoleDocMarkdown.codeBlockKey, in: NSRange(location: 0, length: textStorage.length)) { value, range, _ in
+            guard let info = value as? ConsoleDocMarkdown.CodeBlock else { return }
+            let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            var lines = NSRect.null
+            layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { _, usedRect, _, _, _ in
+                lines = lines.union(usedRect)
+            }
+            guard !lines.isNull else { return }
+            // Used rects leave out the paragraph spacing around the block, so they cover just the
+            // code; the box adds the padding around them, within the spacing.
+            let origin = textContainerOrigin
+            let box = NSRect(
+                x: origin.x + 0.5,
+                y: origin.y + lines.minY - padding.height,
+                width: textContainer.size.width - 1,
+                height: max(lines.height + 2 * padding.height, buttonColumnHeight)
+            )
+            blocks.append(CodeBlock(start: range.location, range: range, info: info, box: box))
+        }
+        return blocks
+    }
+
+    // MARK: - Buttons
+
+    /// Stacked at the box's top right: copy, then insert into the Console below it.
+    private enum Button {
+        case copy, insert
+
+        var symbol: String { self == .copy ? "doc.on.doc" : "apple.terminal" }
+        var label: String { self == .copy ? "Copy" : "Insert into the Console" }
+    }
+
+    private static let buttonInset: CGFloat = 6
+    private static let buttonSpacing: CGFloat = 8
+
+    private var buttonFont: NSFont {
+        .systemFont(ofSize: max(SettingsManager.shared.consoleFontSize - 2, 9), weight: .medium)
+    }
+
+    private func buttonImage(_ name: String, color: NSColor) -> NSImage? {
+        let configuration = NSImage.SymbolConfiguration(pointSize: buttonFont.pointSize, weight: .medium)
+            .applying(.init(paletteColors: [color]))
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+    }
+
+    private func symbolSize(_ button: Button) -> NSSize {
+        buttonImage(button.symbol, color: .secondaryLabelColor)?.size ?? NSSize(width: 14, height: 14)
+    }
+
+    /// The width of the column both symbols are centred in.
+    private var buttonColumnWidth: CGFloat { max(symbolSize(.copy).width, symbolSize(.insert).width) }
+
+    /// How tall a box must be to hold both buttons.
+    private var buttonColumnHeight: CGFloat {
+        2 * Self.buttonInset + symbolSize(.copy).height + Self.buttonSpacing + symbolSize(.insert).height
+    }
+
+    /// "Copied" followed by a checkmark, after a click.
+    private func copiedLabel() -> NSAttributedString {
+        let label = NSMutableAttributedString(string: "Copied ", attributes: [.font: buttonFont, .foregroundColor: NSColor.systemGreen])
+        if let image = buttonImage("checkmark", color: .systemGreen) {
+            let attachment = NSTextAttachment()
+            attachment.image = image
+            attachment.bounds = NSRect(x: 0, y: -1, width: image.size.width, height: image.size.height)
+            label.append(NSAttributedString(attachment: attachment))
+        }
+        return label
+    }
+
+    private func buttonRect(_ button: Button, for block: CodeBlock) -> NSRect {
+        let columnCenter = block.box.maxX - Self.buttonInset - buttonColumnWidth / 2
+        let copyTop = block.box.minY + Self.buttonInset
+        switch button {
+        case .copy:
+            if copied.contains(block.start) {
+                // Wider than the symbol: right-aligned to the column's right edge.
+                let size = copiedLabel().size()
+                return NSRect(x: block.box.maxX - Self.buttonInset - size.width, y: copyTop, width: size.width, height: size.height)
+            }
+            let size = symbolSize(.copy)
+            return NSRect(x: columnCenter - size.width / 2, y: copyTop, width: size.width, height: size.height)
+        case .insert:
+            let size = symbolSize(.insert)
+            let top = copyTop + symbolSize(.copy).height + Self.buttonSpacing
+            return NSRect(x: columnCenter - size.width / 2, y: top, width: size.width, height: size.height)
+        }
+    }
+
+    private func drawButton(for block: CodeBlock) {
+        let copyRect = buttonRect(.copy, for: block)
+        if copied.contains(block.start) {
+            // Over the first line of code, so on the box's fill.
+            Self.boxFill.setFill()
+            NSBezierPath(roundedRect: copyRect.insetBy(dx: -4, dy: -2), xRadius: 4, yRadius: 4).fill()
+            copiedLabel().draw(in: copyRect)
+        } else {
+            buttonImage(Button.copy.symbol, color: symbolColor(.copy, in: block))?.draw(in: copyRect)
+        }
+        buttonImage(Button.insert.symbol, color: symbolColor(.insert, in: block))?.draw(in: buttonRect(.insert, for: block))
+        if let hovered, hovered.start == block.start, !(hovered.button == .copy && copied.contains(block.start)) {
+            drawLabel(hovered.button.label, beside: buttonRect(hovered.button, for: block))
+        }
+    }
+
+    private func symbolColor(_ button: Button, in block: CodeBlock) -> NSColor {
+        hovered?.start == block.start && hovered?.button == button ? .labelColor : .secondaryLabelColor
+    }
+
+    /// What a button does, left of it, in the Console's font size (AppKit tool tips always use
+    /// the system's small size).
+    private func drawLabel(_ text: String, beside button: NSRect) {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: SettingsManager.shared.consoleFontSize),
+            .foregroundColor: NSColor.labelColor,
+        ]
+        let size = (text as NSString).size(withAttributes: attributes)
+        let padding = NSSize(width: 6, height: 2)
+        let background = NSRect(
+            x: button.minX - 8 - size.width - 2 * padding.width,
+            y: button.midY - size.height / 2 - padding.height,
+            width: size.width + 2 * padding.width,
+            height: size.height + 2 * padding.height
+        )
+        let path = NSBezierPath(roundedRect: background, xRadius: 4, yRadius: 4)
+        NSColor.controlBackgroundColor.setFill()
+        path.fill()
+        NSColor.separatorColor.setStroke()
+        path.lineWidth = 1
+        path.stroke()
+        (text as NSString).draw(at: NSPoint(x: background.minX + padding.width, y: background.minY + padding.height), withAttributes: attributes)
+    }
+}
+
