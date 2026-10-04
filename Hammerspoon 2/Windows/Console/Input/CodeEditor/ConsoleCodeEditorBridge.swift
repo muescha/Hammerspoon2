@@ -44,14 +44,29 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// Hides `docPanel` when the suggestion window closes. CodeEditSourceEditor never calls
     /// `completionWindowDidClose()`, so this watches the window itself.
     private var suggestionWindowCloseObserver: (any NSObjectProtocol)?
+    /// The pending check for errors (see `checkDiagnostics()`).
+    private var diagnosticsTask: Task<Void, Never>?
+    private static let diagnosticsEmphasisID = "console.diagnostics"
+    /// The underlined errors, in text view coordinates, with their messages.
+    private var diagnostics: [(rect: NSRect, content: ConsoleCodeDocPanel.Diagnostic)] = []
+    /// One per entry in `diagnostics`; they report the mouse to `diagnosticHover`.
+    private var diagnosticAreas: [NSTrackingArea] = []
+    private let diagnosticHover = DiagnosticHoverTracker()
+    /// Shows a hovered error's message above it. AppKit tooltips can only appear below the
+    /// mouse, where they cover the next line.
+    private let diagnosticPanel = ConsoleCodeDocPanel()
+    private var diagnosticHoverTask: Task<Void, Never>?
 
     init(completion: any ConsoleCompletionProviding) {
         self.completion = completion
+        diagnosticHover.onEnter = { [weak self] index in self?.showDiagnosticMessage(at: index) }
+        diagnosticHover.onExit = { [weak self] in self?.hideDiagnosticMessage() }
     }
 
     isolated deinit {
         removeEventMonitor()
         docPanel.hide()
+        diagnosticPanel.hide()
         if let suggestionWindowCloseObserver {
             NotificationCenter.default.removeObserver(suggestionWindowCloseObserver)
         }
@@ -359,6 +374,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     func textViewDidChangeText(controller: TextViewController) {
         let length = (controller.text as NSString).length
         defer { lastTextLength = length }
+        // The underlines' ranges belong to the previous text. Drawing one past the end of the
+        // new text made CodeEditTextView raise an exception, so they go before the next draw.
+        clearDiagnostics()
+        checkDiagnostics()
         guard !isSyncingText, length < lastTextLength, length > 0, !isSuggestionWindowVisible else { return }
         // Deferred until the editor has moved the cursor for this edit.
         Task { @MainActor [weak self] in
@@ -370,8 +389,77 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     }
 
     func destroy() {
+        diagnosticsTask?.cancel()
+        clearDiagnostics()
         removeEventMonitor()
         docPanel.hide()
+    }
+
+    // MARK: - Diagnostics
+
+    /// Underlines errors in red, likely wrong argument types in orange, and shows TypeScript's
+    /// message above them on hover: names declared a second time (`const win` again, also
+    /// against earlier Console lines — JavaScriptCore would reject the line on Return), mistyped
+    /// members with a suggestion, wrong argument counts, calling a non-function. Runs shortly
+    /// after the last change, not on every keystroke. CodeEditSourceEditor has no diagnostics display, so this uses the text view's
+    /// emphasis manager (a straight underline) and its own panel for the messages.
+    private func checkDiagnostics() {
+        diagnosticsTask?.cancel()
+        diagnosticsTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let self, let controller else { return }
+            let text = controller.text
+            let issues = text.isEmpty ? [] : await TypeScriptCompletionEngine.shared.diagnostics(in: text)
+            guard !Task.isCancelled, controller.text == text else { return }
+            showDiagnostics(issues, in: controller)
+        }
+    }
+
+    private func showDiagnostics(_ issues: [TypeScriptDiagnostic], in controller: TextViewController) {
+        clearDiagnostics()
+        let textView = controller.textView!
+        let length = (controller.text as NSString).length
+        for issue in issues {
+            let range = NSRange(location: issue.location, length: issue.length)
+            guard range.length > 0, NSMaxRange(range) <= length else { continue }
+            let rects = textView.layoutManager.rectsFor(range: range)
+            guard let first = rects.first else { continue }
+            let rect = rects.dropFirst().reduce(first) { $0.union($1) }
+            let isRedeclaration = issue.code == 2451 || issue.code == 2300
+            let message = isRedeclaration ? issue.message + " It is already defined in an earlier Console line or above." : issue.message
+            textView.emphasisManager?.addEmphases([Emphasis(range: range, style: .underline(color: issue.isWarning ? .systemOrange : .systemRed))], for: Self.diagnosticsEmphasisID)
+            let area = NSTrackingArea(rect: rect, options: [.mouseEnteredAndExited, .activeAlways], owner: diagnosticHover, userInfo: ["index": diagnostics.count])
+            textView.addTrackingArea(area)
+            diagnosticAreas.append(area)
+            diagnostics.append((rect, .init(code: issue.code, message: message, isWarning: issue.isWarning)))
+        }
+    }
+
+    private func clearDiagnostics() {
+        hideDiagnosticMessage()
+        guard let textView = controller?.textView else { return }
+        textView.emphasisManager?.removeEmphases(for: Self.diagnosticsEmphasisID)
+        diagnosticAreas.forEach(textView.removeTrackingArea)
+        diagnosticAreas = []
+        diagnostics = []
+    }
+
+    /// Shows the message of the error under the mouse after a short pause, like a tooltip.
+    private func showDiagnosticMessage(at index: Int) {
+        diagnosticHoverTask?.cancel()
+        diagnosticHoverTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let self, index < diagnostics.count,
+                  let textView = controller?.textView, let window = unsafe textView.window else { return }
+            let diagnostic = diagnostics[index]
+            let anchor = window.convertToScreen(textView.convert(diagnostic.rect, to: nil))
+            diagnosticPanel.show(diagnostic: diagnostic.content, above: anchor, parent: window)
+        }
+    }
+
+    private func hideDiagnosticMessage() {
+        diagnosticHoverTask?.cancel()
+        diagnosticPanel.hide()
     }
 
     // MARK: - Keys
@@ -490,3 +578,20 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     }
 }
 
+/// Receives the mouse events of the tracking areas over underlined errors, whose `userInfo`
+/// holds the error's index. Tracking areas don't retain their owner, so the bridge keeps it.
+@_documentation(visibility: private)
+private final class DiagnosticHoverTracker: NSResponder {
+    var onEnter: (Int) -> Void = { _ in }
+    var onExit: () -> Void = {}
+
+    override func mouseEntered(with event: NSEvent) {
+        if let index = event.trackingArea?.userInfo?["index"] as? Int {
+            onEnter(index)
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onExit()
+    }
+}

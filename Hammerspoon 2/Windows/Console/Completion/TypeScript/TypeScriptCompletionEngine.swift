@@ -25,10 +25,7 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
 
     func complete(input: String) async -> ConsoleCompletionResult? {
         let session = ConsoleSession.shared
-        if session.version != sessionVersion {
-            sessionVersion = session.version
-            await TypeScriptLanguageService.shared.setSession(session.source)
-        }
+        await syncSession()
 
         let stem = ConsoleCompletionResult.stem(of: input)
         guard var entries = await TypeScriptLanguageService.shared.completions(for: input, stem: stem) else { return nil }
@@ -52,6 +49,22 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
                 )
             }
         )
+    }
+
+    /// The errors in `text` worth showing while typing (see
+    /// `TypeScriptLanguageService.shownDiagnosticCodes`), also against earlier Console lines:
+    /// e.g. `const win` a second time, which JavaScriptCore would reject on Return.
+    func diagnostics(in text: String) async -> [TypeScriptDiagnostic] {
+        await syncSession()
+        return await TypeScriptLanguageService.shared.diagnostics(in: text)
+    }
+
+    /// Hands the language service the current Console session, if it changed.
+    private func syncSession() async {
+        let session = ConsoleSession.shared
+        guard session.version != sessionVersion else { return }
+        sessionVersion = session.version
+        await TypeScriptLanguageService.shared.setSession(session.source)
     }
 
     /// For a bare name (no dot): the user's own Console variables and constants first, then

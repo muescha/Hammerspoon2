@@ -21,6 +21,17 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
     let documentation: String?
 }
 
+/// A problem TypeScript found in the completed text, as a UTF-16 range.
+nonisolated struct TypeScriptDiagnostic: Sendable {
+    /// TypeScript's error code, e.g. 2451.
+    let code: Int
+    let location: Int
+    let length: Int
+    let message: String
+
+    var isWarning: Bool { TypeScriptLanguageService.warningDiagnosticCodes.contains(code) }
+}
+
 /// The TypeScript language service (`typescript.js`, TS 6.0) running in its own `JSContext`,
 /// with the bundled `hammerspoon.d.ts` and the ES standard library declarations.
 ///
@@ -51,6 +62,33 @@ actor TypeScriptLanguageService {
     func setSession(_ source: String) {
         guard loadIfNeeded() != nil else { return }
         context?.objectForKeyedSubscript("__hsSetFile").call(withArguments: ["session.js", source])
+    }
+
+    /// The errors in `text` the Console shows while typing (also against earlier Console lines,
+    /// `session.js`). Only codes without false alarms on plain JavaScript:
+    /// - 2451 "Cannot redeclare block-scoped variable", 2300 "Duplicate identifier"
+    /// - 2551 "Property … does not exist on type …. Did you mean …?"
+    /// - 2554 / 2555 "Expected n arguments, but got m" / "Expected at least n arguments"
+    /// - 2349 "This expression is not callable"
+    /// - 2345 "Argument of type … is not assignable to parameter of type …" — only a warning
+    ///   (see `warningDiagnosticCodes`)
+    /// Not 2339 (property without a suggestion) or 2304 (unknown name): methods attached at
+    /// runtime and variables from init.js are unknown to TypeScript and would be flagged.
+    static let shownDiagnosticCodes: Set<Int> = [2451, 2300, 2551, 2554, 2555, 2349, 2345]
+    /// Shown as warnings: the types in hammerspoon.d.ts aren't exact everywhere, and the bridge
+    /// converts some values at runtime, so a mismatch is likely but not certain to fail.
+    static let warningDiagnosticCodes: Set<Int> = [2345]
+
+    func diagnostics(in text: String) -> [TypeScriptDiagnostic] {
+        guard loadIfNeeded() != nil,
+              let result = context?.objectForKeyedSubscript("__hsDiagnostics")
+                .call(withArguments: [text, Array(Self.shownDiagnosticCodes)]),
+              let items = result.toArray() as? [[Any]] else { return [] }
+        return items.compactMap { item in
+            guard item.count == 4, let code = item[0] as? Int, let location = item[1] as? Int,
+                  let length = item[2] as? Int, let message = item[3] as? String else { return nil }
+            return TypeScriptDiagnostic(code: code, location: location, length: length, message: message)
+        }
     }
 
     /// Completions at the end of `text` whose names start with `stem` (case-insensitive),
@@ -145,7 +183,10 @@ actor TypeScriptLanguageService {
         getCompilationSettings: function () {
             // ES2025: what JavaScriptCore implements (e.g. Math.f16round); not ESNext, whose
             // Temporal and other proposals JavaScriptCore doesn't have.
-            return { target: ts.ScriptTarget.ES2022, lib: ["lib.es2025.d.ts"], allowJs: true, checkJs: false, noEmit: true, types: [] };
+            // checkJs: without it TypeScript drops most semantic errors for JavaScript files,
+            // including "Cannot redeclare block-scoped variable"; diagnostics() only reports the
+            // codes in shownDiagnosticCodes. Completions are unaffected.
+            return { target: ts.ScriptTarget.ES2022, lib: ["lib.es2025.d.ts"], allowJs: true, checkJs: true, noEmit: true, types: [] };
         },
         getDefaultLibFileName: function () { return "lib.es2025.d.ts"; },
         fileExists: function (name) { return __hsFiles[name] !== undefined; },
@@ -210,6 +251,16 @@ actor TypeScriptLanguageService {
             infos[name] = info;
         });
         return infos;
+    }
+
+    function __hsDiagnostics(text, codes) {
+        __hsSetFile("console.js", text);
+        if (!__hsService) {
+            __hsService = ts.createLanguageService(__hsHost, ts.createDocumentRegistry());
+        }
+        return __hsService.getSemanticDiagnostics("console.js")
+            .filter(function (d) { return codes.indexOf(d.code) >= 0 && d.start !== undefined; })
+            .map(function (d) { return [d.code, d.start, d.length, ts.flattenDiagnosticMessageText(d.messageText, "\n")]; });
     }
 
     function __hsComplete(text, stem) {

@@ -163,6 +163,31 @@ struct TypeScriptCompletionConsoleTests {
             #expect(result?.candidates.first?.type == "void")
         }
 
+        @Test("finds a name declared again, also against earlier Console lines")
+        func testRedeclarations() async {
+            ConsoleSession.shared.record("const redeclTest = 1")
+            let issues = await TypeScriptCompletionEngine.shared.diagnostics(in: "const redeclTest = 2")
+            #expect(issues.map(\.code) == [2451])
+            #expect(issues.map(\.location) == [6])
+            #expect(issues.first?.length == 10)
+            #expect(await TypeScriptCompletionEngine.shared.diagnostics(in: "const otherRedeclTest = 2").isEmpty)
+        }
+
+        @Test("flags a mistyped member, a wrong argument count, calling a non-function and a wrong argument type")
+        func testOtherDiagnostics() async {
+            let typo = await TypeScriptCompletionEngine.shared.diagnostics(in: "hs.application.frontmst()")
+            #expect(typo.map(\.code) == [2551])
+            #expect(typo.first?.message.contains("frontmost") == true)
+            let arguments = await TypeScriptCompletionEngine.shared.diagnostics(in: "hs.application.fromPID()")
+            #expect(arguments.map(\.code) == [2554])
+            let notCallable = await TypeScriptCompletionEngine.shared.diagnostics(in: "hs.application.frontmost().title()")
+            #expect(notCallable.map(\.code) == [2349])
+            let argumentType = await TypeScriptCompletionEngine.shared.diagnostics(in: "hs.application.frontmost().findMenuItemByPath(1)")
+            #expect(argumentType.map(\.code) == [2345])
+            #expect(argumentType.first?.isWarning == true)
+            #expect(notCallable.first?.isWarning == false)
+        }
+
         @Test("knows ES2025 additions JavaScriptCore has, such as Math.f16round")
         func testES2025() async {
             #expect(await names(for: "Math.f16").contains("f16round"))
