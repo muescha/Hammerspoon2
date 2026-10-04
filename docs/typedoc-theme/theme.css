@@ -56,3 +56,17 @@ code, pre, .tsd-signature {
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 .hs-tile p { margin: 0; font-size: 0.8rem; color: var(--color-text-aside); }
+
+/* Sidebar section headings (sidebarNavigation in plugin.mjs). TypeDoc renders an entry without
+   a link as a span with a folder icon and drops its class, so they are picked by that. */
+.tsd-navigation li > span:has(> svg[aria-label="Folder"]) {
+    display: block;
+    margin: 1rem 0 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-text-aside);
+}
+.tsd-navigation li > span:has(> svg[aria-label="Folder"]) > svg { display: none; }
+.tsd-navigation li:first-child > span:has(> svg[aria-label="Folder"]) { margin-top: 0; }

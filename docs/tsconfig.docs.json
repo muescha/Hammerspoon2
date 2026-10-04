@@ -33,10 +33,10 @@
     },
     "groupOrder": [
       "Guides",
-      "Namespaces",
       "Classes",
       "Interfaces",
-      "*"
+      "*",
+      "Namespaces"
     ]
   }
 }

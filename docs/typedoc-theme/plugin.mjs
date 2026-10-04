@@ -13,6 +13,8 @@
 //       guide    false = not a guide (excluded from the site)
 // - Start page: tiles for the guides, the modules and the types, generated
 //   from the frontmatter and the API, followed by the README.
+// - Sidebar: the same three sections as a flat index (heading, then entries),
+//   so nothing folds; modules without their members.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -96,8 +98,35 @@ function startPageTiles(context, project) {
         tileSection("Types", "Types represent objects that can be created and manipulated in Hammerspoon scripts.", types));
 }
 
+/**
+ * The sidebar as a flat index like the start page's tiles: a heading per section (Guides,
+ * Modules, Types) with its entries below, on one level, so nothing folds. Modules are listed
+ * without their members; their pages show them.
+ */
+function sidebarNavigation(theme, project) {
+    const router = theme.router;
+    // No path: TypeDoc renders it as plain text (theme.css styles it as a heading).
+    const heading = text => ({ text });
+    const item = (reflection, text) => ({ text, path: router.getFullUrl(reflection), kind: reflection.kind });
+    const guides = documentsOf(project).sort((a, b) => orderOf(a) - orderOf(b));
+    const modules = namespaces(project)
+        .filter(({ ns }) => (ns.children || []).some(c => !c.kindOf(ReflectionKind.Namespace)));
+    const types = (project.children || [])
+        .filter(c => c.kindOf(ReflectionKind.Class | ReflectionKind.Interface))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return [
+        heading("Guides"), ...guides.map(doc => item(doc, doc.frontmatter?.card || doc.name)),
+        heading("Modules"), ...modules.map(({ ns, name }) => item(ns, name)),
+        heading("Types"), ...types.map(type => item(type, type.name)),
+    ];
+}
+
 /** Namespace pages list every member in full; the start page gets tiles. */
 class HammerspoonTheme extends DefaultTheme {
+    buildNavigation(project) {
+        return sidebarNavigation(this, project);
+    }
+
     getRenderContext(page) {
         const context = super.getRenderContext(page);
         const summary = context.moduleReflection;
