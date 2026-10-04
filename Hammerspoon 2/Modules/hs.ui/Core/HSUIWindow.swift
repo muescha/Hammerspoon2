@@ -76,6 +76,9 @@ import SwiftUI
     // MARK: Window Management
 
     /// Show the window
+    ///
+    /// Calling it again, also after `hide()` or after the user closed the window, brings the
+    /// same window back to the front instead of opening another one.
     /// - Returns: Self for chaining
     @objc func show() -> HSUIWindow
 
@@ -481,6 +484,14 @@ import SwiftUI
     // MARK: - Window Management
 
     @objc func show() -> HSUIWindow {
+        // Already shown before (maybe hidden or closed since): bring that window back rather
+        // than opening a second one.
+        if let existing = nsWindow {
+            existing.makeKeyAndOrderFront(nil)
+            existing.orderFrontRegardless()
+            _ = showCallback?.call(withArguments: [])
+            return self
+        }
         guard let root = rootElement else {
             AKError("hs.ui.window: Cannot show window without content")
             return self

@@ -17,7 +17,10 @@ import JavaScriptCore
 /// `hs.docs.show()` opens an `hs.ui.webview` window with the TypeScript (TypeDoc) docs, or the legacy JS docs.
 /// `hs.docs.get()` returns formatted plain-text documentation from the bundled `api.json`.
 @objc protocol HSDocsModuleAPI: JSExport {
-    /// Open the Hammerspoon 2 API documentation in a new window
+    /// Open the Hammerspoon 2 API documentation in a window
+    ///
+    /// The docs open in one window: a later call shows the requested page in it and brings it
+    /// to the front, also after it was closed.
     /// - Parameter moduleName?: Optional module to navigate to directly (e.g. `"hs.application"`). Omit to open the index page.
     /// - Parameter showTS?: {boolean} Omit or pass `true` for the TypeScript (TypeDoc) docs, `false` for the legacy JS docs
     /// - Example:
@@ -116,14 +119,23 @@ import JavaScriptCore
         let encodedFile = htmlFile.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "index.html"
         let fileURL = "file://\(basePath)/\(encodedFile)"
         context.setObject(fileURL, forKeyedSubscript: "__hsDsUrl" as NSString)
+        // One docs window: a later call loads its page into the same window and brings it to
+        // the front (also after it was closed), instead of opening another.
         context.evaluateScript("""
             (function(url) {
+                const viewer = globalThis.__hsDocsViewer;
+                if (viewer) {
+                    viewer.webview.loadURL(url);
+                    viewer.window.show();
+                    return;
+                }
                 const wv = hs.ui.webview()
                     .toolbar(["back", "forward", "reload", "url"])
                     .loadURL(url);
-                hs.ui.window({x: 100, y: 100, w: 1200, h: 800})
+                const win = hs.ui.window({x: 100, y: 100, w: 1200, h: 800})
                     .titled(true).closable(true).allowResize(true)
                     .level("normal").webview(wv).show();
+                globalThis.__hsDocsViewer = { webview: wv, window: win };
             })(__hsDsUrl);
         """)
         context.setObject(NSNull(), forKeyedSubscript: "__hsDsUrl" as NSString)
