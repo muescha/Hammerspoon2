@@ -85,9 +85,15 @@ generate() {
     mkdir -p "$dest"
     local start=$SECONDS
     (cd "$dir" && npm run docs:generate) > "$dest/generate.log" 2>&1 || status=$?
-    # Sides that have the plain TypeDoc variant also render it, for K5.
-    if [ "$status" -eq 0 ] && grep -q '"docs:tshtml:plain"' "$dir/package.json"; then
-        (cd "$dir" && npm run docs:tshtml:plain) >> "$dest/generate.log" 2>&1 || status=$?
+    # Sides that have the plain TypeDoc variant also render it, for K5
+    # (docs:tshtml:plain on revisions before docs:generate:<step>).
+    if [ "$status" -eq 0 ]; then
+        for script in docs:generate:html-plain docs:tshtml:plain; do
+            if grep -q "\"$script\"" "$dir/package.json"; then
+                (cd "$dir" && npm run "$script") >> "$dest/generate.log" 2>&1 || status=$?
+                break
+            fi
+        done
     fi
     echo "  docs:generate ${dest##*/}: $((SECONDS - start)) s (exit $status)"
     echo "$status" > "$dest/generate.status"

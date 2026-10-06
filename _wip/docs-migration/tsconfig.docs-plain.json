@@ -1,5 +1,5 @@
 {
-  "//": "TypeDoc's default look and page structure (one page per function), for comparison with the Hammerspoon theme in docs/tsconfig.docs.json. Loads plugin.mjs only for the guides (order, guide: false); its router and theme stay inactive. Run: npm run docs:tshtml:plain",
+  "//": "TypeDoc's default look and page structure (one page per function), for comparison with the Hammerspoon theme in docs/tsconfig.docs.json. Loads plugin.mjs only for the guides (order, guide: false); its router and theme stay inactive. Run: npm run docs:generate:html-plain",
   "files": [
     "../../docs/hammerspoon.d.ts"
   ],

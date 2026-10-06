@@ -6,7 +6,7 @@ documentation of a base ref (default `main`) with the working tree, so regressio
 as differences in the output rather than in the sources.
 
 **Delete this directory once the migration has landed.** Nothing outside it depends on it,
-apart from the `docs:diff`, `docs:api-diff`, `docs:api-diff:test` and `docs:tshtml:plain`
+apart from the `docs:diff`, `docs:api-diff`, `docs:api-diff:test` and `docs:generate:html-plain`
 entries in `package.json` and the `docs-diff-report` entry in `.claude/launch.json`.
 
 | File | Purpose |

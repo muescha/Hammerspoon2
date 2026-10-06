@@ -6,7 +6,7 @@
 # the generated docs that get bundled into the app never need to be committed
 # to git.
 #
-# The same `npm run docs:generate` also compiles the JavaScript enhancements
+# The same scripts/docs/generate.sh also compiles the JavaScript enhancements
 # (Modules/<mod>/hs.<mod>.ts -> hs.<mod>.js). Unlike the docs these are runtime
 # code: the script copies them into the app bundle on every build, and a build
 # without them fails (Debug builds may reuse an earlier compilation).
@@ -26,7 +26,7 @@ if ! command -v npm >/dev/null 2>&1 || ! node --version >/dev/null 2>&1; then
     done
 fi
 
-# The paths that `npm run docs:generate` produces and that get bundled into
+# The paths that scripts/docs/generate.sh produces and that get bundled into
 # the app. Tracked as a list so a failed or placeholder generation can be
 # cleaned up without leaving any of them looking like current output.
 GENERATED_PATHS=(docs/api.json docs/hammerspoon.d.ts docs/ts/html build/generated)
@@ -41,7 +41,7 @@ install_enhancements() {
     local count
     count=$(find "$ENHANCEMENTS_JS" -name 'hs.*.js' 2>/dev/null | wc -l | tr -d ' ')
     if [ "$count" -eq 0 ]; then
-        echo "${BASH_SOURCE[0]}:${LINENO}: error: no compiled JavaScript enhancements in $ENHANCEMENTS_JS; they are built from Modules/*/hs.*.ts by 'npm run docs:generate', which needs Node.js." >&2
+        echo "${BASH_SOURCE[0]}:${LINENO}: error: no compiled JavaScript enhancements in $ENHANCEMENTS_JS; they are built from Modules/*/hs.*.ts by scripts/docs/generate.sh (npm run docs:generate), which needs Node.js." >&2
         exit 1
     fi
     if [ -n "${TARGET_BUILD_DIR:-}" ] && [ -n "${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" ]; then
@@ -129,7 +129,7 @@ elif [ ! -f "$STAMP" ] || [ ! -d docs/ts/html ] || [ ! -d "$ENHANCEMENTS_JS" ] |
     NEEDS_GENERATE=1
 elif find "Hammerspoon 2" scripts tools/dtsgen/Sources tools/dtsgen/Package.swift docs/*.md \
           docs/tsconfig.docs.json docs/typedoc-theme tsconfig.enhancements.json package.json \
-        \( -name "*.swift" -o -name "*.js" -o -name "*.mjs" -o -name "*.ts" -o -name "*.md" -o -name "*.css" \
+        \( -name "*.swift" -o -name "*.js" -o -name "*.mjs" -o -name "*.ts" -o -name "*.md" -o -name "*.css" -o -name "*.sh" \
            -o -name "package.json" -o -name "tsconfig.*.json" -o -name "Package.swift" \) \
         -newer "$STAMP" -print -quit | grep -q .; then
     NEEDS_GENERATE=1
@@ -140,10 +140,10 @@ if [ "$NEEDS_GENERATE" -eq 1 ]; then
     # Run with a clean environment: Xcode's build settings (SDKROOT, ...) leak
     # into `swift build` for tools/dtsgen and can break it.
     if ! env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" \
-            npm run docs:generate; then
-        # api.json lands before the HTML/TypeScript steps run, so a failure
-        # partway through can otherwise leave a fresh-looking api.json next
-        # to stale TypeScript/HTML output that a later build would trust as current.
+            bash scripts/docs/generate.sh; then
+        # Each step overwrites its own output, so a failure partway through
+        # leaves fresh output next to stale output that a later build would
+        # trust as current.
         echo "${BASH_SOURCE[0]}:${LINENO}: error: documentation generation failed; removing partial output so it isn't mistaken for current on the next build." >&2
         rm -rf "${GENERATED_PATHS[@]}" "$PLACEHOLDER_MARKER"
         exit 1
