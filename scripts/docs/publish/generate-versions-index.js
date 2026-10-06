@@ -3,7 +3,7 @@
 /**
  * Generates a root index.html for the multi-version docs site.
  *
- * Usage:  node scripts/generate-versions-index.js <site-dir>
+ * Usage:  node scripts/docs/publish/generate-versions-index.js <site-dir>
  *
  * Scans <site-dir> for subdirectories (each is a published version),
  * sorts them (main first, then semver newest-first, then others alphabetically),

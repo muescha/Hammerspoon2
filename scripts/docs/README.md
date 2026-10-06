@@ -1,0 +1,38 @@
+# Documentation scripts
+
+Generates the API documentation from the Swift sources and the TypeScript enhancements, and
+compiles the enhancements for the app bundle. Nothing here is committed output: the Xcode build
+generates it (see `.gitignore`).
+
+## What runs when
+
+```
+Xcode build ──► generate-docs-if-needed.sh      Build phase: runs generate.sh when the output is
+                │                               stale, then copies the compiled enhancements and
+                │                               the TypeScript language service into the bundle
+                ▼
+npm run docs:generate ──► generate.sh           All steps, in this order:
+  docs:generate:dtsgen        generate/collect-enhancement-exports.js, then tools/dtsgen
+                              → build/generated/dts/swift.d.ts
+  docs:generate:enhancements  tsc: Modules/*/hs.*.ts → hs.*.js (app bundle) + .d.ts
+  docs:generate:merge         generate/merge-declarations.js → docs/hammerspoon.d.ts
+  docs:generate:html          TypeDoc → docs/ts/html + build/generated/typedoc.json
+  docs:generate:apijson       generate/write-api-json.js → docs/api.json
+
+npm run types                 only the dtsgen step: swift.d.ts to type-check the enhancements
+```
+
+A single step (`npm run docs:generate:html`) needs the output of the steps before it.
+
+## Checking
+
+| npm | Script | |
+|---|---|---|
+| `docs:test` | `check/check-docs.sh` | runs `generate.sh`, then checks `api.json`, `hammerspoon.d.ts` and the HTML |
+| | `check/check-docs-ci.sh` | `check-docs.sh` with GitHub annotations and a job summary (`docs-test.yml`) |
+| `docs:coverage` | `check/check-docs-coverage-report.js` | documented members per module, from `api.json` |
+
+## Publishing
+
+`publish/generate-versions-index.js` writes the root page of the versioned docs site
+(`publish-docs.yml`).

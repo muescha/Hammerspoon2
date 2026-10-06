@@ -112,7 +112,7 @@ jobs:
           cp docs/TYPESCRIPT.md "site/$VERSION/TYPESCRIPT.md"
 
       - name: Generate root version index
-        run: node scripts/generate-versions-index.js site
+        run: node scripts/docs/publish/generate-versions-index.js site
 
       - name: Persist full site to gh-pages branch
         env:

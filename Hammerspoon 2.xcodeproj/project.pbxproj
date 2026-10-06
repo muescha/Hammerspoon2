@@ -81,10 +81,10 @@
 		4F59E3552EFC986200954462 /* ts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ts; path = docs/ts; sourceTree = "<group>"; };
 		4F947D872F563FCF00DD814E /* HammerspoonOSAScriptHelper.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = HammerspoonOSAScriptHelper.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		4F947DA52F56404F00DD814E /* OSAKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = OSAKit.framework; path = System/Library/Frameworks/OSAKit.framework; sourceTree = SDKROOT; };
-		4F973B0D2EF89EE6006A6709 /* docs-coverage.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "docs-coverage.js"; sourceTree = "<group>"; };
-		4F973B102EF89EE6006A6709 /* test-docs.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "test-docs.sh"; sourceTree = "<group>"; };
+		4F973B0D2EF89EE6006A6709 /* check-docs-coverage-report.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "docs/check/check-docs-coverage-report.js"; sourceTree = "<group>"; };
+		4F973B102EF89EE6006A6709 /* check-docs.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "docs/check/check-docs.sh"; sourceTree = "<group>"; };
 		4F9CC6BA306B2177004B4A15 /* AVKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVKit.framework; path = System/Library/Frameworks/AVKit.framework; sourceTree = SDKROOT; };
-		4FB6657C306BE133001B87E9 /* generate-docs-if-needed.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "generate-docs-if-needed.sh"; sourceTree = "<group>"; };
+		4FB6657C306BE133001B87E9 /* generate-docs-if-needed.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "docs/generate-docs-if-needed.sh"; sourceTree = "<group>"; };
 		4FBAC53B433E2BE28A375D63 /* DefaultConfig */ = {isa = PBXFileReference; lastKnownFileType = folder; path = DefaultConfig; sourceTree = "<group>"; };
 		4FBB01012F70123400DEAD01 /* ScriptingBridge.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScriptingBridge.framework; path = System/Library/Frameworks/ScriptingBridge.framework; sourceTree = SDKROOT; };
 		4FE4C0012F00000000000001 /* hs2 */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = hs2; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -243,8 +243,8 @@
 			isa = PBXGroup;
 			children = (
 				4FB6657C306BE133001B87E9 /* generate-docs-if-needed.sh */,
-				4F973B0D2EF89EE6006A6709 /* docs-coverage.js */,
-				4F973B102EF89EE6006A6709 /* test-docs.sh */,
+				4F973B0D2EF89EE6006A6709 /* check-docs-coverage-report.js */,
+				4F973B102EF89EE6006A6709 /* check-docs.sh */,
 			);
 			path = scripts;
 			sourceTree = "<group>";
@@ -461,7 +461,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/scripts/generate-docs-if-needed.sh\"\n";
+			shellScript = "\"${SRCROOT}/scripts/docs/generate-docs-if-needed.sh\"\n";
 		};
 		4FB6657D306BE916001B87E9 /* Highlight TODO/FIXME */ = {
 			isa = PBXShellScriptBuildPhase;

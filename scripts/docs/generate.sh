@@ -27,7 +27,7 @@ BIN="node_modules/.bin"
 # what the enhancements are type-checked against.
 DTSGEN="tools/dtsgen/.build/debug/dtsgen"
 step_dtsgen() {
-    node scripts/enhancement-exports.js "$GENERATED/enhancement-exports.json"
+    node scripts/docs/generate/collect-enhancement-exports.js "$GENERATED/enhancement-exports.json"
     # swift build is incremental, but even with nothing to do it spends a few
     # seconds planning the swift-syntax build, so skip it while the binary is current.
     if [ ! -x "$DTSGEN" ] || find tools/dtsgen/Package.swift tools/dtsgen/Package.resolved tools/dtsgen/Sources \
@@ -48,7 +48,7 @@ step_enhancements() {
 # Both halves -> docs/hammerspoon.d.ts, the input of everything below and the
 # declarations the Console's TypeScript completion loads.
 step_merge() {
-    node scripts/merge-dts.js
+    node scripts/docs/generate/merge-declarations.js
 }
 
 # TypeDoc -> docs/ts/html (the site, bundled into the app) and
@@ -59,7 +59,7 @@ step_html() {
 
 # typedoc.json -> docs/api.json, read by the Console's API completion and hs.docs.
 step_apijson() {
-    node scripts/typedoc-to-api-json.js
+    node scripts/docs/generate/write-api-json.js
 }
 
 # docs/hammerspoon.d.ts -> docs/ts/html-plain (not bundled, see EXTRA_STEPS).

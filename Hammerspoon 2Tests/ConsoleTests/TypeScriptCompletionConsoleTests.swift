@@ -8,7 +8,7 @@ import Foundation
 @testable import Hammerspoon_2
 
 /// The TypeScript engine needs typescript.js and the ES libraries in the host app's bundle,
-/// which scripts/generate-docs-if-needed.sh installs when Node.js is available.
+/// which scripts/docs/generate-docs-if-needed.sh installs when Node.js is available.
 private nonisolated func isTypeScriptBundled() -> Bool {
     Bundle.main.url(forResource: "typescript", withExtension: "js", subdirectory: "TypeScript") != nil
 }

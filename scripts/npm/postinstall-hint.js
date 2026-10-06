@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SWIFT_DTS = path.join(__dirname, '..', 'build', 'generated', 'dts', 'swift.d.ts');
+const SWIFT_DTS = path.join(__dirname, '..', '..', 'build', 'generated', 'dts', 'swift.d.ts');
 
 if (!fs.existsSync(SWIFT_DTS)) {
     const hint =

@@ -1,20 +1,20 @@
 #!/bin/bash
 # CI wrapper for docs tests that produces GitHub Actions annotations
-# Run this instead of test-docs.sh in CI environments
+# Run this instead of check-docs.sh in CI environments
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 
-# Change to repo root so relative paths in test-docs.sh work
+# Change to repo root so relative paths in check-docs.sh work
 cd "${REPO_ROOT}"
 
 # Capture output while also printing it
 OUTPUT_FILE=$(mktemp)
 trap 'rm -f "${OUTPUT_FILE}"' EXIT
 set +e
-bash "${SCRIPT_DIR}/test-docs.sh" 2>&1 | tee "${OUTPUT_FILE}"
+bash "${SCRIPT_DIR}/check-docs.sh" 2>&1 | tee "${OUTPUT_FILE}"
 EXIT_CODE=${PIPESTATUS[0]}
 set -e
 

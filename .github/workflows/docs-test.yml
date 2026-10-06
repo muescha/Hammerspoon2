@@ -28,4 +28,4 @@ jobs:
         run: npm ci
 
       - name: Run documentation tests
-        run: bash scripts/docs-test-ci.sh
+        run: bash scripts/docs/check/check-docs-ci.sh

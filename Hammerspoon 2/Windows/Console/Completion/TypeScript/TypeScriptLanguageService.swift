@@ -54,7 +54,7 @@ nonisolated struct TypeScriptRuntimeGlobal: Sendable, Equatable {
 /// evaluates user code; it only analyses the text it is given.
 ///
 /// The compiler and libraries are copied into the bundle's `TypeScript/` folder by
-/// `scripts/generate-docs-if-needed.sh`. Without them the service offers no completions.
+/// `scripts/docs/generate-docs-if-needed.sh`. Without them the service offers no completions.
 actor TypeScriptLanguageService {
     static let shared = TypeScriptLanguageService()
 

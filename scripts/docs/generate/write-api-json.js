@@ -11,16 +11,16 @@
  * of from the old regex extractor.
  *
  * filePath/lineNumber come from the `@see [Source](…)` link dtsgen (and, for the
- * enhancements, merge-dts.js) puts on every member; the completion engine uses the file name to tell
+ * enhancements, merge-declarations.js) puts on every member; the completion engine uses the file name to tell
  * module-level members (`*Module.swift`, enhancement files) from instance members.
  *
- * Usage: node scripts/typedoc-to-api-json.js [<typedoc.json>] [<api.json>]
+ * Usage: node scripts/docs/generate/write-api-json.js [<typedoc.json>] [<api.json>]
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..', '..');
 const IN = process.argv[2] || path.join(ROOT, 'build', 'generated', 'typedoc.json');
 const OUT = process.argv[3] || path.join(ROOT, 'docs', 'api.json');
 
@@ -239,7 +239,7 @@ function main() {
     const api = { modules: list, types: globalTypes, generatedAt: new Date().toISOString() };
     fs.writeFileSync(OUT, JSON.stringify(api, null, 2));
     const members = list.reduce((n, m) => n + m.methods.length + m.properties.length, 0);
-    console.log(`typedoc-to-api-json: ${list.length} modules, ${members} module members, ${globalTypes.length} global types -> ${path.relative(process.cwd(), OUT)}`);
+    console.log(`write-api-json: ${list.length} modules, ${members} module members, ${globalTypes.length} global types -> ${path.relative(process.cwd(), OUT)}`);
 }
 
 main();

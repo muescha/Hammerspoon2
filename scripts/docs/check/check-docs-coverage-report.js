@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const API_FILE = path.join(__dirname, '..', 'docs', 'api.json');
+const API_FILE = path.join(__dirname, '..', '..', '..', 'docs', 'api.json');
 
 function isDocumented(item) {
     return typeof item.description === 'string' && item.description.trim().length > 0;

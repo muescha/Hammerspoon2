@@ -8,14 +8,14 @@
  * has a matching `@objc var <name>: JSFunction?`. dtsgen uses this list to leave
  * those slots out: the TypeScript declaration, with its real signature, wins.
  *
- * Usage: node scripts/enhancement-exports.js <out.json>
+ * Usage: node scripts/docs/generate/collect-enhancement-exports.js <out.json>
  */
 
 const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
 
-const MODULES_DIR = path.join(__dirname, '..', 'Hammerspoon 2', 'Modules');
+const MODULES_DIR = path.join(__dirname, '..', '..', '..', 'Hammerspoon 2', 'Modules');
 
 function exportsOf(file) {
     const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -48,7 +48,7 @@ function exportsOf(file) {
 function main() {
     const out = process.argv[2];
     if (!out) {
-        console.error('Usage: node scripts/enhancement-exports.js <out.json>');
+        console.error('Usage: node scripts/docs/generate/collect-enhancement-exports.js <out.json>');
         process.exit(2);
     }
     const all = {};
@@ -62,7 +62,7 @@ function main() {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, JSON.stringify(all, null, 2) + '\n');
     const count = Object.values(all).reduce((n, l) => n + l.length, 0);
-    console.log(`enhancement-exports: ${count} exports in ${Object.keys(all).length} namespaces -> ${path.relative(process.cwd(), out)}`);
+    console.log(`collect-enhancement-exports: ${count} exports in ${Object.keys(all).length} namespaces -> ${path.relative(process.cwd(), out)}`);
 }
 
 main();

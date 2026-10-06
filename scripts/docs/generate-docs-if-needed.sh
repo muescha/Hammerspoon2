@@ -12,7 +12,7 @@
 # without them fails (Debug builds may reuse an earlier compilation).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # Xcode Run Script phases use a minimal PATH; add the common places Node gets
 # installed (Homebrew, then the newest mise install) so `npm` can be found.
