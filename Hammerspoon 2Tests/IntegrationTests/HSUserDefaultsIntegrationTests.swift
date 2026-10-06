@@ -76,7 +76,7 @@ struct HSUserDefaultsTests {
             #expect(!harness.hasException)
         }
 
-        @Test("_watcherEmitter is initialized by hs.userdefaults.js")
+        @Test("_watcherEmitter is initialized by the hs.userdefaults enhancement")
         func testWatcherEmitterInitialized() {
             makeHarness().expectTrue(
                 "hs.userdefaults._watcherEmitter !== null && hs.userdefaults._watcherEmitter !== undefined"

@@ -159,7 +159,7 @@ import AppKit
 
     // MARK: Watcher
 
-    // NOTE: Private API consumed only by hs.keycodes.js
+    // NOTE: Private API consumed only by the hs.keycodes enhancement (hs.keycodes.ts)
     /// SKIP_DOCS
     @objc(_addWatcher:) func _addWatcher(_ callback: JSFunction)
     /// SKIP_DOCS
@@ -168,7 +168,7 @@ import AppKit
     @objc var _watcherEmitter: JSFunction? { get set }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.keycodes.js. They must be real, pre-declared properties (not
+    // These are set by the hs.keycodes enhancement (hs.keycodes.ts). They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

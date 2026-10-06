@@ -151,7 +151,7 @@ struct HSPasteboardTests {
             harness.eval("hs.pasteboard.watcherInterval = 0.5")  // restore
         }
 
-        @Test("_watcherEmitter is initialized by hs.pasteboard.js") func testWatcherEmitterInitialized() {
+        @Test("_watcherEmitter is initialized by the hs.pasteboard enhancement") func testWatcherEmitterInitialized() {
             makeHarness().expectTrue(
                 "hs.pasteboard._watcherEmitter !== null && hs.pasteboard._watcherEmitter !== undefined"
             )

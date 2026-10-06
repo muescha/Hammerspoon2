@@ -198,7 +198,7 @@ import IOKit.pwr_mgt
 
     // MARK: Watcher
 
-    // NOTE: Private API consumed only by hs.power.js. Two independent native watcher
+    // NOTE: Private API consumed only by the hs.power enhancement (hs.power.ts). Two independent native watcher
     // families exist - system power/session events share one notification stream, battery
     // state uses a separate IOPS run-loop source - so each gets its own emitter in JS.
     /// SKIP_DOCS
@@ -216,7 +216,7 @@ import IOKit.pwr_mgt
     @objc var _batteryWatcherEmitter: JSFunction? { get set }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.power.js. They must be real, pre-declared properties (not
+    // These are set by the hs.power enhancement (hs.power.ts). They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

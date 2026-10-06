@@ -177,7 +177,7 @@ private func localeDetails(_ locale: Locale) -> [String: Any] {
 
     // MARK: Watcher
 
-    // NOTE: Private API consumed only by hs.locale.js
+    // NOTE: Private API consumed only by the hs.locale enhancement (hs.locale.ts)
     /// SKIP_DOCS
     @objc(_addWatcher:) func _addWatcher(_ callback: JSFunction)
     /// SKIP_DOCS
@@ -186,7 +186,7 @@ private func localeDetails(_ locale: Locale) -> [String: Any] {
     @objc var _watcherEmitter: JSFunction? { get set }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.locale.js. They must be real, pre-declared properties (not
+    // These are set by the hs.locale enhancement (hs.locale.ts). They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

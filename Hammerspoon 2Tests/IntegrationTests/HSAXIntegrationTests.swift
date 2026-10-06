@@ -212,7 +212,7 @@ struct HSAXTests {
 
         // MARK: - JS enhancement API presence
 
-        @Test("_watcherEmitter is initialized by hs.ax.js")
+        @Test("_watcherEmitter is initialized by the hs.ax enhancement")
         func testWatcherEmitterInitialized() {
             let harness = makeHarness()
             harness.expectTrue("hs.ax._watcherEmitter !== null && hs.ax._watcherEmitter !== undefined")

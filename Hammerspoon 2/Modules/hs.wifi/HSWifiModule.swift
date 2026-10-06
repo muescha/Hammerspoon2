@@ -275,7 +275,7 @@ private enum HSWifiError: LocalizedError {
 
     // MARK: Watcher
 
-    // NOTE: Private API consumed only by hs.wifi.js. Each event type is an independent native
+    // NOTE: Private API consumed only by the hs.wifi enhancement (hs.wifi.ts). Each event type is an independent native
     // CoreWLAN registration, so this uses the keyed (per-event-name) private API shape - see
     // KeyedLazyWatcherEmitter in Engine/engine.js, same as hs.userdefaults.
     /// SKIP_DOCS
@@ -286,7 +286,7 @@ private enum HSWifiError: LocalizedError {
     @objc var _watcherEmitter: JSFunction? { get set }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.wifi.js. They must be real, pre-declared properties (not
+    // These are set by the hs.wifi enhancement (hs.wifi.ts). They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

@@ -576,7 +576,7 @@ struct HSAudioDeviceTests {
 
         // MARK: - Per-device emitter factory GC survival
 
-        @Test("hs.audiodevice.js per-device emitter factory survives garbage collection of the module wrapper")
+        @Test("Per-device emitter factory of the hs.audiodevice enhancement survives garbage collection of the module wrapper")
         func testDeviceEmitterFactorySurvivesGC() {
             // `makeHarness()` (via `loadModule`) stores the module wrapper permanently as a
             // property of `hs`, which would keep that specific wrapper JS-reachable for the
@@ -585,7 +585,7 @@ struct HSAudioDeviceTests {
             // does in production: `hs.audiodevice` is a *computed* accessor handing back the
             // same Swift singleton on every access, without any particular JS wrapper for it
             // ever being pinned — letting JavaScriptCore's wrapper cache actually collect an
-            // unreferenced wrapper, and running the real `hs.audiodevice.js` (not a
+            // unreferenced wrapper, and running the real hs.audiodevice enhancement (not a
             // reimplementation) against it.
             let (harness, _) = JSTestHarness.makeUnpinned(HSAudioDeviceModule.self, as: "audiodevice")
             #expect(harness.evalTypeOf("hs.audiodevice._makeDeviceEmitter") == "function")

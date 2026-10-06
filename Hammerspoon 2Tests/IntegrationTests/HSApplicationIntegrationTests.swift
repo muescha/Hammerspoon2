@@ -471,7 +471,7 @@ struct HSApplicationTests {
             #expect(harness.evalTypeOf("hs.application.once") == "function")
         }
 
-        @Test("_watcherEmitter is initialized by hs.application.js")
+        @Test("_watcherEmitter is initialized by the hs.application enhancement")
         func testWatcherEmitterInitialized() {
             let harness = makeHarness()
             harness.expectTrue("hs.application._watcherEmitter !== null && hs.application._watcherEmitter !== undefined")

@@ -72,7 +72,7 @@ class JSTestHarness {
         setupConsoleLogging()
 
         // Load engine.js (EventEmitter/LazyWatcherEmitter) - mirrors production's JSEngine
-        // bootstrap order, so hs.foo.js enhancement files that rely on these globals behave the
+        // bootstrap order, so hs.foo enhancement scripts that rely on these globals behave the
         // same under test as they do for real.
         loadEngineJS()
 

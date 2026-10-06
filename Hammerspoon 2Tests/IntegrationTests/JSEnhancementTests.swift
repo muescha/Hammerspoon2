@@ -78,7 +78,7 @@ struct JSEnhancementTests {
     func testEnhancementsAutoLoad() {
         let harness = JSTestHarness()
 
-        // Load timer module - should automatically load hs.timer.js
+        // Load timer module - should automatically load the hs.timer enhancement
         harness.loadModule(HSTimerModule.self, as: "timer")
 
         // Enhanced functions should be available

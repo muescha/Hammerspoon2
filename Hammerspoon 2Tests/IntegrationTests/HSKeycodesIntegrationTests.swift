@@ -81,7 +81,7 @@ struct HSKeycodesTests {
             #expect(makeHarness().evalTypeOf("hs.keycodes.once") == "function")
         }
 
-        @Test("_watcherEmitter is initialized by hs.keycodes.js")
+        @Test("_watcherEmitter is initialized by the hs.keycodes enhancement")
         func testWatcherEmitterInitialized() {
             makeHarness().expectTrue(
                 "hs.keycodes._watcherEmitter !== null && hs.keycodes._watcherEmitter !== undefined"

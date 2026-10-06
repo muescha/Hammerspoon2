@@ -133,7 +133,7 @@ struct HSSerialTests {
             #expect(makeHarness().evalTypeOf("hs.serial._removeWatcher") == "function")
         }
 
-        @Test("_watcherEmitter is initialized by hs.serial.js")
+        @Test("_watcherEmitter is initialized by the hs.serial enhancement")
         func testWatcherEmitterInitialized() {
             makeHarness().expectTrue(
                 "hs.serial._watcherEmitter !== null && hs.serial._watcherEmitter !== undefined"

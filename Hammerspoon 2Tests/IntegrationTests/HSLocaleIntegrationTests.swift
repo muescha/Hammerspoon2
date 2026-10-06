@@ -61,7 +61,7 @@ struct HSLocaleTests {
             #expect(makeHarness().evalTypeOf("hs.locale.once") == "function")
         }
 
-        @Test("_watcherEmitter is initialized by hs.locale.js")
+        @Test("_watcherEmitter is initialized by the hs.locale enhancement")
         func testWatcherEmitterInitialized() {
             makeHarness().expectTrue(
                 "hs.locale._watcherEmitter !== null && hs.locale._watcherEmitter !== undefined"

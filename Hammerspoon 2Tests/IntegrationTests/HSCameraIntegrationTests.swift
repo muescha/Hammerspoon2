@@ -95,7 +95,7 @@ struct HSCameraTests {
             #expect(!harness.hasException)
         }
 
-        @Test("hs.camera.js emitter factory survives garbage collection of the module wrapper")
+        @Test("Emitter factory of the hs.camera enhancement survives garbage collection of the module wrapper")
         func testCameraEmitterFactorySurvivesGC() {
             // `makeHarness()` (via `loadModule`) stores the module wrapper permanently as a
             // property of `hs`, which would keep that specific wrapper JS-reachable for the
@@ -104,7 +104,7 @@ struct HSCameraTests {
             // in production: `hs.camera` is a *computed* accessor handing back the same Swift
             // singleton on every access, without any particular JS wrapper for it ever being
             // pinned — letting JavaScriptCore's wrapper cache actually collect an unreferenced
-            // wrapper, and running the real `hs.camera.js` (not a reimplementation) against it.
+            // wrapper, and running the real hs.camera enhancement (not a reimplementation) against it.
             let (harness, _) = JSTestHarness.makeUnpinned(HSCameraModule.self, as: "camera")
             #expect(harness.evalTypeOf("hs.camera._makeCameraEmitter") == "function")
 

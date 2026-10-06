@@ -65,7 +65,7 @@ struct HSStreamDeckTests {
             #expect(harness.evalTypeOf("hs.streamdeck.once") == "function")
         }
 
-        @Test("_watcherEmitter is initialized by hs.streamdeck.js")
+        @Test("_watcherEmitter is initialized by the hs.streamdeck enhancement")
         func testWatcherEmitterInitialized() {
             let harness = makeHarness()
             harness.expectTrue("hs.streamdeck._watcherEmitter !== null && hs.streamdeck._watcherEmitter !== undefined")

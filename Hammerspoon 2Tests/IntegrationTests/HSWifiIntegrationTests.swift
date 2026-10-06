@@ -76,7 +76,7 @@ struct HSWifiTests {
             #expect(makeHarness().evalTypeOf("hs.wifi.once") == "function")
         }
 
-        @Test("_watcherEmitter is initialized by hs.wifi.js")
+        @Test("_watcherEmitter is initialized by the hs.wifi enhancement")
         func testWatcherEmitterInitialized() {
             makeHarness().expectTrue(
                 "hs.wifi._watcherEmitter !== null && hs.wifi._watcherEmitter !== undefined"

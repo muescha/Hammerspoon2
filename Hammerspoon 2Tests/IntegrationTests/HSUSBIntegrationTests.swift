@@ -51,7 +51,7 @@ struct HSUSBTests {
             #expect(makeHarness().evalTypeOf("hs.usb._removeWatcher") == "function")
         }
 
-        @Test("_watcherEmitter is initialised by hs.usb.js")
+        @Test("_watcherEmitter is initialised by the hs.usb enhancement")
         func testWatcherEmitterInitialised() {
             makeHarness().expectTrue(
                 "hs.usb._watcherEmitter !== null && hs.usb._watcherEmitter !== undefined"
@@ -156,7 +156,7 @@ struct HSUSBTests {
         func testOnOffOnceSurviveModuleWrapperGC() {
             // hs.usb exposed as a computed accessor (see makeUnpinned), not a stored value, so
             // no particular JS wrapper for the module is kept reachable. on/off/once are set by
-            // hs.usb.js as plain JS-function assignments (`hs.usb.on = function(...) {...}`);
+            // the hs.usb enhancement as plain JS-function assignments (`hs.usb.on = function(...) {...}`);
             // those only survive a GC pass because HSUSBModuleAPI pre-declares `on`/`off`/`once`
             // as real @objc properties (Swift-retained storage) rather than leaving them as
             // dynamically-added JS properties, which JavaScriptCore drops the first time it

@@ -123,7 +123,7 @@ import JavaScriptCore
     @objc var _makeDeviceEmitter: JSFunction? { get set }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.audiodevice.js. They must be real, pre-declared properties (not
+    // These are set by the hs.audiodevice enhancement (hs.audiodevice.ts). They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 
