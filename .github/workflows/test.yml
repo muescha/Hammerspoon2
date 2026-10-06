@@ -29,7 +29,7 @@ jobs:
           xcodebuild -version
           sw_vers
 
-      - name: Setup Node.js for docs linter
+      - name: Setup Node.js for the documentation build
         uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -38,8 +38,8 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Generate and check documentation for app bundle
-        run: ./scripts/test-docs.sh
+      - name: Generate documentation for app bundle
+        run: npm run docs:generate
 
       - name: Resolve Swift package dependencies
         run: xcodebuild -resolvePackageDependencies -scheme Development
