@@ -35,7 +35,11 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Same runner as test.yml and docs-test.yml: generating the docs builds
+    # tools/dtsgen with Swift. A run without a cached dtsgen build compiles
+    # SwiftSyntax (~5 minutes).
+    runs-on: macos-26
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -44,13 +48,21 @@ jobs:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
 
-      - name: Overlay doc-generation scripts from main
+      # Every ref publishes its docs as of that ref, built by its own tooling:
+      # releases 0.0.7 to 0.0.12 have their HTML committed, the others generate it
+      # with their own `npm run docs:generate` (the regex pipeline up to 0.0.13,
+      # dtsgen + TypeDoc since). Laying main's scripts over an older ref no
+      # longer works, since the current pipeline also needs tools/dtsgen and
+      # .ts enhancements that older refs don't have.
+      - name: Check for committed documentation
+        id: committed
         run: |
-          # The target ref may be an older tag that predates certain scripts.
-          # Always use scripts/, package.json, and package-lock.json from main
-          # so we run the latest documentation tooling against any source version.
-          git fetch origin main --depth=1
-          git checkout origin/main -- scripts/ package.json package-lock.json
+          if [ -n "$(git ls-files docs/js/html docs/ts/html docs/html)" ]; then
+            echo "html=true" >> "$GITHUB_OUTPUT"
+            echo "Publishing the HTML committed in this ref"
+          else
+            echo "html=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Determine version name
         id: version
@@ -76,10 +88,30 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      - name: Select Xcode version
+        if: steps.committed.outputs.html == 'false'
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Swift version for the cache key
+        if: steps.committed.outputs.html == 'false'
+        id: swift
+        run: echo "version=$(swift --version 2>&1 | head -1 | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache dtsgen build
+        if: steps.committed.outputs.html == 'false' && hashFiles('tools/dtsgen/Package.swift') != ''
+        uses: actions/cache@v4
+        with:
+          path: tools/dtsgen/.build
+          key: dtsgen-${{ runner.os }}-${{ steps.swift.outputs.version }}-${{ hashFiles('tools/dtsgen/Package.resolved', 'tools/dtsgen/Sources/**') }}
+          restore-keys: |
+            dtsgen-${{ runner.os }}-${{ steps.swift.outputs.version }}-
+
       - name: Install dependencies
+        if: steps.committed.outputs.html == 'false'
         run: npm ci
 
       - name: Generate documentation
+        if: steps.committed.outputs.html == 'false'
         run: npm run docs:generate
 
       - name: Fetch existing versioned site
@@ -106,13 +138,25 @@ jobs:
           echo "Publishing docs as: $VERSION"
           rm -rf "site/$VERSION"
           mkdir -p "site/$VERSION"
-          cp -r docs/ts/html "site/$VERSION/ts"
-          cp docs/hammerspoon.d.ts "site/$VERSION/hammerspoon.d.ts"
-          cp docs/tsconfig.example.json "site/$VERSION/tsconfig.example.json"
-          cp docs/TYPESCRIPT.md "site/$VERSION/TYPESCRIPT.md"
+          # TypeDoc site since 0.0.7; the former JavaScript site up to 0.0.13,
+          # in docs/html before 0.0.7.
+          [ -d docs/ts/html ] && cp -r docs/ts/html "site/$VERSION/ts"
+          [ -d docs/js/html ] && cp -r docs/js/html "site/$VERSION/js"
+          [ -d docs/html ] && cp -r docs/html "site/$VERSION/js"
+          for f in hammerspoon.d.ts tsconfig.example.json TYPESCRIPT.md; do
+            [ -f "docs/$f" ] && cp "docs/$f" "site/$VERSION/$f"
+          done
+          if [ ! -d "site/$VERSION/ts" ] && [ ! -d "site/$VERSION/js" ]; then
+            echo "::error::No HTML documentation for $VERSION"
+            exit 1
+          fi
 
+      # The index covers every published version, so it comes from this
+      # workflow's commit, not from the (possibly older) ref being published.
       - name: Generate root version index
-        run: node scripts/docs/publish/generate-versions-index.js site
+        run: |
+          git show "${{ github.sha }}:scripts/docs/publish/generate-versions-index.js" > "$RUNNER_TEMP/generate-versions-index.js"
+          node "$RUNNER_TEMP/generate-versions-index.js" site
 
       - name: Persist full site to gh-pages branch
         env:
