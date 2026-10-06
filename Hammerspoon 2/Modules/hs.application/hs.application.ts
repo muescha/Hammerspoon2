@@ -1,5 +1,5 @@
 //
-//  hs.application.js
+//  hs.application.ts
 //  Hammerspoon 2
 //
 //  Created by Chris Jones on 23/10/2025.

@@ -1,5 +1,5 @@
 //
-//  hs.audiodevice.js
+//  hs.audiodevice.ts
 //  Hammerspoon 2
 //
 

@@ -83,8 +83,9 @@ harness.loadModule(HSAXModule.self, as: "ax")
 harness.loadModule(HSApplicationModule.self, as: "application")
 ```
 
-The companion `.js` file (`hs.foo.js`) is loaded automatically if it exists in the
-bundle, so JS enhancements are included in integration tests without extra setup.
+The companion `.js` file (`hs.foo.js`, compiled by the build from `hs.foo.ts`) is loaded
+automatically if it exists in the bundle, so JS enhancements are included in integration
+tests without extra setup.
 
 ### Assertions
 

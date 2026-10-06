@@ -1,5 +1,5 @@
 //
-//  hs.usb.js
+//  hs.usb.ts
 //  Hammerspoon 2
 //
 

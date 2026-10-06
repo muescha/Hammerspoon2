@@ -1,5 +1,5 @@
 //
-//  hs.serial.js
+//  hs.serial.ts
 //  Hammerspoon 2
 //
 

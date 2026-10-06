@@ -1,5 +1,5 @@
 //
-//  hs.screen.js
+//  hs.screen.ts
 //  Hammerspoon 2
 //
 

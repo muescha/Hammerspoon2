@@ -355,7 +355,7 @@ module by module:
 - **`hs.window.layout`** — no equivalent saved-layout/continuous-enforcement system.
 - **`hs.window.switcher`** — no cmd-tab-replacement UI. `hs.chooser` can serve as a basic
   type-to-select switcher, but the hold-a-modifier UX has to be built by hand.
-- **`hs.grid`, `hs.layout`, `hs.window.tiling`** — no dedicated modules. `hs.window.js` (the
+- **`hs.grid`, `hs.layout`, `hs.window.tiling`** — no dedicated modules. `hs.window.ts` (the
   JS enhancement layer) ships small `grid`/`tiling` helper objects, but they're stub-quality —
   screen dimensions are hardcoded to 1920×1080 rather than read from `hs.screen`, and there's
   no rule-table or multi-window fitting like v1's `hs.layout`/`tileWindows()` had. Treat them

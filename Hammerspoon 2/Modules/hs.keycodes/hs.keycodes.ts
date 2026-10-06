@@ -1,5 +1,5 @@
 //
-//  hs.keycodes.js
+//  hs.keycodes.ts
 //  Hammerspoon 2
 //
 

@@ -19,7 +19,7 @@ A new module needs to be registered with the core JS engine so it can be loaded,
  * In the ModuleRootAPI protocol: @objc var foo: HSFooModule { get }
  * In the ModuleRoot class body: @objc var foo: HSFooModule { getOrCreate(name: "foo", type: HSFooModule.self) }
 
-This will automatically load hs.foo.js if it exists in the Hammerspoon 2 app bundle, as well as exposing the HSFooModule class to JavaScript
+This will automatically load hs.foo.js if it exists in the Hammerspoon 2 app bundle, as well as exposing the HSFooModule class to JavaScript. hs.foo.js is not written by hand: the build compiles it from `hs.foo.ts` next to the module (`npm run docs:generate:enhancements-js`, see scripts/docs/README.md)
 
 Additionally, the module should be exposed to "Hammerspoon 2Tests/Helpers/JStestHarness.swift" in the loadModules switch:
   case "foo":
@@ -255,8 +255,8 @@ When writing or reviewing a module's `shutdown()`, verify:
 - [ ] Every `JSValue?`-capturing closure stored on the module or its sub-objects is cleared
 - [ ] `destroy()` called on all tracked child objects (which detach their own `JSCallback`s)
 - [ ] `close()` on long-lived UI objects clears element trees and callback properties eagerly
- * If HSFooModule includes an hs.foo.js file, and that file needs to store any properties/methods/objects/etc in the hs.foo namespace, there must be a declaration in HSFooModuleAPI to hold it. JavaScriptCore cannot modify HSFooModule instances at runtime to add additional properties/methods and they will go silently out of scope in unpredictable ways.
- * In general we should avoid creating an hs.foo.js file unless absolutely necessary - it is strongly preferred to keep all code together in Swift. Legitimate uses of a .js file would include the watcher patterns mentioned below
+ * If HSFooModule includes an hs.foo.ts file, and that file needs to store any properties/methods/objects/etc in the hs.foo namespace, there must be a declaration in HSFooModuleAPI to hold it. JavaScriptCore cannot modify HSFooModule instances at runtime to add additional properties/methods and they will go silently out of scope in unpredictable ways.
+ * In general we should avoid creating an hs.foo.ts file unless absolutely necessary - it is strongly preferred to keep all code together in Swift. Legitimate uses of a .ts file would include the watcher patterns mentioned below
 
 ## JavaScript API considerations
 

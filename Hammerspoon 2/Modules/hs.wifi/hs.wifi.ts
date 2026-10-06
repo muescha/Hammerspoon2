@@ -1,5 +1,5 @@
 //
-//  hs.wifi.js
+//  hs.wifi.ts
 //  Hammerspoon 2
 //
 

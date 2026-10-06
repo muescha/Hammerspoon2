@@ -1,5 +1,5 @@
 //
-//  hs.power.js
+//  hs.power.ts
 //  Hammerspoon 2
 //
 

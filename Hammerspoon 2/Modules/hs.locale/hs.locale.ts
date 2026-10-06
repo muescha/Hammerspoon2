@@ -1,5 +1,5 @@
 //
-//  hs.locale.js
+//  hs.locale.ts
 //  Hammerspoon 2
 //
 
