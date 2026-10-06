@@ -6,8 +6,8 @@ documentation of a base ref (default `main`) with the working tree, so regressio
 as differences in the output rather than in the sources.
 
 **Delete this directory once the migration has landed.** Nothing outside it depends on it,
-apart from the `docs:diff`, `docs:api-diff`, `docs:api-diff:test` and `docs:generate:html-plain`
-entries in `package.json` and the `docs-diff-report` entry in `.claude/launch.json`.
+apart from the `docs:diff`, `docs:diff:api`, `docs:diff:api:test` and `docs:generate:html-plain`
+entries in `package.json` (and the `html-plain` step in `scripts/docs/generate.sh`) and the `docs-diff-report` entry in `.claude/launch.json`.
 
 | File | Purpose |
 |---|---|
@@ -22,7 +22,7 @@ entries in `package.json` and the `docs-diff-report` entry in `.claude/launch.js
 ```bash
 npm run docs:diff                       # against main
 npm run docs:diff -- <ref> --with-tests # against <ref>, plus xcodebuild test (K3)
-npm run docs:api-diff:test
+npm run docs:diff:api:test
 ```
 
 The base side is generated in a worktree of the base ref with that ref's own scripts, so the

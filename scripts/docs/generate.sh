@@ -13,6 +13,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 STEPS=(dtsgen enhancements merge html apijson)
+# Run only when named: TypeDoc's default layout, for the docs migration's
+# HTML comparison (_wip/docs-migration). Goes away with that directory.
+EXTRA_STEPS=(html-plain)
 
 GENERATED="build/generated"
 BIN="node_modules/.bin"
@@ -22,11 +25,17 @@ BIN="node_modules/.bin"
 # storage slots Swift pre-declares for what an enhancement exports (issue #185),
 # so it first collects those names from the hs.<mod>.ts files. swift.d.ts is also
 # what the enhancements are type-checked against.
+DTSGEN="tools/dtsgen/.build/debug/dtsgen"
 step_dtsgen() {
     node scripts/enhancement-exports.js "$GENERATED/enhancement-exports.json"
-    swift build --package-path tools/dtsgen --quiet
-    tools/dtsgen/.build/debug/dtsgen --repo . --out "$GENERATED/dts" \
-        --exports "$GENERATED/enhancement-exports.json"
+    # swift build is incremental, but even with nothing to do it spends a few
+    # seconds planning the swift-syntax build, so skip it while the binary is current.
+    if [ ! -x "$DTSGEN" ] || find tools/dtsgen/Package.swift tools/dtsgen/Package.resolved tools/dtsgen/Sources \
+            -newer "$DTSGEN" -print -quit | grep -q .; then
+        swift build --package-path tools/dtsgen --quiet
+        touch "$DTSGEN"
+    fi
+    "$DTSGEN" --repo . --out "$GENERATED/dts" --exports "$GENERATED/enhancement-exports.json"
 }
 
 # The enhancements (Modules/<mod>/hs.<mod>.ts): hs.<mod>.js for the app bundle
@@ -53,16 +62,21 @@ step_apijson() {
     node scripts/typedoc-to-api-json.js
 }
 
+# docs/hammerspoon.d.ts -> docs/ts/html-plain (not bundled, see EXTRA_STEPS).
+step_html_plain() {
+    "$BIN/typedoc" --tsconfig _wip/docs-migration/tsconfig.docs-plain.json
+}
+
 if [ "$#" -eq 0 ]; then
     set -- "${STEPS[@]}"
 fi
 for step in "$@"; do
-    if [[ ! " ${STEPS[*]} " =~ " $step " ]]; then
-        echo "error: unknown step '$step' (steps: ${STEPS[*]})" >&2
+    if [[ ! " ${STEPS[*]} ${EXTRA_STEPS[*]} " =~ " $step " ]]; then
+        echo "error: unknown step '$step' (steps: ${STEPS[*]} ${EXTRA_STEPS[*]})" >&2
         exit 2
     fi
 done
 for step in "$@"; do
     echo "==> docs:generate:$step"
-    "step_$step"
+    "step_${step//-/_}"
 done
