@@ -59,13 +59,16 @@ const listItems = versions.map(v => {
         : v === 'main'
             ? ' <span class="badge dev">dev</span>'
             : '';
+    // Versions published before the TypeDoc-only docs also have the old JavaScript site.
+    const hasJS = fs.existsSync(path.join(siteDir, v, 'js'));
+    const jsLink = hasJS ? `<a href="${v}/js/">JavaScript API</a>` : '';
     const hasTS = fs.existsSync(path.join(siteDir, v, 'ts'));
     const tsLink = hasTS ? `<a href="${v}/ts/">TypeScript</a>` : '';
     return `            <li>
                 <div class="version-row">
                     <span class="version-name">${v}${badge}</span>
                     <div class="version-links">
-                        <a href="${v}/js/">JavaScript API</a>
+                        ${jsLink}
                         ${tsLink}
                     </div>
                 </div>

@@ -30,7 +30,7 @@ struct DtsgenError: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
-/// Directory names that differ from their public JS module names (see extract-docs.js).
+/// Directory names that differ from their public JS module names (see HSMIDIModule.swift).
 let moduleNameOverrides = ["hs.filesystem": "hs.fs", "hs.midi_": "hs.midi"]
 /// Protocols documented under a namespace other than their directory's (Modules/node/).
 let protocolNamespaceOverrides = ["NodeUtilModuleAPI": "util"]

@@ -40,10 +40,8 @@ node_modules/
 # /// doc comments in source. Never commit these; only the hand-authored
 # guides under docs/*.md and docs/TYPESCRIPT.md are source.
 docs/api/
-docs/json/**
 docs/api.json
 docs/hammerspoon.d.ts
-docs/js/
 docs/ts/
 docs/.placeholder-docs
 

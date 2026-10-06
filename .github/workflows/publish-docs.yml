@@ -106,7 +106,6 @@ jobs:
           echo "Publishing docs as: $VERSION"
           rm -rf "site/$VERSION"
           mkdir -p "site/$VERSION"
-          cp -r docs/js/html "site/$VERSION/js"
           cp -r docs/ts/html "site/$VERSION/ts"
           cp docs/hammerspoon.d.ts "site/$VERSION/hammerspoon.d.ts"
           cp docs/tsconfig.example.json "site/$VERSION/tsconfig.example.json"

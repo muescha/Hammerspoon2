@@ -14,7 +14,7 @@ import JavaScriptCore
 ///
 /// Browse and query the Hammerspoon 2 API documentation from within the app.
 ///
-/// `hs.docs.show()` opens an `hs.ui.webview` window with the TypeScript (TypeDoc) docs, or the legacy JS docs.
+/// `hs.docs.show()` opens an `hs.ui.webview` window with the bundled API reference.
 /// `hs.docs.get()` returns formatted plain-text documentation from the bundled `api.json`.
 @objc protocol HSDocsModuleAPI: JSExport {
     /// Open the Hammerspoon 2 API documentation in a window
@@ -22,14 +22,12 @@ import JavaScriptCore
     /// The docs open in one window: a later call shows the requested page in it and brings it
     /// to the front, also after it was closed.
     /// - Parameter moduleName?: Optional module to navigate to directly (e.g. `"hs.application"`). Omit to open the index page.
-    /// - Parameter showTS?: {boolean} Omit or pass `true` for the TypeScript (TypeDoc) docs, `false` for the legacy JS docs
     /// - Example:
     /// ```js
     /// hs.docs.show()
     /// hs.docs.show("hs.application")
-    /// hs.docs.show("hs.application", false)
     /// ```
-    @objc func show(_ moduleName: String?, _ showTS: JSValue)
+    @objc func show(_ moduleName: String?)
 
     /// Return documentation for a module, method, or property
     /// - Parameter identifier: Dot-separated path such as `"hs.camera"` or `"hs.camera.all"`
@@ -41,21 +39,13 @@ import JavaScriptCore
     /// ```
     @objc func get(_ identifier: String) -> String?
 
-    /// Return the filesystem path to the bundled JS documentation directory
-    /// - Returns: Absolute path to the JS docs folder inside the app bundle, or `null`
+    /// Return the filesystem path to the bundled documentation directory
+    /// - Returns: Absolute path to the docs folder inside the app bundle, or `null`
     /// - Example:
     /// ```js
-    /// console.log(hs.docs.jsDocsPath())
+    /// console.log(hs.docs.docsPath())
     /// ```
-    @objc func jsDocsPath() -> String?
-
-    /// Return the filesystem path to the bundled TypeScript documentation directory
-    /// - Returns: Absolute path to the TS docs folder inside the app bundle, or `null`
-    /// - Example:
-    /// ```js
-    /// console.log(hs.docs.tsDocsPath())
-    /// ```
-    @objc func tsDocsPath() -> String?
+    @objc func docsPath() -> String?
 
     /// Return the contents of the bundled `api.json` file
     /// - Returns: JSON string containing the full API specification, or `null`
@@ -101,18 +91,14 @@ import JavaScriptCore
 
     // MARK: - Public API
 
-    @objc func show(_ moduleName: String?, _ showTS: JSValue) {
+    @objc func show(_ moduleName: String?) {
         guard let context = JSContext.current() else { return }
-        // Only an explicit `false` selects the legacy JS docs.
-        let showTS = showTS.isUndefined || showTS.isNull || showTS.toBool()
-        let basePath = showTS ? tsDocsPath() : jsDocsPath()
-        guard let basePath = basePath else {
+        guard let basePath = docsPath() else {
             AKWarning("hs.docs.show: documentation not bundled")
             return
         }
-        // The TypeDoc site (ts/html) puts namespace pages under modules/, the
-        // old js/html site at the top level. Unknown names open the index.
-        let moduleFile = moduleName.flatMap { ["undefined", "null", ""].contains($0) ? nil : showTS ? "modules/\($0).html" : "\($0).html" }
+        // TypeDoc puts namespace pages under modules/. Unknown names open the index.
+        let moduleFile = moduleName.flatMap { ["undefined", "null", ""].contains($0) ? nil : "modules/\($0).html" }
         let htmlFile = moduleFile.flatMap { FileManager.default.fileExists(atPath: "\(basePath)/\($0)") ? $0 : nil } ?? "index.html"
         // Percent-encode the filename to handle any special characters in moduleName,
         // then pass via a JS variable to avoid string-literal injection entirely.
@@ -162,11 +148,7 @@ import JavaScriptCore
         return nil
     }
 
-    @objc func jsDocsPath() -> String? {
-        Bundle.main.resourcePath.map { "\($0)/js/html" }
-    }
-
-    @objc func tsDocsPath() -> String? {
+    @objc func docsPath() -> String? {
         Bundle.main.resourcePath.map { "\($0)/ts/html" }
     }
 

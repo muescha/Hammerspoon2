@@ -28,46 +28,39 @@ if [ ! -d "node_modules" ]; then
 fi
 echo "✓ Dependencies installed"
 
-# Run documentation extraction
+# Run the full documentation pipeline
 echo
-echo "Running documentation extraction..."
-npm run docs:extract
+echo "Running documentation generation..."
+npm run docs:generate
 
-# Check JSON output
-if [ ! -f "docs/json/index.json" ]; then
-    echo "❌ index.json not generated"
+# Check api.json
+if [ ! -f "docs/api.json" ]; then
+    echo "❌ api.json not generated"
     exit 1
 fi
-echo "✓ JSON documentation generated"
+MODULE_COUNT=$(node -e 'console.log(require("./docs/api.json").modules.length)')
+if [ "$MODULE_COUNT" -eq 0 ]; then
+    echo "❌ api.json contains no modules"
+    exit 1
+fi
+echo "✓ api.json generated"
+echo "  Found $MODULE_COUNT modules"
 
-MODULE_COUNT=$(cat docs/json/index.json | grep -c '"name":' || echo "0")
-echo "  Found $MODULE_COUNT modules in index"
-
-# Run HTML generation
-echo
-echo "Running HTML documentation generation..."
-npm run docs:html
+# Check TypeScript declarations
+if [ ! -s "docs/hammerspoon.d.ts" ]; then
+    echo "❌ hammerspoon.d.ts not generated"
+    exit 1
+fi
+echo "✓ hammerspoon.d.ts generated"
 
 # Check HTML output
-if [ ! -f "docs/js/html/index.html" ]; then
+if [ ! -f "docs/ts/html/index.html" ]; then
     echo "❌ index.html not generated"
     exit 1
 fi
+HTML_FILE_COUNT=$(find docs/ts/html -name "*.html" | wc -l)
 echo "✓ HTML documentation generated"
-
-HTML_FILE_COUNT=$(find docs/js/html -name "*.html" | wc -l)
 echo "  Generated $HTML_FILE_COUNT HTML files"
-
-# Check CSS and JS assets
-if [ ! -f "docs/js/html/styles.css" ]; then
-    echo "❌ styles.css not generated"
-    exit 1
-fi
-if [ ! -f "docs/js/html/script.js" ]; then
-    echo "❌ script.js not generated"
-    exit 1
-fi
-echo "✓ Assets generated"
 
 # Summary
 echo
@@ -75,8 +68,9 @@ echo "==========================================="
 echo "✅ All tests passed!"
 echo
 echo "Documentation available at:"
-echo "  - JSON: docs/json/"
-echo "  - HTML: docs/js/html/index.html"
+echo "  - API data: docs/api.json"
+echo "  - Declarations: docs/hammerspoon.d.ts"
+echo "  - HTML: docs/ts/html/index.html"
 echo
 echo "To view HTML documentation:"
-echo "  open docs/js/html/index.html"
+echo "  open docs/ts/html/index.html"

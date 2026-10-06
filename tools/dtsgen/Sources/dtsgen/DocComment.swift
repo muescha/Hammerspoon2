@@ -2,9 +2,9 @@ import Foundation
 
 /// The `///` documentation conventions used throughout the Swift sources.
 ///
-/// These rules are ported one-to-one from the regex extractor
+/// These rules are ported one-to-one from the former regex extractor
 /// (scripts/extract-docs.js) so that the generated declarations stay
-/// comparable (success criterion K1). Only the *structure* now comes from the
+/// comparable (success criterion K1, _wip/docs-migration/api-diff.js). Only the *structure* now comes from the
 /// syntax tree; the prose conventions inside the comments are unchanged.
 struct DocComment {
     /// Comment lines with `///` and one following whitespace character removed.

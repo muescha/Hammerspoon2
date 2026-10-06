@@ -10,8 +10,8 @@
 //  Sources build phase — see the reproduction notes in the project's task history. The JS
 //  module name itself is unaffected ("midi", giving hs.midi) since that's driven entirely by
 //  the string passed to ModuleRoot.getOrCreate(name:type:), not the folder name. The docs
-//  pipeline needed a matching entry in MODULE_NAME_OVERRIDES (scripts/extract-docs.js) to
-//  undo the folder-name-derived "hs.midi_" back to "hs.midi".
+//  pipeline needs a matching entry in moduleNameOverrides (tools/dtsgen/Sources/dtsgen/main.swift)
+//  to undo the folder-name-derived "hs.midi_" back to "hs.midi".
 //
 
 import Foundation

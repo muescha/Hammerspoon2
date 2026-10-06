@@ -1,5 +1,5 @@
 #!/bin/bash
-# Regenerates docs/api.json, docs/hammerspoon.d.ts, docs/js and docs/ts from
+# Regenerates docs/api.json, docs/hammerspoon.d.ts and docs/ts from
 # the Swift sources (tools/dtsgen) and the TypeScript enhancements, but only
 # when something they depend on has changed. This is run as an Xcode Run Script
 # build phase on the "Hammerspoon 2" target, before Copy Bundle Resources, so
@@ -29,7 +29,7 @@ fi
 # The paths that `npm run docs:generate` produces and that get bundled into
 # the app. Tracked as a list so a failed or placeholder generation can be
 # cleaned up without leaving any of them looking like current output.
-GENERATED_PATHS=(docs/api.json docs/hammerspoon.d.ts docs/js/html docs/ts/html build/generated)
+GENERATED_PATHS=(docs/api.json docs/hammerspoon.d.ts docs/ts/html build/generated)
 
 # tsc output for the JavaScript enhancements (see tsconfig.enhancements.json).
 ENHANCEMENTS_JS="build/generated/enhancements/js"
@@ -94,10 +94,9 @@ fail_or_use_placeholder() {
     # Make sure the bundle resources Xcode expects at these paths exist, even
     # if empty, so the build doesn't fail on a missing folder/file reference.
     # Existing real docs from an earlier successful generation are left as-is.
-    mkdir -p docs/js/html docs/ts/html
+    mkdir -p docs/ts/html
     [ -f docs/api.json ] || echo '{}' > docs/api.json
     [ -f docs/hammerspoon.d.ts ] || : > docs/hammerspoon.d.ts
-    [ -f docs/js/html/index.html ] || : > docs/js/html/index.html
     [ -f docs/ts/html/index.html ] || : > docs/ts/html/index.html
     : > "$PLACEHOLDER_MARKER"
     # The enhancements are runtime code, not docs: reuse an earlier
@@ -126,11 +125,11 @@ NEEDS_GENERATE=0
 # staleness check below and regenerates unconditionally.
 if [ "${CONFIGURATION:-}" = "Release" ]; then
     NEEDS_GENERATE=1
-elif [ ! -f "$STAMP" ] || [ ! -d docs/js/html ] || [ ! -d docs/ts/html ] || [ ! -d "$ENHANCEMENTS_JS" ] || [ -f "$PLACEHOLDER_MARKER" ]; then
+elif [ ! -f "$STAMP" ] || [ ! -d docs/ts/html ] || [ ! -d "$ENHANCEMENTS_JS" ] || [ -f "$PLACEHOLDER_MARKER" ]; then
     NEEDS_GENERATE=1
 elif find "Hammerspoon 2" scripts tools/dtsgen/Sources tools/dtsgen/Package.swift docs/*.md \
           docs/tsconfig.docs.json docs/typedoc-theme tsconfig.enhancements.json package.json \
-        \( -name "*.swift" -o -name "*.js" -o -name "*.mjs" -o -name "*.ts" -o -name "*.md" -o -name "*.njk" -o -name "*.css" \
+        \( -name "*.swift" -o -name "*.js" -o -name "*.mjs" -o -name "*.ts" -o -name "*.md" -o -name "*.css" \
            -o -name "package.json" -o -name "tsconfig.*.json" -o -name "Package.swift" \) \
         -newer "$STAMP" -print -quit | grep -q .; then
     NEEDS_GENERATE=1
@@ -144,7 +143,7 @@ if [ "$NEEDS_GENERATE" -eq 1 ]; then
             npm run docs:generate; then
         # api.json lands before the HTML/TypeScript steps run, so a failure
         # partway through can otherwise leave a fresh-looking api.json next
-        # to stale js/ts output that a later build would trust as current.
+        # to stale TypeScript/HTML output that a later build would trust as current.
         echo "${BASH_SOURCE[0]}:${LINENO}: error: documentation generation failed; removing partial output so it isn't mistaken for current on the next build." >&2
         rm -rf "${GENERATED_PATHS[@]}" "$PLACEHOLDER_MARKER"
         exit 1
