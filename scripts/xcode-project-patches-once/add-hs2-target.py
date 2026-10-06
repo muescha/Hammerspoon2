@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
 Add the 'hs2' command-line tool target to Hammerspoon 2.xcodeproj/project.pbxproj.
-Run from the repo root:  python3 scripts/add-hs2-target.py
+Run from the repo root:  python3 scripts/xcode-project-patches-once/add-hs2-target.py
 """
 
 import os, sys, re, shutil
 
-PBXPROJ = os.path.join(os.path.dirname(__file__), '..', 'Hammerspoon 2.xcodeproj', 'project.pbxproj')
+PBXPROJ = os.path.join(os.path.dirname(__file__), '..', '..', 'Hammerspoon 2.xcodeproj', 'project.pbxproj')
 PBXPROJ = os.path.normpath(PBXPROJ)
 
 # ── Fixed UUIDs for every new pbxproj object ─────────────────────────────────
