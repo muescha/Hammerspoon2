@@ -13,14 +13,14 @@
     "docs:enhancements": "rm -rf build/generated/enhancements && tsc -p tsconfig.enhancements.json",
     "docs:merge": "node scripts/merge-dts.js",
     "docs:tshtml": "typedoc --tsconfig docs/tsconfig.docs.json",
-    "docs:tshtml:plain": "typedoc --tsconfig docs/tsconfig.docs-plain.json",
+    "docs:tshtml:plain": "typedoc --tsconfig _wip/docs-migration/tsconfig.docs-plain.json",
     "docs:typescript": "node scripts/generate-typescript.js",
     "docs:coverage": "node scripts/docs-coverage.js",
     "docs:test": "bash scripts/test-docs.sh",
     "docs:clean": "rm -rf docs/json docs/js docs/ts docs/api.json docs/hammerspoon.d.ts build/generated",
-    "docs:diff": "bash scripts/docs-diff.sh",
-    "docs:api-diff": "node scripts/api-diff.js",
-    "docs:api-diff:test": "node scripts/api-diff.test.js",
+    "docs:diff": "bash _wip/docs-migration/docs-diff.sh",
+    "docs:api-diff": "node _wip/docs-migration/api-diff.js",
+    "docs:api-diff:test": "node _wip/docs-migration/api-diff.test.js",
     "docs:apijson": "node scripts/typedoc-to-api-json.js"
   },
   "keywords": [

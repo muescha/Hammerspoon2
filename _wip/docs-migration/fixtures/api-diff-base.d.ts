@@ -1,4 +1,4 @@
-// Fixture for scripts/api-diff.test.js: an excerpt of docs/hammerspoon.d.ts as
+// Fixture for api-diff.test.js: an excerpt of docs/hammerspoon.d.ts as
 // generated on main before the AST pipeline (regex extractor). Do not regenerate;
 // the self-test manipulates exactly these declarations.
 

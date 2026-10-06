@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 
 /**
- * Self-test for scripts/api-diff.js (K1).
+ * Self-test for api-diff.js (K1).
  *
  *  1. old vs old must yield 0 deviations (fixture, plus a full .d.ts if present).
- *  2. Targeted manipulations of a fixed pre-AST excerpt (scripts/fixtures/api-diff-base.d.ts)
+ *  2. Targeted manipulations of a fixed pre-AST excerpt (fixtures/api-diff-base.d.ts)
  *     must each be detected with the right class.
  *  3. Synthetic fixtures cover what the current .d.ts doesn't contain (@example, @see)
  *     and the normalisation that must NOT be reported (union order, Array<T>).
  *  4. The allowlist marks matching deviations and reports unused entries.
  *
- * Usage: node scripts/api-diff.test.js [path/to/hammerspoon.d.ts for the extra old-vs-old check]
+ * Usage: node _wip/docs-migration/api-diff.test.js [path/to/hammerspoon.d.ts for the extra old-vs-old check]
  */
 
 const fs = require('fs');
@@ -23,7 +23,7 @@ const { buildModel, diffModels, applyAllowlist } = require('./api-diff');
 const fixturePath = path.join(__dirname, 'fixtures', 'api-diff-base.d.ts');
 const original = fs.readFileSync(fixturePath, 'utf8');
 // "old vs old" additionally runs on a full generated file when one is available.
-const fullPath = process.argv[2] || path.join(__dirname, '..', 'docs', 'hammerspoon.d.ts');
+const fullPath = process.argv[2] || path.join(__dirname, '..', '..', 'docs', 'hammerspoon.d.ts');
 const full = fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : null;
 
 let passed = 0;

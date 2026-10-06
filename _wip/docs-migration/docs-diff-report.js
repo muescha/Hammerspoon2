@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 
 /**
- * Renders docs-diff/report.html from the results scripts/docs-diff.sh leaves in
+ * Renders out/report.html from the results docs-diff.sh leaves in
  * its output directory (meta.json, k1.json, k5.json, *.diff, logs). The report
  * is a single self-contained file: all data, CSS and JS are inlined; it only
  * links out to the two rendered TypeDoc sites lying next to it (base/html,
  * head/html).
  *
- * Usage: node scripts/docs-diff-report.js <docs-diff-dir>
+ * Usage: node _wip/docs-migration/docs-diff-report.js <out-dir>
  */
 
 const fs = require('fs');
@@ -102,7 +102,7 @@ function evaluate(data) {
 function main() {
     const dir = process.argv[2];
     if (!dir) {
-        console.error('Usage: node scripts/docs-diff-report.js <docs-diff-dir>');
+        console.error('Usage: node _wip/docs-migration/docs-diff-report.js <out-dir>');
         process.exit(2);
     }
     const k3status = readText(path.join(dir, 'k3.status'));
@@ -354,7 +354,7 @@ function k5Section() {
   const tw = DATA.typedoc;
   let html = '<h2 id="k5">K5 · Darstellung (TypeDoc-HTML, normalisiert)</h2>';
   html += '<p class="sub">Seiten ohne <code>assets/</code>, mit <code>hl-[0-9]+</code> → <code>hl-N</code> normalisiert und per <code>textutil -convert txt</code> in Text umgewandelt. Dieser Vergleich zeigt nur Render-Probleme. API-Regressionen erkennt K1.</p>';
-  if (DATA.htmlVariant) html += '<p>Verglichene TypeDoc-Variante: base <code>' + esc(DATA.htmlVariant.base) + '</code>, head <code>' + esc(DATA.htmlVariant.head) + '</code> (plain = <code>docs/tsconfig.docs-plain.json</code>, default = TypeDoc-Standard ohne Hammerspoon-Theme).</p>';
+  if (DATA.htmlVariant) html += '<p>Verglichene TypeDoc-Variante: base <code>' + esc(DATA.htmlVariant.base) + '</code>, head <code>' + esc(DATA.htmlVariant.head) + '</code> (plain = <code>_wip/docs-migration/tsconfig.docs-plain.json</code>, default = TypeDoc-Standard ohne Hammerspoon-Theme).</p>';
   if (tw && tw.base && tw.head) html += '<p>TypeDoc-Warnungen: base ' + tw.base.warnings + ', head ' + tw.head.warnings + ' · Fehler: base ' + tw.base.errors + ', head ' + tw.head.errors + '</p>';
   if (!k5) return html + '<p class="empty">kein Ergebnis</p>';
   html += '<div class="table-wrap"><table><tbody>'

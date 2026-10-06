@@ -19,11 +19,11 @@
  *   signature-changed  ⚠️  optional <-> required, readonly, params added/removed/renamed, kind
  *   doc-changed        ⚠️  documentation text changed
  *
- * Deviations can be accepted with a reason in scripts/api-diff.allow.json.
+ * Deviations can be accepted with a reason in api-diff.allow.json.
  * The K4 member counts are derived from the same model.
  *
  * Usage:
- *   node scripts/api-diff.js <old.d.ts> <new.d.ts> [--allow <file>] [--json <out>]
+ *   node _wip/docs-migration/api-diff.js <old.d.ts> <new.d.ts> [--allow <file>] [--json <out>]
  *                            [--strict] [--quiet]
  *
  * Exit code: 1 if there are open (not allowlisted) ❌ deviations, or open ⚠️
@@ -659,7 +659,7 @@ function parseArgs(argv) {
 function main() {
     const opts = parseArgs(process.argv.slice(2));
     if (opts.help || opts.files.length !== 2) {
-        console.error('Usage: node scripts/api-diff.js <old.d.ts> <new.d.ts> [--allow <file>] [--json <out>] [--strict] [--quiet]');
+        console.error('Usage: node _wip/docs-migration/api-diff.js <old.d.ts> <new.d.ts> [--allow <file>] [--json <out>] [--strict] [--quiet]');
         process.exit(opts.help ? 0 : 2);
     }
     const result = run(opts.files[0], opts.files[1], opts);

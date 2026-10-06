@@ -16,7 +16,7 @@
  * (~0.1 s per page). Raw and hl-normalised file counts are recorded too, to
  * show how much of the raw difference is just noise.
  *
- * Usage: node scripts/html-diff.js <base-html-dir> <head-html-dir> <work-dir> [--json <out>]
+ * Usage: node _wip/docs-migration/html-diff.js <base-html-dir> <head-html-dir> <work-dir> [--json <out>]
  */
 
 const fs = require('fs');
@@ -132,7 +132,7 @@ function main() {
     const jsonIdx = args.indexOf('--json');
     const json = jsonIdx >= 0 ? args.splice(jsonIdx, 2)[1] : null;
     if (args.length !== 3) {
-        console.error('Usage: node scripts/html-diff.js <base-html-dir> <head-html-dir> <work-dir> [--json <out>]');
+        console.error('Usage: node _wip/docs-migration/html-diff.js <base-html-dir> <head-html-dir> <work-dir> [--json <out>]');
         process.exit(2);
     }
     const [baseDir, headDir, workDir] = args;

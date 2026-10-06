@@ -4,29 +4,30 @@
 # so a branch diff only ever shows sources - this script builds both sides and
 # compares the output instead:
 #
-#   K1  semantic API diff of hammerspoon.d.ts   (scripts/api-diff.js, gate)
-#   K4  member / documented-member counts       (scripts/api-diff.js)
-#   K5  normalised TypeDoc HTML text diff       (scripts/html-diff.js), using the
-#       plain TypeDoc layout (docs/tsconfig.docs-plain.json) where a side has it
+#   K1  semantic API diff of hammerspoon.d.ts   (api-diff.js, gate)
+#   K4  member / documented-member counts       (api-diff.js)
+#   K5  normalised TypeDoc HTML text diff       (html-diff.js), using the
+#       plain TypeDoc layout (tsconfig.docs-plain.json) where a side has it
 #       + sorted api.json diff and a plain hammerspoon.d.ts text diff
 #
-# Everything lands in docs-diff/ (gitignored), with docs-diff/report.html as
+# Everything lands in _wip/docs-migration/out/ (gitignored), with out/report.html as
 # the single self-contained summary. Both rendered sites sit next to it.
 #
 # Usage:
-#   scripts/docs-diff.sh [<base-ref>] [--skip-generate] [--with-tests]
+#   _wip/docs-migration/docs-diff.sh [<base-ref>] [--skip-generate] [--with-tests]
 #
 #   <base-ref>        commit/branch to compare against (default: main)
-#   --skip-generate   reuse docs-diff/base and docs-diff/head from a previous run
+#   --skip-generate   reuse out/base and out/head from a previous run
 #   --with-tests      also run `xcodebuild test` on the working tree (K3)
 #
-# Environment: DOCS_DIFF_OUT (output dir, default docs-diff/),
-#              API_DIFF_ALLOW (allowlist, default scripts/api-diff.allow.json)
+# Environment: DOCS_DIFF_OUT (output dir, default _wip/docs-migration/out/),
+#              API_DIFF_ALLOW (allowlist, default api-diff.allow.json next to this script)
 #
 # Exit code: non-zero if K1 has open ❌ deviations (or K3 ran and failed).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$ROOT"
 
 BASE_REF="main"
@@ -42,8 +43,8 @@ for arg in "$@"; do
     esac
 done
 
-OUT="${DOCS_DIFF_OUT:-$ROOT/docs-diff}"
-ALLOW="${API_DIFF_ALLOW:-$ROOT/scripts/api-diff.allow.json}"
+OUT="${DOCS_DIFF_OUT:-$HERE/out}"
+ALLOW="${API_DIFF_ALLOW:-$HERE/api-diff.allow.json}"
 
 # Node: the mise shim isn't always resolvable from scripts, so fall back to the
 # newest mise-installed Node, then to Homebrew.
@@ -99,7 +100,7 @@ generate() {
 BASE_SHA="$(git rev-parse --verify "$BASE_REF^{commit}")"
 HEAD_SHA="$(git rev-parse HEAD)"
 DIRTY="false"
-git diff --quiet HEAD -- . ':!docs-diff' 2>/dev/null || DIRTY="true"
+git diff --quiet HEAD -- . ':!_wip/docs-migration/out' 2>/dev/null || DIRTY="true"
 
 if [ "$SKIP_GENERATE" -eq 0 ]; then
     rm -rf "$OUT"
@@ -145,7 +146,7 @@ EOF
 echo
 K1_STATUS=0
 if [ -f "$OUT/base/hammerspoon.d.ts" ] && [ -f "$OUT/head/hammerspoon.d.ts" ]; then
-    node scripts/api-diff.js "$OUT/base/hammerspoon.d.ts" "$OUT/head/hammerspoon.d.ts" \
+    node "$HERE/api-diff.js" "$OUT/base/hammerspoon.d.ts" "$OUT/head/hammerspoon.d.ts" \
         --json "$OUT/k1.json" --allow "$ALLOW" --quiet || K1_STATUS=$?
     diff -u --label base/hammerspoon.d.ts --label head/hammerspoon.d.ts \
         "$OUT/base/hammerspoon.d.ts" "$OUT/head/hammerspoon.d.ts" > "$OUT/dts.diff" || true
@@ -175,7 +176,7 @@ if [ -f "$OUT/base/api.json" ] && [ -f "$OUT/head/api.json" ]; then
 fi
 
 K5_START=$SECONDS
-node scripts/html-diff.js "$OUT/base/html" "$OUT/head/html" "$OUT/k5" --json "$OUT/k5.json"
+node "$HERE/html-diff.js" "$OUT/base/html" "$OUT/head/html" "$OUT/k5" --json "$OUT/k5.json"
 echo "  … $((SECONDS - K5_START)) s"
 
 K3_STATUS=0
@@ -187,7 +188,7 @@ if [ "$WITH_TESTS" -eq 1 ]; then
     grep -E "Executed [0-9]+ tests?|Test run with [0-9]+ tests|\*\* TEST (SUCCEEDED|FAILED) \*\*" "$OUT/k3.log" | tail -3 || true
 fi
 
-node scripts/docs-diff-report.js "$OUT"
+node "$HERE/docs-diff-report.js" "$OUT"
 echo "Report: ${OUT/#$ROOT/.}/report.html"
 
 if [ "$K1_STATUS" -ne 0 ] || [ "$K3_STATUS" -ne 0 ]; then

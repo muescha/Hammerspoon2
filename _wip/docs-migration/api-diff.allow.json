@@ -1,5 +1,5 @@
 {
-  "$comment": "Accepted deviations for scripts/api-diff.js (K1). Each entry needs a reason. Matching fields: fqn and aspect (globs, * = any), class, old, new; omitted fields match anything. docs-diff/report.html offers a ready-made snippet per open deviation.",
+  "$comment": "Accepted deviations for api-diff.js (K1). Each entry needs a reason. Matching fields: fqn and aspect (globs, * = any), class, old, new; omitted fields match anything. out/report.html offers a ready-made snippet per open deviation.",
   "allow": [
     {
       "fqn": "*",
