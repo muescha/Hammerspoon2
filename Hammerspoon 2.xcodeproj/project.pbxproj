@@ -79,7 +79,6 @@
 		4F5641902E8333840099EB4C /* Hammerspoon 2Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Hammerspoon 2Tests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4F59E34E2EFC984900954462 /* api.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = api.json; path = docs/api.json; sourceTree = "<group>"; };
 		4F59E34F2EFC985500954462 /* hammerspoon.d.ts */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.typescript; name = hammerspoon.d.ts; path = docs/hammerspoon.d.ts; sourceTree = "<group>"; };
-		4F59E3522EFDEC7200954462 /* generate-typescript.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "generate-typescript.js"; sourceTree = "<group>"; };
 		4F59E3532EFC986200954462 /* js */ = {isa = PBXFileReference; lastKnownFileType = folder; name = js; path = docs/js; sourceTree = "<group>"; };
 		4F59E3552EFC986200954462 /* ts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ts; path = docs/ts; sourceTree = "<group>"; };
 		4F947D872F563FCF00DD814E /* HammerspoonOSAScriptHelper.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = HammerspoonOSAScriptHelper.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -272,7 +271,6 @@
 				4F973B0D2EF89EE6006A6709 /* docs-coverage.js */,
 				4F973B0E2EF89EE6006A6709 /* extract-docs.js */,
 				4F973B0F2EF89EE6006A6709 /* generate-html.js */,
-				4F59E3522EFDEC7200954462 /* generate-typescript.js */,
 				4F973B102EF89EE6006A6709 /* test-docs.sh */,
 			);
 			path = scripts;

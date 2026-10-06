@@ -14,7 +14,6 @@
     "docs:merge": "node scripts/merge-dts.js",
     "docs:tshtml": "typedoc --tsconfig docs/tsconfig.docs.json",
     "docs:tshtml:plain": "typedoc --tsconfig _wip/docs-migration/tsconfig.docs-plain.json",
-    "docs:typescript": "node scripts/generate-typescript.js",
     "docs:coverage": "node scripts/docs-coverage.js",
     "docs:test": "bash scripts/test-docs.sh",
     "docs:clean": "rm -rf docs/json docs/js docs/ts docs/api.json docs/hammerspoon.d.ts build/generated",

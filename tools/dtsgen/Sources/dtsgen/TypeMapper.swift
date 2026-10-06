@@ -1,5 +1,4 @@
 /// Swift type (as written in the signature) -> TypeScript type.
-/// Same mapping as scripts/generate-typescript.js's swiftTypeToTS.
 enum TypeMapper {
     private static let scalars: [String: String] = [
         "String": "string",
