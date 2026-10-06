@@ -37,7 +37,7 @@ jobs:
   build:
     # Same runner as test.yml and docs-test.yml: generating the docs builds
     # tools/dtsgen with Swift. A run without a cached dtsgen build compiles
-    # SwiftSyntax (~5 minutes).
+    # SwiftSyntax (5-7 minutes).
     runs-on: macos-26
     timeout-minutes: 30
 

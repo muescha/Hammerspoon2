@@ -8,17 +8,17 @@ on:
 # Generating the docs builds tools/dtsgen (Swift, SwiftSyntax), so this job
 # needs a Swift toolchain besides Node. It runs on the same macOS runner as the
 # test suite (test.yml), so the docs are checked with the toolchain the app is
-# built with. ubuntu-latest would work too: it ships Swift 6.x, and dtsgen
-# builds there and writes byte-identical declarations (checked with Swift
-# 6.1.3 in Docker on 2026-10-06), but a second OS is one more place for the two
-# workflows to disagree.
+# built with. ubuntu-latest would work too: it ships Swift 6.4, and dtsgen
+# builds there and writes byte-identical declarations (checked in Docker with
+# swift:6.4-noble, i.e. Ubuntu 24.04 + Swift 6.4, on 2026-10-06), but a second
+# OS is one more place for the two workflows to disagree.
 # Each PR now takes two of the account's 5 concurrent macOS jobs instead of one.
 
 jobs:
   docs-test:
     name: Documentation Tests
     runs-on: macos-26
-    # A run without a cached dtsgen build compiles SwiftSyntax (~5 minutes).
+    # A run without a cached dtsgen build compiles SwiftSyntax (5-7 minutes).
     timeout-minutes: 20
     permissions:
       contents: read
