@@ -150,9 +150,9 @@ final class SettingsManager {
             case .consoleAlpha:
                 return 1.0
             case .consoleInputKind:
-                return ConsoleInputKind.textField.rawValue
+                return ConsoleInputKind.codeEditor.rawValue
             case .consoleCompletionSource:
-                return ConsoleCompletionSource.apiReflection.rawValue
+                return ConsoleCompletionSource.typeScriptReflection.rawValue
             case .consoleCodeEditorDocPlacement:
                 return ConsoleCodeEditorDocPlacement.besideList.rawValue
             case .consoleCodeEditorShowsType:
