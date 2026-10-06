@@ -402,5 +402,7 @@ extension SettingsManager: SettingsManagerProtocol {
 
         let dockMenuType = DockMenubarType(rawValue: Keys.dockMenuBehaviour.defaultValue as! String)!
         dockMenuBehaviour = dockMenuType
+
+        ConsoleWindowFrame.forget()
     }
 }

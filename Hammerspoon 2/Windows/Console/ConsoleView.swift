@@ -13,14 +13,38 @@ class ConsoleViewModel: WindowAccessorDelegate {
     /// Applies `alpha` as soon as the window attaches, in case it becomes available
     /// after `alpha` has already been set (or vice versa).
     var window: NSWindow? = nil {
-        didSet { applyAlpha() }
+        didSet {
+            applyAlpha()
+            trackFrame()
+        }
     }
     var alpha: CGFloat = 1.0 {
         didSet { applyAlpha() }
     }
 
+    private var frameObservers: [NSObjectProtocol] = []
+
     private func applyAlpha() {
         window?.alphaValue = alpha
+    }
+
+    /// Restores the saved frame once the window attaches, then saves every move and resize.
+    private func trackFrame() {
+        frameObservers.forEach(NotificationCenter.default.removeObserver)
+        frameObservers = []
+        guard let window else { return }
+
+        ConsoleWindowFrame.restore(window)
+
+        let names: [Notification.Name] = [NSWindow.didMoveNotification, NSWindow.didResizeNotification]
+        frameObservers = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak window] _ in
+                MainActor.assumeIsolated {
+                    guard let window else { return }
+                    ConsoleWindowFrame.save(window)
+                }
+            }
+        }
     }
 }
 
