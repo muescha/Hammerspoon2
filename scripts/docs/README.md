@@ -32,6 +32,11 @@ A single step (`npm run docs:generate:html`) needs the output of the steps befor
 | | `check/check-docs-ci.sh` | `check-docs.sh` with GitHub annotations and a job summary (`docs-test.yml`) |
 | `docs:coverage` | `check/check-docs-coverage-report.js` | documented members per module, from `api.json` |
 
+## In CI
+
+`docs-test.yml` runs `check/check-docs-ci.sh` on `macos-26`, like the test suite in `test.yml`,
+and caches `tools/dtsgen/.build`. dtsgen also builds on Linux (see the comment in the workflow).
+
 ## Publishing
 
 `publish/generate-versions-index.js` writes the root page of the versioned docs site
