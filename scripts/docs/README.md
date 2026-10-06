@@ -11,15 +11,16 @@ Xcode build ──► generate-docs-if-needed.sh      Build phase: runs generate
                 │                               stale, then copies the compiled enhancements and
                 │                               the TypeScript language service into the bundle
                 ▼
-npm run docs:generate ──► generate.sh           All steps, in this order:
-  docs:generate:dtsgen        generate/collect-enhancement-exports.js, then tools/dtsgen
-                              → build/generated/dts/swift.d.ts
-  docs:generate:enhancements  tsc: Modules/*/hs.*.ts → hs.*.js (app bundle) + .d.ts
-  docs:generate:merge         generate/merge-declarations.js → docs/hammerspoon.d.ts
-  docs:generate:html          TypeDoc → docs/ts/html + build/generated/typedoc.json
-  docs:generate:apijson       generate/write-api-json.js → docs/api.json
+npm run docs:generate ──► generate.sh           All steps, in this order; each is named after its output:
+  docs:generate:swift-dts        generate/collect-typescript-export-names.js, then tools/dtsgen
+                                 → build/generated/dts/swift.d.ts
+  docs:generate:enhancements-js  tsc: Modules/*/hs.*.ts → hs.*.js (app bundle) + their .d.ts
+  docs:generate:hammerspoon-dts  generate/merge-swift-and-typescript-declarations.js
+                                 → docs/hammerspoon.d.ts
+  docs:generate:html             TypeDoc → docs/ts/html + build/generated/typedoc.json
+  docs:generate:api-json         generate/generate-api-json-from-typedoc.js → docs/api.json
 
-npm run types                 only the dtsgen step: swift.d.ts to type-check the enhancements
+npm run types                    only swift-dts: swift.d.ts to type-check the enhancements
 ```
 
 A single step (`npm run docs:generate:html`) needs the output of the steps before it.

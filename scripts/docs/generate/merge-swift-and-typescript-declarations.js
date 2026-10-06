@@ -14,7 +14,7 @@
  * enhancement declarations get the same link to their `hs.<mod>.ts`, found by
  * matching each declaration's qualified name in the source file.
  *
- * Usage: node scripts/docs/generate/merge-declarations.js [<out>] [--source-url <url>]
+ * Usage: node scripts/docs/generate/merge-swift-and-typescript-declarations.js [<out>] [--source-url <url>]
  *        (defaults: docs/hammerspoon.d.ts, the same base URL as tools/dtsgen)
  */
 
@@ -150,7 +150,7 @@ function main() {
 
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, merged);
-    console.log(`merge-declarations: swift.d.ts + ${used} enhancement declarations -> ${path.relative(process.cwd(), out)}`);
+    console.log(`merge-swift-and-typescript-declarations: swift.d.ts + ${used} enhancement declarations -> ${path.relative(process.cwd(), out)}`);
 }
 
 main();

@@ -6,13 +6,14 @@
 # Each step reads what the earlier ones wrote, so running a single step only
 # makes sense once the steps before it have run (e.g. `html` while working on
 # the TypeDoc theme). npm runs this as docs:generate and docs:generate:<step>;
-# `npm run types` runs just the dtsgen step. The Xcode build phase
+# `npm run types` runs just the swift-dts step. Each step is named after what
+# it produces. The Xcode build phase
 # (generate-docs-if-needed.sh) runs all steps when the output is stale.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-STEPS=(dtsgen enhancements merge html apijson)
+STEPS=(swift-dts enhancements-js hammerspoon-dts html api-json)
 # Run only when named: TypeDoc's default layout, for the docs migration's
 # HTML comparison (_wip/docs-migration). Goes away with that directory.
 EXTRA_STEPS=(html-plain)
@@ -26,8 +27,8 @@ BIN="node_modules/.bin"
 # so it first collects those names from the hs.<mod>.ts files. swift.d.ts is also
 # what the enhancements are type-checked against.
 DTSGEN="tools/dtsgen/.build/debug/dtsgen"
-step_dtsgen() {
-    node scripts/docs/generate/collect-enhancement-exports.js "$GENERATED/enhancement-exports.json"
+step_swift_dts() {
+    node scripts/docs/generate/collect-typescript-export-names.js "$GENERATED/enhancement-exports.json"
     # swift build is incremental, but even with nothing to do it spends a few
     # seconds planning the swift-syntax build, so skip it while the binary is current.
     if [ ! -x "$DTSGEN" ] || find tools/dtsgen/Package.swift tools/dtsgen/Package.resolved tools/dtsgen/Sources \
@@ -40,15 +41,15 @@ step_dtsgen() {
 
 # The enhancements (Modules/<mod>/hs.<mod>.ts): hs.<mod>.js for the app bundle
 # (runtime code, the build fails without it) and their declarations for the docs.
-step_enhancements() {
+step_enhancements_js() {
     rm -rf "$GENERATED/enhancements"
     "$BIN/tsc" -p tsconfig.enhancements.json
 }
 
 # Both halves -> docs/hammerspoon.d.ts, the input of everything below and the
 # declarations the Console's TypeScript completion loads.
-step_merge() {
-    node scripts/docs/generate/merge-declarations.js
+step_hammerspoon_dts() {
+    node scripts/docs/generate/merge-swift-and-typescript-declarations.js
 }
 
 # TypeDoc -> docs/ts/html (the site, bundled into the app) and
@@ -58,8 +59,8 @@ step_html() {
 }
 
 # typedoc.json -> docs/api.json, read by the Console's API completion and hs.docs.
-step_apijson() {
-    node scripts/docs/generate/write-api-json.js
+step_api_json() {
+    node scripts/docs/generate/generate-api-json-from-typedoc.js
 }
 
 # docs/hammerspoon.d.ts -> docs/ts/html-plain (not bundled, see EXTRA_STEPS).

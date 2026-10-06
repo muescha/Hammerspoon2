@@ -11,10 +11,10 @@
  * of from the old regex extractor.
  *
  * filePath/lineNumber come from the `@see [Source](…)` link dtsgen (and, for the
- * enhancements, merge-declarations.js) puts on every member; the completion engine uses the file name to tell
+ * enhancements, merge-swift-and-typescript-declarations.js) puts on every member; the completion engine uses the file name to tell
  * module-level members (`*Module.swift`, enhancement files) from instance members.
  *
- * Usage: node scripts/docs/generate/write-api-json.js [<typedoc.json>] [<api.json>]
+ * Usage: node scripts/docs/generate/generate-api-json-from-typedoc.js [<typedoc.json>] [<api.json>]
  */
 
 const fs = require('fs');
@@ -239,7 +239,7 @@ function main() {
     const api = { modules: list, types: globalTypes, generatedAt: new Date().toISOString() };
     fs.writeFileSync(OUT, JSON.stringify(api, null, 2));
     const members = list.reduce((n, m) => n + m.methods.length + m.properties.length, 0);
-    console.log(`write-api-json: ${list.length} modules, ${members} module members, ${globalTypes.length} global types -> ${path.relative(process.cwd(), OUT)}`);
+    console.log(`generate-api-json-from-typedoc: ${list.length} modules, ${members} module members, ${globalTypes.length} global types -> ${path.relative(process.cwd(), OUT)}`);
 }
 
 main();
