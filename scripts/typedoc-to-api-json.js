@@ -10,8 +10,8 @@
  * types, generatedAt } - but derives it from the one source of truth instead
  * of from the old regex extractor.
  *
- * filePath/lineNumber come from the `@see [Source](…)` link dtsgen puts on
- * every Swift-bridged member; the completion engine uses the file name to tell
+ * filePath/lineNumber come from the `@see [Source](…)` link dtsgen (and, for the
+ * enhancements, merge-dts.js) puts on every member; the completion engine uses the file name to tell
  * module-level members (`*Module.swift`, enhancement files) from instance members.
  *
  * Usage: node scripts/typedoc-to-api-json.js [<typedoc.json>] [<api.json>]
@@ -138,7 +138,7 @@ function methodEntry(decl, fallbackFile) {
         },
         notes: blockTags(sig.comment, '@remarks').map(t => text(t.content)),
         examples: examples(sig.comment),
-        source: source(sig.comment) ? 'swift' : 'typescript',
+        source: src.filePath.endsWith('.swift') ? 'swift' : 'typescript',
         filePath: src.filePath,
         lineNumber: src.lineNumber,
     };
@@ -155,7 +155,7 @@ function propertyEntry(decl, fallbackFile) {
         description: text(decl.comment?.summary),
         notes: blockTags(decl.comment, '@remarks').map(t => text(t.content)),
         examples: examples(decl.comment),
-        source: source(decl.comment) ? 'swift' : 'typescript',
+        source: src.filePath.endsWith('.swift') ? 'swift' : 'typescript',
         filePath: src.filePath,
         lineNumber: src.lineNumber,
     };
@@ -207,7 +207,7 @@ function main() {
         const name = prefix ? `${prefix}.${decl.name}` : decl.name;
         const mod = moduleFor(name);
         mod.description = text(decl.comment?.summary) || mod.description;
-        // Members without a Swift source link come from the enhancement file.
+        // Members without a source link come from the enhancement file.
         const enhancementFile = `Hammerspoon 2/Modules/${name}/${name}.ts`;
         for (const child of decl.children || []) {
             if (child.kind === KIND.Namespace) visitNamespace(child, name);
