@@ -24,7 +24,7 @@ paths — that `hs.ui` doesn't have.
 Because almost all of a canvas's configuration lives in these element dictionaries rather
 than in method signatures, it doesn't lend itself to the same inline documentation the rest
 of Hammerspoon 2 gets from JSExport doc comments — see the
-[full `HSCanvas` method reference](HSCanvas.html) for everything that *is* a method (window
+{@link HSCanvas | full HSCanvas method reference} for everything that *is* a method (window
 lifecycle, showing/hiding, mouse callbacks, element mutation, and so on). This guide covers
 the other half: what an element dictionary can actually contain, then a series of worked
 examples combining several of them.
@@ -70,7 +70,7 @@ or resizing its window, reading or mutating individual elements after the fact
 (`setElementAttribute()`, `elementBounds()`, `minimumTextSize()`...), mouse and drag
 callbacks, level/Spaces behavior, per-element and whole-canvas transforms — is a regular
 method with its own doc comment, so it's already covered in the
-[`HSCanvas` reference](HSCanvas.html). What isn't covered there is the shape of the element
+{@link HSCanvas | HSCanvas reference}. What isn't covered there is the shape of the element
 dictionaries themselves — that's the rest of this guide.
 
 ## The element pipeline
@@ -84,7 +84,7 @@ shares a few properties regardless of its `type`:
 | `action` | string | every element except `resetClip` | `"fill"`, `"stroke"`, `"strokeAndFill"` (default), `"build"`, `"clip"`, or `"skip"` — see [below](#the-action-pipeline-fill-stroke-build-clip-skip-resetclip) |
 | `compositeRule` | string | every element except `resetClip` | a blend mode name for this element only — see [Blend modes](#blend-modes-compositerule) |
 | `id` | any | every element | not read by rendering at all — your own bookkeeping value, delivered back by mouse-tracking callbacks and readable via `canvasElements()` |
-| `trackMouseDown`, `trackMouseUp`, `trackMouseEnterExit`, `trackMouseMove` | boolean | every element | opts this element into mouse tracking — see [`HSCanvas.mouseCallback()`](HSCanvas.html) |
+| `trackMouseDown`, `trackMouseUp`, `trackMouseEnterExit`, `trackMouseMove` | boolean | every element | opts this element into mouse tracking — see {@linkcode HSCanvas.mouseCallback} |
 | `rotation` + `rotationPoint` | number (degrees) + `{x, y}` | every element | rotate about `rotationPoint`, or the element's own bounding-box center if omitted |
 | `transformation` | `{m11, m12, m21, m22, tX, tY}` | every element | a raw affine matrix; takes precedence over `rotation` if both are set |
 | `windingRule` | string | `rectangle`, `circle`, `oval`, `arc`, `ellipticalArc`, `segments`, `points` | `"nonZero"` (default) or `"evenOdd"` — only matters once `build` is combining more than one shape's path together, see below |
@@ -246,7 +246,7 @@ sizing a `frame` to fit before setting it.
 
 | Property | Default | Notes |
 |---|---|---|
-| `image` | *(required)* | an `HSImage` — see [`HSImage.fromPath()`](HSImage.html) and friends |
+| `image` | *(required)* | an `HSImage` — see {@linkcode HSImage.fromPath} and friends |
 | `frame` | the whole canvas | `{x, y, w, h}` — also a real clip boundary, same as `text`'s |
 | `imageAlpha` | `1.0` | |
 | `imageScaling` | `scaleProportionally` | `none` (native size), `scaleToFit` (stretches to fill `frame`, distorting aspect ratio), `scaleProportionally` (scales up *or* down to fit, preserving aspect ratio), `shrinkToFit` (like proportional, but never enlarges) |
@@ -375,9 +375,9 @@ c.show()
 
 ## Where to go from here
 
-The [Getting Started guide](getting-started.html) covers hotkeys, timers, watchers, and
+The [Getting Started guide](getting-started.md) covers hotkeys, timers, watchers, and
 `hs.ui` — the rest of what a config typically needs alongside `hs.canvas`. The
-[`HSCanvas` API reference](HSCanvas.html) covers every method (window/Spaces control,
+{@link HSCanvas | HSCanvas API reference} covers every method (window/Spaces control,
 element mutation, mouse and drag callbacks, transforms, `duplicate()`, `imageFromCanvas()`)
 in full. If you're packaging something built with `hs.canvas` to share with others, see the
-[Spoons guide](spoons-guide.html).
+[Spoons guide](spoons-guide.md).

@@ -2,7 +2,7 @@
 //
 // - Router "hs-inline" + theme "hammerspoon": the functions and variables of a
 //   namespace (hs.window.findByTitle, ...) are rendered inline on the namespace
-//   page, like the old docs/js/html site, instead of one page per member.
+//   page, like the former docs/js/html site, instead of one page per member.
 // - Guides: every docs/*.md is a project document (projectDocuments). Its YAML
 //   frontmatter drives the site, so a new guide needs no list in code:
 //       title    sidebar/page title (read by TypeDoc itself)
@@ -15,14 +15,9 @@
 //   from the frontmatter and the API, followed by the README.
 // - Sidebar: the same three sections as a flat index (heading, then entries),
 //   so nothing folds; modules without their members.
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
-    Converter, DefaultTheme, JSX, KindRouter, MarkdownEvent, ReflectionKind, RendererEvent,
+    Converter, DefaultTheme, JSX, KindRouter, ReflectionKind,
 } from "typedoc";
-
-const DOCS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const isNamespaceMember = target =>
     target?.kindOf?.(ReflectionKind.Function | ReflectionKind.Variable)
@@ -141,54 +136,6 @@ class HammerspoonTheme extends DefaultTheme {
     }
 }
 
-// ---------------------------------------------------------------------------
-// TEMPORARY: rewrite the guides' old `*.html` links
-// ---------------------------------------------------------------------------
-// The guides still link the way the old docs/js/html site needs them
-// (`getting-started.html#…`, `HSCanvas.html`, `index.html`), so both sites keep
-// working side by side while the old pipeline exists. This maps such links onto
-// the TypeDoc pages.
-// REMOVE once the old pipeline is gone (POC commit C4): rewrite the links in
-// docs/*.md to `getting-started.md#…` / `{@link HSCanvas}` and delete this
-// section (rewriteLegacyHtmlLinks + its registration in load()). Tracked as S-22
-// in proposals/architecture-ast-docs-legacy-conventions-DE.md.
-
-/** docs/<name>.md -> frontmatter title, to find the document reflection. */
-function guideTitlesByFile() {
-    const titles = new Map();
-    for (const file of fs.readdirSync(DOCS_DIR).filter(f => f.endsWith(".md"))) {
-        const m = fs.readFileSync(path.join(DOCS_DIR, file), "utf8").match(/^---\n[\s\S]*?^title:\s*(.+)$/m);
-        if (m) titles.set(file.replace(/\.md$/, ""), m[1].trim());
-    }
-    return titles;
-}
-
-function rewriteLegacyHtmlLinks(app) {
-    let targets = null;
-    app.renderer.on(RendererEvent.BEGIN, event => {
-        const project = event.project;
-        const titles = guideTitlesByFile();
-        targets = new Map([["index", project]]);
-        for (const doc of documentsOf(project)) {
-            for (const [file, title] of titles) if (title === doc.name) targets.set(file, doc);
-        }
-        for (const refl of project.getReflectionsByKind(ReflectionKind.Class | ReflectionKind.Interface | ReflectionKind.Namespace)) {
-            targets.set(jsName(refl), refl);
-        }
-    });
-    app.renderer.on(MarkdownEvent.PARSE, event => {
-        if (!targets) return;
-        const router = app.renderer.router;
-        event.parsedText = event.parsedText.replace(/href="([\w.-]+)\.html(#[^"]*)?"/g, (whole, name, anchor = "") => {
-            const target = targets.get(name);
-            if (!target || !router?.hasUrl(target)) return whole;
-            return `href="${router.relativeUrl(event.page.model, target)}${anchor.toLowerCase()}"`;
-        });
-    });
-}
-
-// ---------------------------------------------------------------------------
-
 /** @param {import("typedoc").Application} app */
 export function load(app) {
     app.renderer.defineRouter("hs-inline", InlineMembersRouter);
@@ -207,6 +154,4 @@ export function load(app) {
         project.documents?.sort(byOrder);
         project.childrenIncludingDocuments?.sort(byOrder);
     });
-
-    rewriteLegacyHtmlLinks(app);
 }

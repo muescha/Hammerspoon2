@@ -32,7 +32,7 @@ diving into specifics:
 - **Spoons exist in v2, but reshaped.** `hs.loadSpoon()` is back, `init()` is still called
   automatically, and Spoons install as `.spoon2` bundles (not `.spoon`) — but `start()`/`stop()`/
   `bindHotkeys()` are conventions now rather than a built-in lifecycle, and there's no
-  spoons.hammerspoon.org-equivalent repository yet. See the [Spoons guide](spoons-guide.html)
+  spoons.hammerspoon.org-equivalent repository yet. See the [Spoons guide](spoons-guide.md)
   for the full picture, or [hs.spoons and Spoons](#hsspoons-and-spoons) below for what
   specifically changed from v1.
 - **Watchers are usually on the main module now,** not a separate `.watcher` submodule you
@@ -543,7 +543,7 @@ Where each v1 module's job landed:
 ## hs.spoons and Spoons
 
 `hs.loadSpoon()` exists in v2, but the surrounding ecosystem is smaller and reshaped — see the
-[Spoons guide](spoons-guide.html) for the full picture (installing, using, and writing one,
+[Spoons guide](spoons-guide.md) for the full picture (installing, using, and writing one,
 with a worked example). The short version, if you're porting v1 Spoons or config that used
 them:
 

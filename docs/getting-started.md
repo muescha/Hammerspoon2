@@ -13,7 +13,7 @@ gets you from an empty config to a handful of working automations, and flags the
 conventions that aren't obvious from the API reference alone — most importantly, how object
 lifetime works, since it's the single most common source of "this stopped working for no
 reason" bug reports. If you're arriving from Hammerspoon 1, read the
-[migration guide](migration-guide.html) instead — it assumes v1 knowledge; this guide
+[migration guide](migration-guide.md) instead — it assumes v1 knowledge; this guide
 doesn't.
 
 ## Your config file
@@ -359,9 +359,9 @@ that asymmetry deliberately; pass values between files through `module.exports` 
 
 ## Where to go from here
 
-The [API reference](index.html) covers every module and type in full, with parameters and
+The {@link hs | API reference} covers every module and type in full, with parameters and
 examples for each method — this guide only scratched the surface of what's available. Want to
 install someone else's packaged automation, or share your own? See the
-[Spoons guide](spoons-guide.html). Coming from Hammerspoon 1? See the
-[migration guide](migration-guide.html) for what moved, what changed shape, and what has no v2
+[Spoons guide](spoons-guide.md). Coming from Hammerspoon 1? See the
+[migration guide](migration-guide.md) for what moved, what changed shape, and what has no v2
 equivalent yet.

@@ -9,9 +9,9 @@ summary: Learn how to install and use Spoons, and how to write your own with a w
 Spoons are packaged, reusable pieces of Hammerspoon configuration — a way to install someone
 else's automation (or share your own) without copy-pasting code into `init.js`. This guide
 covers installing and using a Spoon first, then how to write one, with a complete worked
-example. If you haven't read the [Getting Started guide](getting-started.html) yet, especially
-its section on [object lifecycle](getting-started.html#object-lifecycle-the-one-habit-that-saves-you-the-most-debugging-time)
-and [splitting a config across multiple files](getting-started.html#splitting-a-growing-config-into-multiple-files),
+example. If you haven't read the [Getting Started guide](getting-started.md) yet, especially
+its section on [object lifecycle](getting-started.md#object-lifecycle-the-one-habit-that-saves-you-the-most-debugging-time)
+and [splitting a config across multiple files](getting-started.md#splitting-a-growing-config-into-multiple-files),
 start there — everything below builds on it.
 
 This part of Hammerspoon 2 is newer and smaller in scope than the rest of the app. One piece of
@@ -98,7 +98,7 @@ whatever else its `init.lua` set up — v2 gives you one source of truth instead
 drift apart.
 
 **`init.js`** is loaded through the same `require()` used for the rest of your config (see
-[Splitting a growing config into multiple files](getting-started.html#splitting-a-growing-config-into-multiple-files)
+[Splitting a growing config into multiple files](getting-started.md#splitting-a-growing-config-into-multiple-files)
 if you haven't read that section), so the same rules apply: it gets its own private scope,
 `require('./lib/something.js')` resolves relative to the Spoon's own directory, and `__dirname`
 points at that directory too — useful for loading bundled assets:
@@ -112,7 +112,7 @@ JS, so this works too) — `hs.loadSpoon()` throws if it doesn't, since that's w
 metadata needs to attach itself to. Keep the top level of `init.js` light: build the object and
 return it, but avoid starting timers, watchers, or hotkeys until `start()` is called (or, for a
 Spoon simple enough not to need a `start()`/`stop()` split at all, until the caller invokes
-whatever method actually needs them). This mirrors the [same lifecycle habit](getting-started.html#object-lifecycle-the-one-habit-that-saves-you-the-most-debugging-time)
+whatever method actually needs them). This mirrors the [same lifecycle habit](getting-started.md#object-lifecycle-the-one-habit-that-saves-you-the-most-debugging-time)
 that applies everywhere else in Hammerspoon 2 — something needs to keep a reference alive for as
 long as it should keep running.
 
@@ -272,6 +272,6 @@ If you're coming from v1, the shape is familiar but several specifics changed:
 
 ## Where to go from here
 
-The [Getting Started guide](getting-started.html) covers the rest of the API a Spoon is likely
+The [Getting Started guide](getting-started.md) covers the rest of the API a Spoon is likely
 to use — hotkeys, timers, watchers, and `hs.ui`. Coming from Hammerspoon 1? The
-[migration guide](migration-guide.html) covers everything else that changed.
+[migration guide](migration-guide.md) covers everything else that changed.
