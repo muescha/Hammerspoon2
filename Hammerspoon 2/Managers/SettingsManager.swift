@@ -121,6 +121,8 @@ final class SettingsManager {
         case dockMenuBehaviour
         case hasCompletedOnboarding
         case garbageLoggingEnabled
+        case logFileEnabled
+        case logFileMinimumLevel
         case consoleAlwaysOnTop
         case consoleAlpha
         case consoleInputKind
@@ -136,7 +138,7 @@ final class SettingsManager {
             case .configLocation:
                 return URL(filePath: NSString("~/.config/Hammerspoon2/init.js").expandingTildeInPath)
             case .consoleHistoryLength:
-                return 100
+                return SettingsManager.defaultConsoleHistoryLength
             case .relaunchOnReload:
                 return false
             case .dockMenuBehaviour:
@@ -145,6 +147,10 @@ final class SettingsManager {
                 return false
             case .garbageLoggingEnabled:
                 return false
+            case .logFileEnabled:
+                return false
+            case .logFileMinimumLevel:
+                return HammerspoonLogType.debug.rawValue
             case .consoleAlwaysOnTop:
                 return false
             case .consoleAlpha:
@@ -169,6 +175,8 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
+    /// How many log entries are kept in memory, all levels together. Scrolling the Console's log
+    /// to the top shows older ones in steps of this size.
     var consoleHistoryLength: Int {
         didSet {
             UserDefaults.standard.set(consoleHistoryLength, forKey: Keys.consoleHistoryLength.rawValue)
@@ -200,6 +208,21 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
+    /// Whether log entries are also written to `HammerspoonLogFile.url`.
+    var logFileEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(logFileEnabled, forKey: Keys.logFileEnabled.rawValue)
+            notifyDelegates()
+        }
+    }
+    /// The lowest level written to the log file.
+    var logFileMinimumLevel: HammerspoonLogType {
+        didSet {
+            UserDefaults.standard.set(logFileMinimumLevel.rawValue, forKey: Keys.logFileMinimumLevel.rawValue)
+            notifyDelegates()
+        }
+    }
+    static let defaultConsoleHistoryLength = 10_000
     var consoleAlwaysOnTop: Bool {
         didSet {
             UserDefaults.standard.set(consoleAlwaysOnTop, forKey: Keys.consoleAlwaysOnTop.rawValue)
@@ -261,6 +284,8 @@ final class SettingsManager {
             Keys.dockMenuBehaviour.rawValue: Keys.dockMenuBehaviour.defaultValue,
             Keys.hasCompletedOnboarding.rawValue: Keys.hasCompletedOnboarding.defaultValue,
             Keys.garbageLoggingEnabled.rawValue: Keys.garbageLoggingEnabled.defaultValue,
+            Keys.logFileEnabled.rawValue: Keys.logFileEnabled.defaultValue,
+            Keys.logFileMinimumLevel.rawValue: Keys.logFileMinimumLevel.defaultValue,
             Keys.consoleAlwaysOnTop.rawValue: Keys.consoleAlwaysOnTop.defaultValue,
             Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue,
             Keys.consoleInputKind.rawValue: Keys.consoleInputKind.defaultValue,
@@ -275,6 +300,8 @@ final class SettingsManager {
         relaunchOnReload = UserDefaults.standard.bool(forKey: Keys.relaunchOnReload.rawValue)
         hasCompletedOnboarding = UserDefaults.standard.bool(forKey: Keys.hasCompletedOnboarding.rawValue)
         garbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
+        logFileEnabled = UserDefaults.standard.bool(forKey: Keys.logFileEnabled.rawValue)
+        logFileMinimumLevel = Self.storedLogFileMinimumLevel()
         consoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         consoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
         consoleInputKind = Self.storedConsoleInputKind()
@@ -330,6 +357,12 @@ final class SettingsManager {
         let newGarbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
         if newGarbageLoggingEnabled != garbageLoggingEnabled { garbageLoggingEnabled = newGarbageLoggingEnabled }
 
+        let newLogFileEnabled = UserDefaults.standard.bool(forKey: Keys.logFileEnabled.rawValue)
+        if newLogFileEnabled != logFileEnabled { logFileEnabled = newLogFileEnabled }
+
+        let newLogFileMinimumLevel = Self.storedLogFileMinimumLevel()
+        if newLogFileMinimumLevel != logFileMinimumLevel { logFileMinimumLevel = newLogFileMinimumLevel }
+
         let newConsoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         if newConsoleAlwaysOnTop != consoleAlwaysOnTop { consoleAlwaysOnTop = newConsoleAlwaysOnTop }
 
@@ -360,6 +393,10 @@ final class SettingsManager {
     }
 
     /// The stored input kind, falling back to the default if the value is unknown or not available yet.
+    private static func storedLogFileMinimumLevel() -> HammerspoonLogType {
+        HammerspoonLogType(rawValue: UserDefaults.standard.integer(forKey: Keys.logFileMinimumLevel.rawValue)) ?? .debug
+    }
+
     private static func storedConsoleInputKind() -> ConsoleInputKind {
         let fallback = ConsoleInputKind(rawValue: Keys.consoleInputKind.defaultValue as! String)!
         guard let raw = UserDefaults.standard.string(forKey: Keys.consoleInputKind.rawValue),

@@ -30,11 +30,14 @@ struct HammerspoonLogTests {
         "[\(UUID().uuidString.prefix(8))]"
     }
 
-    @Test("Per-level buffers evict independently")
-    func testPerLevelEvictionIsolation() {
+    // These tests log and read synchronously on the main actor, so no other suite's logging
+    // (which arrives through Tasks) can land in between, even with a tiny limit.
+
+    @Test("The log keeps only the newest consoleHistoryLength entries, all levels together")
+    func testLimitAcrossLevels() {
         let tag = uniqueTag()
-        let originalCap = SettingsManager.shared.consoleHistoryLength
-        defer { SettingsManager.shared.consoleHistoryLength = originalCap }
+        let originalLimit = SettingsManager.shared.consoleHistoryLength
+        defer { SettingsManager.shared.consoleHistoryLength = originalLimit }
         SettingsManager.shared.consoleHistoryLength = 3
 
         for i in 0..<10 {
@@ -44,31 +47,34 @@ struct HammerspoonLogTests {
         HammerspoonLog.shared.log(.warning, "\(tag) warning B")
 
         let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage)
-            .filter { $0.msg.hasPrefix(tag) }
-        let debugCount = entries.filter { $0.logType == .debug }.count
-        let warningCount = entries.filter { $0.logType == .warning }.count
-
-        #expect(debugCount == 3, "Debug buffer should be capped to consoleHistoryLength")
-        #expect(warningCount == 2, "Warning entries should survive Debug spam untouched")
+        #expect(entries.map(\.msg) == ["\(tag) debug 9", "\(tag) warning A", "\(tag) warning B"])
     }
 
-    @Test(".garbage buffer capacity is independent of consoleHistoryLength")
-    func testGarbageCapacityIndependence() {
+    @Test("entries(limit:) returns the newest matching entries, oldest first")
+    func testNewestEntriesWithLimit() {
         let tag = uniqueTag()
-        let originalCap = SettingsManager.shared.consoleHistoryLength
-        defer { SettingsManager.shared.consoleHistoryLength = originalCap }
-        SettingsManager.shared.consoleHistoryLength = 5000
-
-        for i in 0..<250 {
-            HammerspoonLog.shared.log(.garbage, "\(tag) garbage \(i)")
+        for i in 0..<5 {
+            HammerspoonLog.shared.log(.debug, "\(tag) debug \(i)")
+            HammerspoonLog.shared.log(.error, "\(tag) error \(i)")
         }
 
-        let garbageCount = HammerspoonLog.shared.entries(minimumLevel: .garbage)
-            .filter { $0.logType == .garbage && $0.msg.hasPrefix(tag) }.count
-        #expect(garbageCount == 200, "Garbage buffer should be capped at its own hardcoded capacity regardless of consoleHistoryLength")
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .error, searchString: tag, limit: 2)
+        #expect(entries.map(\.msg) == ["\(tag) error 3", "\(tag) error 4"])
     }
 
-    @Test("Merged entries are ordered chronologically across levels")
+    @Test("entries(after:) returns only what was logged after a sequence number")
+    func testEntriesAfterSequence() {
+        let tag = uniqueTag()
+        HammerspoonLog.shared.log(.info, "\(tag) old")
+        let seen = HammerspoonLog.shared.latestSequence
+        HammerspoonLog.shared.log(.info, "\(tag) new 1")
+        HammerspoonLog.shared.log(.error, "\(tag) new 2")
+
+        let entries = HammerspoonLog.shared.entries(after: seen)
+        #expect(entries.map(\.msg) == ["\(tag) new 1", "\(tag) new 2"])
+    }
+
+    @Test("Entries are ordered chronologically across levels")
     func testChronologicalMerge() {
         let tag = uniqueTag()
         HammerspoonLog.shared.log(.warning, "\(tag) 1")

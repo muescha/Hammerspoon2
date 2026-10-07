@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AppKit
 
 @_documentation(visibility: private)
 struct SettingsConsoleView: View {
@@ -17,14 +18,55 @@ struct SettingsConsoleView: View {
             Spacer()
             VStack {
                 Grid {
-                    GridRow {
-                        Text("History length:")
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Log entries kept:")
                             .gridColumnAlignment(.trailing)
-                        TextField("Length", value: $settingsManager.consoleHistoryLength, formatter: NumberFormatter())
-                            .labelsHidden()
-                            .frame(width: 120)
-                            .fixedSize(horizontal: true, vertical: true)
-                            .gridColumnAlignment(.leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            TextField("Log entries kept", value: $settingsManager.consoleHistoryLength, formatter: NumberFormatter())
+                                .labelsHidden()
+                                .frame(width: 120)
+                                .fixedSize(horizontal: true, vertical: true)
+                            Text("In memory, all levels together. Scroll the log to the top to show older ones.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Write log to file:")
+                            .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Toggle("Write log to file", isOn: $settingsManager.logFileEnabled)
+                                .labelsHidden()
+                            HStack(spacing: 6) {
+                                Text(HammerspoonLogFile.url.path(percentEncoded: false))
+                                    .textSelection(.enabled)
+                                Button("Show in Finder") {
+                                    NSWorkspace.shared.activateFileViewerSelecting([HammerspoonLogFile.url])
+                                }
+                                .controlSize(.small)
+                                .disabled(!FileManager.default.fileExists(atPath: HammerspoonLogFile.url.path(percentEncoded: false)))
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            Text("Everything, also across launches. Holds typed code and its results.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
+                    GridRow {
+                        Text("File log level:")
+                            .gridColumnAlignment(.trailing)
+                        Picker("File log level", selection: $settingsManager.logFileMinimumLevel) {
+                            ForEach(HammerspoonLogType.allCases) { item in
+                                Text(item.displayName)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        .disabled(!settingsManager.logFileEnabled)
+                        .gridColumnAlignment(.leading)
                     }
                     GridRow {
                         Text("Minimum log level:")

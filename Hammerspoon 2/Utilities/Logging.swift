@@ -16,10 +16,8 @@ import os
 struct HammerspoonLogEntry: Identifiable, Equatable, Hashable {
     let id = UUID()
     let date = Date()
-    /// Monotonically increasing, assigned by `HammerspoonLog.log(_:_:)`. Used to
-    /// merge per-level buffers back into a single chronological stream, since
-    /// `Date()` resolution can tie under bursty logging and ties would make
-    /// cross-level interleave order ambiguous.
+    /// Monotonically increasing, assigned by `HammerspoonLog.log(_:_:)`: identifies an entry
+    /// and its position in the log (`Date()` resolution can tie under bursty logging).
     let sequence: UInt64
     let logType: HammerspoonLogType
     let msg: String
@@ -59,90 +57,80 @@ extension Logger {
 final class HammerspoonLog: Sendable {
     static let shared = HammerspoonLog()
 
-    /// `.garbage` entries (module lifecycle/GC diagnostics) are extremely high volume
-    /// compared to normal user-facing logging, so they get their own small, fixed
-    /// capacity rather than sharing `consoleHistoryLength` with everything else.
-    private static let garbageBufferCapacity = 200
+    /// Every entry in logging order, all levels in one list. At most `consoleHistoryLength`
+    /// (a setting) are kept; older entries are dropped, and the log file (if enabled) keeps
+    /// everything.
+    private var log: [HammerspoonLogEntry] = []
 
-    /// Per-level ring buffers, so a burst of low-severity entries (e.g. Debug)
-    /// can't evict high-severity entries (e.g. Error) before a user filtering
-    /// the Console to a higher minimum level ever sees them.
-    private var buffers: [HammerspoonLogType: [HammerspoonLogEntry]] = [:]
+    /// How many entries may pile up beyond the limit before the oldest are dropped: dropping
+    /// in batches keeps logging cheap, since removing from the start of an array moves all the
+    /// others.
+    private static let trimBatchSize = 1_000
 
     @ObservationIgnored
     private var sequenceCounter: UInt64 = 0
 
     /// Cheap, `@Observable`-tracked change signal for consumers (e.g. hs.ipc's
     /// log-forwarding) that only need to know "did anything change", so they
-    /// don't have to pay for a full merge/filter/sort of `entries(minimumLevel:)`
-    /// on every single log call.
+    /// don't have to pay for filtering `entries(minimumLevel:)` on every single log call.
     private(set) var latestSequence: UInt64 = 0
-
-    private func capacity(for level: HammerspoonLogType) -> Int {
-        level == .garbage ? Self.garbageBufferCapacity : SettingsManager.shared.consoleHistoryLength
-    }
 
     func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil, source: String? = nil,
              isResult: Bool = false, echoesToOrigin: Bool = true) {
         sequenceCounter += 1
         latestSequence = sequenceCounter
 
-        var levelBuffer = buffers[level] ?? []
-        levelBuffer.append(HammerspoonLogEntry(
+        let entry = HammerspoonLogEntry(
             sequence: sequenceCounter, logType: level, msg: msg, origin: origin, isResult: isResult, source: source,
             highlights: level == .input || isResult ? ConsoleSignatureHighlighter.codeSpans(msg) : [],
             echoesToOrigin: echoesToOrigin
-        ))
+        )
+        log.append(entry)
+        HammerspoonLogFile.shared.write(entry)
 
-        let cap = capacity(for: level)
-        if levelBuffer.count > cap {
-            levelBuffer.removeFirst(levelBuffer.count - cap)
+        let limit = SettingsManager.shared.consoleHistoryLength
+        if log.count > limit + Self.trimBatchSize {
+            log.removeFirst(log.count - limit)
         }
-        buffers[level] = levelBuffer
     }
 
-    /// The merged, chronological view across every per-level buffer at or above
-    /// `minimumLevel`, optionally filtered by `searchString`. This is the single
-    /// source of truth for anything that wants to display or forward log history.
+    /// The entries at or above `minimumLevel`, optionally filtered by `searchString`, oldest
+    /// first. This is the single source of truth for anything that wants to display or forward
+    /// log history.
     func entries(minimumLevel: HammerspoonLogType, searchString: String = "") -> [HammerspoonLogEntry] {
-        HammerspoonLogType.allCases
-            .filter { $0.rawValue >= minimumLevel.rawValue }
-            .flatMap { buffers[$0] ?? [] }
-            .filter { searchString.isEmpty || $0.msg.localizedStandardContains(searchString) }
-            .sorted { $0.sequence < $1.sequence }
+        kept.filter { matches($0, minimumLevel: minimumLevel, searchString: searchString) }
     }
 
-    /// Like `entries(minimumLevel:searchString:)`, but only the newest `limit` entries. Takes at
-    /// most `limit` from the end of each buffer before merging, so the cost depends on `limit`,
-    /// not on how much history the buffers retain — this runs on every Console redraw.
+    /// Like `entries(minimumLevel:searchString:)`, but only the newest `limit` entries. Walks
+    /// back from the newest entry and stops at `limit` matches — this runs on every Console
+    /// redraw.
     func entries(minimumLevel: HammerspoonLogType, searchString: String = "", limit: Int) -> [HammerspoonLogEntry] {
-        let newest = HammerspoonLogType.allCases
-            .filter { $0.rawValue >= minimumLevel.rawValue }
-            .flatMap { level -> [HammerspoonLogEntry] in
-                let buffer = buffers[level] ?? []
-                guard !searchString.isEmpty else { return Array(buffer.suffix(limit)) }
-                var matches: [HammerspoonLogEntry] = []
-                for entry in buffer.reversed() where entry.msg.localizedStandardContains(searchString) {
-                    matches.append(entry)
-                    if matches.count == limit { break }
-                }
-                return matches
-            }
-            .sorted { $0.sequence < $1.sequence }
-        return Array(newest.suffix(limit))
+        var newest: [HammerspoonLogEntry] = []
+        for entry in kept.reversed() where matches(entry, minimumLevel: minimumLevel, searchString: searchString) {
+            newest.append(entry)
+            if newest.count == limit { break }
+        }
+        return newest.reversed()
     }
 
     /// The entries logged after `sequence`, oldest first: what is new since a consumer last
-    /// looked (e.g. hs.ipc's log forwarding). Each buffer is in logging order, so only its new
-    /// tail is visited.
+    /// looked (e.g. hs.ipc's log forwarding). Only the new tail is visited.
     func entries(after sequence: UInt64) -> [HammerspoonLogEntry] {
-        buffers.values
-            .flatMap { buffer in buffer.reversed().prefix { $0.sequence > sequence } }
-            .sorted { $0.sequence < $1.sequence }
+        Array(log.reversed().prefix { $0.sequence > sequence }.reversed())
     }
 
     func clearLog() {
-        buffers.removeAll()
+        log.removeAll()
+    }
+
+    /// The entries within the limit; between batch trims a few older ones are still stored.
+    private var kept: ArraySlice<HammerspoonLogEntry> {
+        log.suffix(SettingsManager.shared.consoleHistoryLength)
+    }
+
+    private func matches(_ entry: HammerspoonLogEntry, minimumLevel: HammerspoonLogType, searchString: String) -> Bool {
+        entry.logType.rawValue >= minimumLevel.rawValue
+            && (searchString.isEmpty || entry.msg.localizedStandardContains(searchString))
     }
 }
 
