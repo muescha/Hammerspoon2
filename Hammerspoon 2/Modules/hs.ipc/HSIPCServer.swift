@@ -220,12 +220,12 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         let origin = connectionID
         Task { @MainActor in
             // Shown in the Console and in other hs2 sessions, like the Console's own input
-            HammerspoonLog.shared.log(.input, "hs2> \(code)", origin: origin)
+            HammerspoonLog.shared.log(.input, code, origin: origin, source: "hs2")
             let (result, isError) = HSIPCConnectionHandler.evalJS(code)
             if isError {
                 HammerspoonLog.shared.log(.error, result, origin: origin)
             } else if result != "undefined" {
-                HammerspoonLog.shared.log(.javaScript, result, origin: origin)
+                HammerspoonLog.shared.log(.javaScript, result, origin: origin, isResult: true)
             }
             box.call(result, isError)
         }

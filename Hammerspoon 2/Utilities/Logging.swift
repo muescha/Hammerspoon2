@@ -26,6 +26,13 @@ struct HammerspoonLogEntry: Identifiable, Equatable, Hashable {
     /// The `hs2` connection whose input or result this is, so `hs.ipc` doesn't send the
     /// connection its own lines back. `nil` for everything else.
     var origin: ObjectIdentifier? = nil
+    /// The result of code evaluated in the Console or in `hs2` (a JavaScript value), as opposed
+    /// to `console.log()` output on the same level; results are syntax-highlighted.
+    var isResult = false
+    /// Who typed an Input line: the name of an `hs2` session, `nil` for the Console.
+    var source: String? = nil
+    /// Syntax colors in `msg`, for Input lines and results; found once, when logged.
+    var highlights: [HammerspoonCodeSpan] = []
 
     var levelString: String {
         get {
@@ -72,12 +79,15 @@ final class HammerspoonLog: Sendable {
         level == .garbage ? Self.garbageBufferCapacity : SettingsManager.shared.consoleHistoryLength
     }
 
-    func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil) {
+    func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil, source: String? = nil, isResult: Bool = false) {
         sequenceCounter += 1
         latestSequence = sequenceCounter
 
         var levelBuffer = buffers[level] ?? []
-        levelBuffer.append(HammerspoonLogEntry(sequence: sequenceCounter, logType: level, msg: msg, origin: origin))
+        levelBuffer.append(HammerspoonLogEntry(
+            sequence: sequenceCounter, logType: level, msg: msg, origin: origin, isResult: isResult, source: source,
+            highlights: level == .input || isResult ? ConsoleSignatureHighlighter.codeSpans(msg) : []
+        ))
 
         let cap = capacity(for: level)
         if levelBuffer.count > cap {
@@ -132,9 +142,9 @@ final class HammerspoonLog: Sendable {
 }
 
 @_documentation(visibility: private)
-func AKLog(_ level: HammerspoonLogType, _ msg: String) {
+func AKLog(_ level: HammerspoonLogType, _ msg: String, isResult: Bool = false) {
     Task { @MainActor in
-        HammerspoonLog.shared.log(level, msg)
+        HammerspoonLog.shared.log(level, msg, isResult: isResult)
     }
 }
 
@@ -169,9 +179,9 @@ func AKInput(_ msg: String) {
 }
 
 @_documentation(visibility: private)
-func AKJavaScript(_ msg: String) {
+func AKJavaScript(_ msg: String, isResult: Bool = false) {
     Logger.Hammerspoon.info("JavaScript: \(msg)")
-    AKLog(.javaScript, msg)
+    AKLog(.javaScript, msg, isResult: isResult)
 }
 
 @_documentation(visibility: private)

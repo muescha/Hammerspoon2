@@ -126,7 +126,7 @@ struct ConsoleView: View {
 
     fileprivate func handleSubmit() {
         // Echo the command
-        AKInput("> \(evalString)")
+        AKInput(evalString)
 
         evalHistory.append(evalString)
         evalIndex = -1
@@ -141,9 +141,9 @@ struct ConsoleView: View {
             let typeString = "\(type(of: result))"
             if typeString == "__NSCFBoolean" {
                 let boolResult = result as! NSNumber
-                AKJavaScript("\(boolResult.boolValue)")
+                AKJavaScript("\(boolResult.boolValue)", isResult: true)
             } else {
-                AKJavaScript(String(describing: result))
+                AKJavaScript(String(describing: result), isResult: true)
             }
         }
         evalString = ""

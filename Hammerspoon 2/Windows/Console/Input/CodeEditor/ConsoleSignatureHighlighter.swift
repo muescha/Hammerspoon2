@@ -65,53 +65,64 @@ enum ConsoleSignatureHighlighter {
         highlight(code, in: code, at: 0, language: .javascript, font: .monospacedSystemFont(ofSize: fontSize, weight: .regular))
     }
 
+    /// The syntax colors of `code` (JavaScript), for log lines: Input lines and results. Used
+    /// by the Console and sent to `hs2`, so both color the same code the same way.
+    static func codeSpans(_ code: String) -> [HammerspoonCodeSpan] {
+        captures(in: code, language: .javascript).compactMap { range, name in
+            codeColor(for: name).map { HammerspoonCodeSpan(location: range.location, length: range.length, color: $0) }
+        }
+    }
+
     /// Colors `text`, which sits at UTF-16 offset `offset` in `source`, by parsing `source`.
     private static func highlight(_ text: String, in source: String, at offset: Int, language codeLanguage: CodeLanguage, font: NSFont) -> NSAttributedString {
-        let plain = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
+        let attributed = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
         let textLength = (text as NSString).length
-
-        guard let language = codeLanguage.language,
-              let query = TreeSitterModel.shared.query(for: codeLanguage.id) else {
-            return plain
-        }
-        let parser = Parser()
-        guard (try? parser.setLanguage(language)) != nil, let tree = parser.parse(source) else {
-            return plain
-        }
-
-        // As in CodeEditSourceEditor: captures come in reverse order, lower indices win.
-        var levels: [NSRange: Int] = [:]
-        var colors: [(range: NSRange, color: NSColor)] = []
-        for capture in query.execute(in: tree).resolve(with: .init(string: source)).flatMap(\.captures).reversed() {
-            if let level = levels[capture.range], level <= capture.index { continue }
-            guard let name = CaptureName.fromString(capture.name) else { continue }
-            levels[capture.range] = capture.index
-            colors.append((capture.range, color(for: name)))
-        }
-
-        let attributed = NSMutableAttributedString(attributedString: plain)
-        for (range, color) in colors {
+        for (range, name) in captures(in: source, language: codeLanguage) {
+            guard let color = codeColor(for: name) else { continue }
             let local = NSRange(location: range.location - offset, length: range.length)
             guard local.location >= 0, NSMaxRange(local) <= textLength else { continue }
-            attributed.addAttribute(.foregroundColor, value: color, range: local)
+            attributed.addAttribute(.foregroundColor, value: color.nsColor, range: local)
         }
         return attributed
     }
 
+    /// The highlight captures in `source`, one per range.
+    private static func captures(in source: String, language codeLanguage: CodeLanguage) -> [(range: NSRange, name: CaptureName)] {
+        guard let language = codeLanguage.language,
+              let query = TreeSitterModel.shared.query(for: codeLanguage.id) else {
+            return []
+        }
+        let parser = Parser()
+        guard (try? parser.setLanguage(language)) != nil, let tree = parser.parse(source) else {
+            return []
+        }
+
+        // As in CodeEditSourceEditor: captures come in reverse order, lower indices win.
+        var levels: [NSRange: Int] = [:]
+        var result: [(range: NSRange, name: CaptureName)] = []
+        for capture in query.execute(in: tree).resolve(with: .init(string: source)).flatMap(\.captures).reversed() {
+            if let level = levels[capture.range], level <= capture.index { continue }
+            guard let name = CaptureName.fromString(capture.name) else { continue }
+            levels[capture.range] = capture.index
+            result.append((capture.range, name))
+        }
+        return result
+    }
+
     /// The Console editor theme's colors (see `EditorTheme.console`), mapped like
-    /// CodeEditSourceEditor's `EditorTheme.mapCapture`.
-    private static func color(for capture: CaptureName) -> NSColor {
+    /// CodeEditSourceEditor's `EditorTheme.mapCapture`; `nil` for the default text color.
+    private static func codeColor(for capture: CaptureName) -> HammerspoonCodeColor? {
         switch capture {
         case .include, .constructor, .keyword, .boolean, .variableBuiltin,
              .keywordReturn, .keywordFunction, .repeat, .conditional, .tag:
-            return .systemPink
-        case .comment: return .secondaryLabelColor
-        case .variable, .property, .function, .method, .parameter: return .systemBlue
-        case .number, .float: return .systemIndigo
-        case .string: return .systemRed
-        case .type: return .consoleType
-        case .typeAlternate: return .systemBrown
-        default: return .labelColor
+            return .keyword
+        case .comment: return .comment
+        case .variable, .property, .function, .method, .parameter: return .identifier
+        case .number, .float: return .number
+        case .string: return .string
+        case .type: return .type
+        case .typeAlternate: return .typeAlternate
+        default: return nil
         }
     }
 }

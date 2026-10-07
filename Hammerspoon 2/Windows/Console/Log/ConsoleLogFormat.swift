@@ -24,16 +24,23 @@ struct ConsoleLogFormat: Equatable {
         let bold = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .bold)
         let result = NSMutableAttributedString()
         for segment in line(entry).segments {
-            result.append(NSAttributedString(string: segment.text, attributes: [
+            let text = NSMutableAttributedString(string: segment.text, attributes: [
                 .font: segment.isBold ? bold : regular,
                 .foregroundColor: segment.color?.nsColor ?? .labelColor,
-            ]))
+            ])
+            // Code is colored like the editor and the docs' code examples
+            for span in segment.highlights where span.location >= 0 && span.location + span.length <= text.length {
+                text.addAttribute(.foregroundColor, value: span.color.nsColor,
+                                  range: NSRange(location: span.location, length: span.length))
+            }
+            result.append(text)
         }
         return result
     }
 
     private func line(_ entry: HammerspoonLogEntry) -> HammerspoonLogLine {
         HammerspoonLogLine(level: entry.logType, message: entry.msg, date: entry.date,
+                           source: entry.source, isResult: entry.isResult, highlights: entry.highlights,
                            locale: locale, timeZone: timeZone, calendar: calendar)
     }
 }
