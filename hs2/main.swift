@@ -246,14 +246,15 @@ if let lr = lineReader, let table = completionTable {
         return unsafe box.value
     }
 
-    lr.setCompletionCallback { buffer in
-        table.complete(input: buffer, ipcEval: syncEval)
+    lr.setCompletionMenuCallback { buffer in
+        table.complete(input: buffer, ipcEval: syncEval).map {
+            LineCompletion(text: $0.text, label: $0.label, detail: $0.detail)
+        }
     }
     // Hints fire on every keypress — use api.json only to keep latency near zero.
     lr.setHintsCallback { buffer in
-        let completions = table.complete(input: buffer)
-        guard let first = completions.first else { return nil }
-        return (String(first.dropFirst(buffer.count)), TextProperties(.grey, nil))
+        guard let first = table.complete(input: buffer).first else { return nil }
+        return (String(first.text.dropFirst(buffer.count)), TextProperties(.grey, nil))
     }
 }
 

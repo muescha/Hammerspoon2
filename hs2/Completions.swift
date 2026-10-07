@@ -2,7 +2,7 @@
 //  Completions.swift
 //  hs2 — Hammerspoon 2 interactive REPL
 //
-//  Parses api.json (module-level items only) to drive LineReader tab-completion and hints.
+//  Parses api.json (module-level items only) to drive LineReader's completion menu and hints.
 //
 
 import Foundation
@@ -11,14 +11,22 @@ import Foundation
 
 nonisolated struct CompletionItem: Sendable {
     let name: String
-    let paramNames: [String]
     let isProperty: Bool
+    /// The signature without the name (`(pid: number): HSApplication | null`), or a property's type.
+    let detail: String?
 
-    var formatted: String {
-        if isProperty         { return name }
-        if paramNames.isEmpty { return "\(name)()" }
-        return "\(name)(\(paramNames.joined(separator: ", ")))"
-    }
+    /// What gets inserted: methods stop after `(` so the arguments can be typed right away.
+    var insertion: String { isProperty ? name : name + "(" }
+}
+
+/// One entry of the completion menu.
+nonisolated struct CompletionCandidate: Sendable {
+    /// The whole buffer after choosing this candidate.
+    let text: String
+    /// The completed name, as the menu shows it.
+    let label: String
+    /// Shown dimmed next to the label.
+    let detail: String?
 }
 
 nonisolated struct CompletionTable: Sendable {
@@ -39,14 +47,15 @@ nonisolated struct CompletionTable: Sendable {
                 guard let mname   = m["name"]     as? String,
                       let filePath = m["filePath"] as? String,
                       Self.isModuleLevel(filePath) else { continue }
-                let params = (m["params"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
-                entries.append(CompletionItem(name: mname, paramNames: params, isProperty: false))
+                let signature = m["signature"] as? String
+                let detail = signature.map { $0.hasPrefix(mname) ? String($0.dropFirst(mname.count)) : $0 }
+                entries.append(CompletionItem(name: mname, isProperty: false, detail: detail))
             }
             for p in (module["properties"] as? [[String: Any]] ?? []) {
                 guard let pname    = p["name"]     as? String,
                       let filePath  = p["filePath"] as? String,
                       Self.isModuleLevel(filePath) else { continue }
-                entries.append(CompletionItem(name: pname, paramNames: [], isProperty: true))
+                entries.append(CompletionItem(name: pname, isProperty: true, detail: p["type"] as? String))
             }
             if !entries.isEmpty { table[moduleName] = entries }
         }
@@ -55,19 +64,21 @@ nonisolated struct CompletionTable: Sendable {
 
     // MARK: - Completion
 
-    /// Returns completions for the current REPL buffer as full strings.
+    /// Returns the completion candidates for the current REPL buffer.
     ///
-    /// LineReader requires that every returned string starts with `buffer`.
-    /// This function strips the non-JS prefix from the buffer (e.g. `"var x = "`),
-    /// completes the trailing expression token, then re-prepends the prefix.
+    /// Every candidate's `text` starts with `input`: this function strips the non-JS prefix
+    /// from the buffer (e.g. `"var x = "`), completes the trailing expression token, then
+    /// re-prepends the prefix.
     ///
     /// `ipcEval` is an optional synchronous closure that evaluates a JS expression in
     /// the connected Hammerspoon 2 process and returns the result string. When provided,
     /// it is used as a fallback for expressions with no api.json entry (e.g.
     /// `hs.screen.allScreens()[0].`). Pass `nil` to use api.json only (e.g. for hints).
-    func complete(input: String, ipcEval: (@Sendable (String) -> String?)? = nil) -> [String] {
+    func complete(input: String, ipcEval: (@Sendable (String) -> String?)? = nil) -> [CompletionCandidate] {
         let (bufferPrefix, token) = Self.splitToken(input)
-        return completeToken(token, ipcEval: ipcEval).map { bufferPrefix + $0 }
+        return completeToken(token, ipcEval: ipcEval).map {
+            CompletionCandidate(text: bufferPrefix + $0.text, label: $0.label, detail: $0.detail)
+        }
     }
 
     // MARK: - Private
@@ -99,11 +110,12 @@ nonisolated struct CompletionTable: Sendable {
     }
 
     /// Core completion logic that operates on the extracted JS token alone.
-    private func completeToken(_ input: String, ipcEval: (@Sendable (String) -> String?)? = nil) -> [String] {
+    private func completeToken(_ input: String, ipcEval: (@Sendable (String) -> String?)? = nil) -> [CompletionCandidate] {
         guard let lastDot = input.lastIndex(of: ".") else {
             // No dot — match top-level roots (e.g. "hs")
             let roots = Set(items.keys.compactMap { $0.split(separator: ".").first.map(String.init) })
             return roots.filter { $0.hasPrefix(input) }.sorted()
+                .map { CompletionCandidate(text: $0 + ".", label: $0, detail: "module") }
         }
 
         let prefix     = String(input[input.startIndex...lastDot])     // "hs.ipc."
@@ -121,7 +133,7 @@ nonisolated struct CompletionTable: Sendable {
             .filter { stem.isEmpty || $0.hasPrefix(stem) }
 
         if !subModules.isEmpty {
-            return subModules.sorted().map { prefix + $0 + "." }
+            return subModules.sorted().map { CompletionCandidate(text: prefix + $0 + ".", label: $0, detail: "module") }
         }
 
         // Try completing method / property names: "hs.ipc.s" → ["hs.ipc.start(port)", …]
@@ -129,7 +141,7 @@ nonisolated struct CompletionTable: Sendable {
             return entries
                 .filter { stem.isEmpty || $0.name.hasPrefix(stem) }
                 .sorted { $0.name < $1.name }
-                .map { prefix + $0.formatted }
+                .map { CompletionCandidate(text: prefix + $0.insertion, label: $0.name, detail: $0.detail) }
         }
 
         // IPC fallback: reflect live JS properties by walking the prototype chain.
@@ -144,7 +156,7 @@ nonisolated struct CompletionTable: Sendable {
                 return names
                     .filter { stem.isEmpty || $0.hasPrefix(stem) }
                     .sorted()
-                    .map { prefix + $0 }
+                    .map { CompletionCandidate(text: prefix + $0, label: $0, detail: nil) }
             }
         }
 
