@@ -14,10 +14,15 @@ import AppKit
 /// 500 lines that blocked the main thread for up to a second per entry, which delayed log
 /// messages and `hs2` evaluations, since both wait for the main actor. `NSTextView` keeps the
 /// selection across lines and lays out only the text that changed.
+///
+/// Scrolling to the top asks for older entries (`onReachTop`); they are inserted above without
+/// moving what is on screen.
 struct ConsoleLogView: NSViewRepresentable {
     /// The entries to show, oldest first.
     var entries: [HammerspoonLogEntry]
     var format: ConsoleLogFormat
+    /// Called when the view is scrolled to the top, to show older entries.
+    var onReachTop: () -> Void
 
     /// Space around the text, the padding the earlier SwiftUI `Text` had.
     private static let textInset = NSSize(width: 8, height: 8)
@@ -26,21 +31,33 @@ struct ConsoleLogView: NSViewRepresentable {
     fileprivate static let bottomTolerance: CGFloat = 2
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        // TextKit 1: its layout manager reports the exact height of inserted text, which keeps
+        // the scroll position when older entries are inserted above.
+        let textView = NSTextView(usingTextLayoutManager: false)
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isRichText = true
+        textView.drawsBackground = false
+        textView.textContainerInset = Self.textInset
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
+
+        let scrollView = NSScrollView()
         scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
-        if let textView = scrollView.documentView as? NSTextView {
-            textView.isEditable = false
-            textView.isSelectable = true
-            textView.isRichText = true
-            textView.drawsBackground = false
-            textView.textContainerInset = Self.textInset
-            context.coordinator.textView = textView
-        }
+        scrollView.documentView = textView
+
+        context.coordinator.textView = textView
+        context.coordinator.observeScrolling(of: scrollView)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.onReachTop = onReachTop
         context.coordinator.show(entries, format: format, in: scrollView)
     }
 
@@ -50,23 +67,63 @@ struct ConsoleLogView: NSViewRepresentable {
 
     final class Coordinator {
         weak var textView: NSTextView?
+        var onReachTop: () -> Void = {}
         /// The sequence numbers of the entries shown, oldest first.
         private var shownSequences: [UInt64] = []
         /// The UTF-16 length of each shown line, without the newline between lines.
         private var lineLengths: [Int] = []
         private var shownFormat: ConsoleLogFormat?
+        /// Set while older entries were asked for, so one scroll asks only once.
+        private var isLoadingOlder = false
+        private var scrollObserver: NSObjectProtocol?
+
+        isolated deinit {
+            if let scrollObserver {
+                NotificationCenter.default.removeObserver(scrollObserver)
+            }
+        }
+
+        func observeScrolling(of scrollView: NSScrollView) {
+            scrollView.contentView.postsBoundsChangedNotifications = true
+            scrollObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification, object: scrollView.contentView, queue: .main
+            ) { [weak self, weak scrollView] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let scrollView else { return }
+                    self.scrolled(scrollView)
+                }
+            }
+        }
+
+        private func scrolled(_ scrollView: NSScrollView) {
+            guard !isLoadingOlder, !shownSequences.isEmpty,
+                  scrollView.documentVisibleRect.minY <= 0 else { return }
+            isLoadingOlder = true
+            // Not while SwiftUI might be updating the view
+            DispatchQueue.main.async { [onReachTop] in onReachTop() }
+        }
 
         func show(_ entries: [HammerspoonLogEntry], format: ConsoleLogFormat, in scrollView: NSScrollView) {
             guard let textView, let storage = textView.textStorage else { return }
             let sequences = entries.map(\.sequence)
-            guard sequences != shownSequences || format != shownFormat else { return }
+            guard sequences != shownSequences || format != shownFormat else {
+                isLoadingOlder = false
+                return
+            }
 
             let wasAtBottom = scrollView.documentVisibleRect.maxY >= textView.bounds.maxY - ConsoleLogView.bottomTolerance
+            var insertedAbove: CGFloat = 0
             storage.beginEditing()
             if format == shownFormat, let kept = keptCount(for: sequences) {
                 // Entries were only added at the end and dropped at the start: update just those
                 removeFirstLines(shownSequences.count - kept, from: storage)
                 append(entries[kept...], format: format, to: storage)
+            } else if format == shownFormat, let older = olderCount(for: sequences) {
+                // Older entries were asked for: insert them above, then any new ones below
+                storage.endEditing()
+                insertedAbove = prepend(entries[..<older], format: format, to: storage, of: textView)
+                storage.beginEditing()
+                append(entries[shownSequences.count...], format: format, to: storage)
             } else {
                 // A different filter, search or font: show everything again
                 storage.setAttributedString(NSAttributedString())
@@ -76,8 +133,14 @@ struct ConsoleLogView: NSViewRepresentable {
             }
             storage.endEditing()
             shownFormat = format
+            isLoadingOlder = false
 
-            if wasAtBottom {
+            if insertedAbove > 0 {
+                // Keep what was on screen where it was
+                let origin = scrollView.contentView.bounds.origin
+                scrollView.contentView.scroll(to: NSPoint(x: origin.x, y: origin.y + insertedAbove))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            } else if wasAtBottom {
                 textView.scrollToEndOfDocument(nil)
             }
         }
@@ -92,6 +155,17 @@ struct ConsoleLogView: NSViewRepresentable {
                 return nil
             }
             return kept
+        }
+
+        /// How many entries of `sequences` come before the shown lines; `nil` unless `sequences`
+        /// is older entries, then all the shown lines, then possibly new ones.
+        private func olderCount(for sequences: [UInt64]) -> Int? {
+            guard let first = shownSequences.first, let start = sequences.firstIndex(of: first),
+                  start > 0, sequences.count >= start + shownSequences.count,
+                  sequences[start..<(start + shownSequences.count)].elementsEqual(shownSequences) else {
+                return nil
+            }
+            return start
         }
 
         private func removeFirstLines(_ count: Int, from storage: NSTextStorage) {
@@ -117,6 +191,29 @@ struct ConsoleLogView: NSViewRepresentable {
                 shownSequences.append(entry.sequence)
                 lineLengths.append(line.length)
             }
+        }
+
+        /// Inserts `entries` above the shown lines; returns the height they take.
+        private func prepend(_ entries: ArraySlice<HammerspoonLogEntry>, format: ConsoleLogFormat,
+                             to storage: NSTextStorage, of textView: NSTextView) -> CGFloat {
+            guard let layoutManager = textView.layoutManager, let container = textView.textContainer else { return 0 }
+            layoutManager.ensureLayout(for: container)
+            let heightBefore = layoutManager.usedRect(for: container).height
+
+            let block = NSMutableAttributedString()
+            var lengths: [Int] = []
+            for entry in entries {
+                let line = format.attributedLine(entry)
+                block.append(line)
+                block.append(newline(format))
+                lengths.append(line.length)
+            }
+            storage.insert(block, at: 0)
+            shownSequences.insert(contentsOf: entries.map(\.sequence), at: 0)
+            lineLengths.insert(contentsOf: lengths, at: 0)
+
+            layoutManager.ensureLayout(for: container)
+            return layoutManager.usedRect(for: container).height - heightBefore
         }
 
         private func newline(_ format: ConsoleLogFormat) -> NSAttributedString {

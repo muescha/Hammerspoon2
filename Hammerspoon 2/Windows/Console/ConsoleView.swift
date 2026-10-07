@@ -75,12 +75,22 @@ struct ConsoleView: View {
     // window accessor below keeps pointing at the original instance via its own @State.
     @State private var viewModel = ConsoleViewModel()
 
-    /// Bounds how many entries get laid out regardless of how much history the
-    /// per-level buffers retain, so render cost doesn't grow just because retention did.
-    private let maxRenderedEntries = 500
+    /// How many entries are shown at first, and how many more each time the log is scrolled
+    /// to the top: the "Console history length" setting. Everything the buffers retain is
+    /// reachable, but only what is looked at gets laid out.
+    private var renderedEntriesStep: Int {
+        settingsManager.consoleHistoryLength
+    }
+    @State private var renderedEntries = SettingsManager.shared.consoleHistoryLength
 
     private var displayedEntries: [HammerspoonLogEntry] {
-        logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: maxRenderedEntries)
+        logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: renderedEntries)
+    }
+
+    /// Shows older entries, if there are any.
+    private func showOlderEntries() {
+        guard displayedEntries.count >= renderedEntries else { return }
+        renderedEntries += renderedEntriesStep
     }
 
     private var logFormat: ConsoleLogFormat {
@@ -155,7 +165,11 @@ struct ConsoleView: View {
             NSWindowAccessor(delegate: viewModel)
                 .frame(width: 0, height: 0)
 
-            ConsoleLogView(entries: displayedEntries, format: logFormat)
+            ConsoleLogView(entries: displayedEntries, format: logFormat, onReachTop: showOlderEntries)
+                // A different filter, search or step starts again with the newest entries
+                .onChange(of: minimumLogLevel) { renderedEntries = renderedEntriesStep }
+                .onChange(of: searchString) { renderedEntries = renderedEntriesStep }
+                .onChange(of: settingsManager.consoleHistoryLength) { renderedEntries = renderedEntriesStep }
                 .frame(minHeight: ConsoleInputDivider.minimumLogHeight)
                 // The same fine border as the input.
                 .consoleFrame()
@@ -214,7 +228,8 @@ struct ConsoleView: View {
             }
             ToolbarItem(id: "copyVisibleLogs") {
                 Button("Copy Logs") {
-                    let logText = displayedEntries
+                    // Everything the filter and the search match, not just the rendered entries
+                    let logText = logs.entries(minimumLevel: minimumLogLevel, searchString: searchString)
                         .map { logFormat.plainLine($0) }
                         .joined(separator: "\n")
                     NSPasteboard.general.clearContents()
