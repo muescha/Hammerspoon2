@@ -29,14 +29,45 @@ extension HammerspoonLogColor {
     }
 }
 
+extension HammerspoonCodeColor {
+    /// The terminal color for a kind of code; the Console uses `nsColor` for the same meaning.
+    nonisolated var textColor: TextColor {
+        switch self {
+        case .keyword:       return .fuchsia
+        case .comment:       return .grey
+        case .identifier:    return .blue
+        case .number:        return .purple
+        case .string:        return .red
+        case .type:          return .aqua
+        case .typeAlternate: return .olive
+        }
+    }
+}
+
 extension HammerspoonLogLine {
     /// The line with terminal colors.
     nonisolated var ansiText: String {
         segments.map { segment in
-            guard let color = segment.color else { return segment.text }
+            let text = segment.highlights.isEmpty ? segment.text : Self.highlighted(segment.text, segment.highlights)
+            guard let color = segment.color else { return text }
             let properties = segment.isBold ? TextProperties(color.textColor, nil, .bold) : TextProperties(color.textColor, nil)
-            return properties.apply(to: segment.text)
+            return properties.apply(to: text)
         }.joined()
+    }
+
+    /// `text` with its syntax colors; the spans are UTF-16 ranges and don't overlap.
+    private nonisolated static func highlighted(_ text: String, _ spans: [HammerspoonCodeSpan]) -> String {
+        let utf16 = Array(text.utf16)
+        var result = ""
+        var position = 0
+        for span in spans.sorted(by: { $0.location < $1.location })
+        where span.location >= position && span.location + span.length <= utf16.count {
+            result += String(decoding: utf16[position..<span.location], as: UTF16.self)
+            let code = String(decoding: utf16[span.location..<(span.location + span.length)], as: UTF16.self)
+            result += TextProperties(span.color.textColor, nil).apply(to: code)
+            position = span.location + span.length
+        }
+        return result + String(decoding: utf16[position...], as: UTF16.self)
     }
 }
 
@@ -69,9 +100,11 @@ private nonisolated final class LogOutput: @unchecked Sendable {
 
 // nonisolated so NSXPCConnection can call logEntry from its internal queue.
 private nonisolated final class HSIPCLogDelegate: NSObject, HSIPCClientProtocol {
-    nonisolated func logEntry(level: String, message: String, date: Date) {
+    nonisolated func logEntry(level: String, message: String, date: Date, source: String, isResult: Bool, highlights: String) {
         guard let logLevel = HammerspoonLogType(name: level) else { return }
-        let line = HammerspoonLogLine(level: logLevel, message: message, date: date)
+        let line = HammerspoonLogLine(level: logLevel, message: message, date: date,
+                                      source: source.isEmpty ? nil : source, isResult: isResult,
+                                      highlights: HammerspoonCodeSpan.decode(highlights))
         LogOutput.shared.print(line.ansiText)
     }
 }
@@ -124,7 +157,7 @@ private actor HSIPCClient {
     }
 
     // Send hello and wait for the "connected" reply.
-    func connect(minLogLevel: Int) async throws {
+    func connect(minLogLevel: Int, name: String, receivesOwnLines: Bool) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 continuation.resume(throwing: error)
@@ -134,12 +167,13 @@ private actor HSIPCClient {
                     userInfo: [NSLocalizedDescriptionKey: "Failed to obtain XPC proxy"]))
                 return
             }
-            proxy.hello(minLogLevel: minLogLevel) { _ in continuation.resume() }
+            proxy.hello(minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines) { _ in continuation.resume() }
         }
     }
 
-    // Evaluate JS and return (result, isError).
-    func eval(code: String) async -> (String, Bool) {
+    // Evaluate JS and return (result, isError). `id` is `HSIPCRequestID.background` for
+    // evaluations the user didn't type.
+    func eval(code: String, id: String = UUID().uuidString) async -> (String, Bool) {
         await withCheckedContinuation { (continuation: CheckedContinuation<(String, Bool), Never>) in
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 continuation.resume(returning: ("XPC error: \(error.localizedDescription)", true))
@@ -148,7 +182,7 @@ private actor HSIPCClient {
                 continuation.resume(returning: ("XPC proxy unavailable", true))
                 return
             }
-            proxy.evaluate(id: UUID().uuidString, code: code) { result, isError in
+            proxy.evaluate(id: id, code: code) { result, isError in
                 continuation.resume(returning: (result, isError))
             }
         }
@@ -161,7 +195,8 @@ private actor HSIPCClient {
 
 private var flags = Flags()
 private let logLevelFlag = flags.string("l", "log-level", description: "Show log messages at or above this level, like the Console's filter.\nLevels: \(HammerspoonLogType.allCases.map(\.name).joined(separator: "  ")), none\nDefault: error (errors, JavaScript output, input and suggestions)")
-private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress 'hs2> ' prompt (useful when piping input)")
+private let nameFlag     = flags.string("n", "name",       description: "Name of this session, shown in its prompt and in the log (default: hs2)")
+private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress the prompt and print only results (useful when piping input)")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
 
 if let failure = flags.parsingFailure() {
@@ -186,6 +221,16 @@ if helpFlag.wasSet {
 }
 
 private let showPrompt = !noPromptFlag.wasSet
+
+/// Interactive: LineReader reads from a terminal, and typed code and results come back from the
+/// log, like in the Console. Otherwise results are printed directly, for scripts.
+private let isInteractive = unsafe showPrompt && isatty(STDIN_FILENO) == 1
+
+/// Shown in the prompt and in the log's Input lines, so sessions can be told apart.
+private let sessionName: String = {
+    let name = nameFlag.value?.trimmingCharacters(in: .whitespaces) ?? ""
+    return name.isEmpty ? "hs2" : name
+}()
 
 private let minLogLevel: Int = {
     guard let str = logLevelFlag.value else { return HammerspoonLogType.error.rawValue }
@@ -229,7 +274,7 @@ private let client = HSIPCClient()
 async let completionLoad = loadCompletions()
 
 do {
-    try await client.connect(minLogLevel: minLogLevel)
+    try await client.connect(minLogLevel: minLogLevel, name: sessionName, receivesOwnLines: isInteractive)
 } catch {
     writeStderr("Error: Cannot connect to Hammerspoon 2.\n")
     writeStderr("Make sure Hammerspoon 2 is running and IPC is enabled:\n")
@@ -244,7 +289,7 @@ let completionTable = await completionLoad
 
 // REPL loop — LineReader provides readline-style editing and history when stdin is a
 // terminal. For piped input or --no-prompt mode, fall back to plain readLine().
-private let lineReader = showPrompt ? LineReader() : nil
+private let lineReader = isInteractive ? LineReader() : nil
 unsafe LogOutput.shared.lineReader = lineReader
 
 if let lr = lineReader, let table = completionTable {
@@ -258,7 +303,7 @@ if let lr = lineReader, let table = completionTable {
         let sem = DispatchSemaphore(value: 0)
         let box = ResultBox<String>()
         Task.detached {
-            let (r, isError) = await client.eval(code: code)
+            let (r, isError) = await client.eval(code: code, id: HSIPCRequestID.background)
             if !isError { unsafe box.value = r }
             sem.signal()
         }
@@ -284,7 +329,7 @@ while true {
     if let lr = lineReader {
         do {
             rawLine = try lr.readLine(
-                prompt: "hs2> ",
+                prompt: HammerspoonLogLine.prompt(for: sessionName),
                 promptProperties: TextProperties(.blue, nil, .bold)
             )
         } catch LineReaderError.CTRLC {
@@ -305,6 +350,14 @@ while true {
     guard !code.isEmpty else { continue }
 
     lineReader?.addHistory(code)
+
+    if let lr = lineReader {
+        // The typed line comes back from the log as an Input line, like in the Console, so the
+        // prompt line is replaced by it; the result follows the same way.
+        lr.eraseLastLine(promptWidth: HammerspoonLogLine.prompt(for: sessionName).count + line.count)
+        _ = await client.eval(code: code)
+        continue
+    }
 
     let (result, isError) = await client.eval(code: code)
 

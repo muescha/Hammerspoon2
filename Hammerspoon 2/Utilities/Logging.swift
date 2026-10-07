@@ -33,6 +33,9 @@ struct HammerspoonLogEntry: Identifiable, Equatable, Hashable {
     var source: String? = nil
     /// Syntax colors in `msg`, for Input lines and results; found once, when logged.
     var highlights: [HammerspoonCodeSpan] = []
+    /// Whether an interactive `hs2` session gets this line back although it's its own; `false`
+    /// for its background evaluations (completion), which would interrupt the typing.
+    var echoesToOrigin = true
 
     var levelString: String {
         get {
@@ -79,14 +82,16 @@ final class HammerspoonLog: Sendable {
         level == .garbage ? Self.garbageBufferCapacity : SettingsManager.shared.consoleHistoryLength
     }
 
-    func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil, source: String? = nil, isResult: Bool = false) {
+    func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil, source: String? = nil,
+             isResult: Bool = false, echoesToOrigin: Bool = true) {
         sequenceCounter += 1
         latestSequence = sequenceCounter
 
         var levelBuffer = buffers[level] ?? []
         levelBuffer.append(HammerspoonLogEntry(
             sequence: sequenceCounter, logType: level, msg: msg, origin: origin, isResult: isResult, source: source,
-            highlights: level == .input || isResult ? ConsoleSignatureHighlighter.codeSpans(msg) : []
+            highlights: level == .input || isResult ? ConsoleSignatureHighlighter.codeSpans(msg) : [],
+            echoesToOrigin: echoesToOrigin
         ))
 
         let cap = capacity(for: level)

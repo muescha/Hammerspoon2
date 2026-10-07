@@ -23,6 +23,10 @@ final class HSIPCServer: NSObject {
     private struct ConnectionEntry {
         let connection: NSXPCConnection
         var minLogLevel: Int = Int.max
+        /// Shown in the prompt of the session's Input lines.
+        var name = "hs2"
+        /// Whether the session gets its own Input lines and results back (interactive `hs2`).
+        var receivesOwnLines = false
     }
 
     // Sequence number of the last log entry forwarded; seeded at start to skip history.
@@ -96,8 +100,15 @@ final class HSIPCServer: NSObject {
         AKDebug("hs.ipc: Client disconnected. Active: \(connections.count)")
     }
 
-    fileprivate func setMinLogLevel(_ level: Int, connectionID: ObjectIdentifier) {
-        connections[connectionID]?.minLogLevel = level
+    fileprivate func configure(connectionID: ObjectIdentifier, minLogLevel: Int, name: String, receivesOwnLines: Bool) {
+        connections[connectionID]?.minLogLevel = minLogLevel
+        connections[connectionID]?.name = name
+        connections[connectionID]?.receivesOwnLines = receivesOwnLines
+    }
+
+    /// The name of the session on `connectionID`, for its Input log lines.
+    fileprivate func name(of connectionID: ObjectIdentifier) -> String {
+        connections[connectionID]?.name ?? "hs2"
     }
 
     // MARK: - Log broadcasting
@@ -124,10 +135,15 @@ final class HSIPCServer: NSObject {
 
         for entry in toSend {
             for (connectionID, connEntry) in connections {
-                guard entry.logType.rawValue >= connEntry.minLogLevel,
-                      entry.origin != connectionID else { continue }
+                // A session's own lines: always to an interactive one, never to a piped one,
+                // which prints its results itself
+                let isOwn = entry.origin == connectionID
+                guard isOwn ? connEntry.receivesOwnLines && entry.echoesToOrigin
+                            : entry.logType.rawValue >= connEntry.minLogLevel else { continue }
                 let proxy = connEntry.connection.remoteObjectProxy as? HSIPCClientProtocol
-                proxy?.logEntry(level: entry.logType.name, message: entry.msg, date: entry.date)
+                proxy?.logEntry(level: entry.logType.name, message: entry.msg, date: entry.date,
+                                source: entry.source ?? "", isResult: entry.isResult,
+                                highlights: HammerspoonCodeSpan.encode(entry.highlights))
             }
         }
     }
@@ -200,11 +216,10 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         self.connectionID = ObjectIdentifier(connection)
     }
 
-    func hello(minLogLevel: Int, withReply reply: @escaping (String) -> Void) {
-        let level = minLogLevel
+    func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void) {
         let id = connectionID
         unsafe Task { @MainActor [weak server] in
-            server?.setMinLogLevel(level, connectionID: id)
+            server?.configure(connectionID: id, minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines)
         }
         reply("connected")
     }
@@ -218,14 +233,17 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         }
         let box = ReplyBox(reply)
         let origin = connectionID
-        Task { @MainActor in
+        // The session's background evaluations (completion) aren't echoed back to it
+        let echoes = id != HSIPCRequestID.background
+        unsafe Task { @MainActor [weak server] in
             // Shown in the Console and in other hs2 sessions, like the Console's own input
-            HammerspoonLog.shared.log(.input, code, origin: origin, source: "hs2")
+            let name = server?.name(of: origin) ?? "hs2"
+            HammerspoonLog.shared.log(.input, code, origin: origin, source: name, echoesToOrigin: echoes)
             let (result, isError) = HSIPCConnectionHandler.evalJS(code)
             if isError {
-                HammerspoonLog.shared.log(.error, result, origin: origin)
+                HammerspoonLog.shared.log(.error, result, origin: origin, echoesToOrigin: echoes)
             } else if result != "undefined" {
-                HammerspoonLog.shared.log(.javaScript, result, origin: origin, isResult: true)
+                HammerspoonLog.shared.log(.javaScript, result, origin: origin, isResult: true, echoesToOrigin: echoes)
             }
             box.call(result, isError)
         }

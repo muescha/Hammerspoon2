@@ -14,8 +14,11 @@ import Foundation
     ///
     /// - Parameter minLogLevel: Minimum log severity raw value to receive.
     ///   Pass `Int.max` to suppress all log messages.
+    /// - Parameter name: The session's name, shown in the prompt of its Input log lines.
+    /// - Parameter receivesOwnLines: Also send the session its own Input lines and results,
+    ///   whatever `minLogLevel` is: an interactive `hs2` shows everything from the log.
     /// - Parameter reply: Called with `"connected"` on success.
-    nonisolated func hello(minLogLevel: Int, withReply reply: @escaping (String) -> Void)
+    nonisolated func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void)
 
     /// Evaluate JavaScript in the live Hammerspoon 2 engine.
     ///
@@ -27,6 +30,18 @@ import Foundation
 
 /// Implemented by the `hs` CLI tool; called by Hammerspoon 2 to push log entries.
 @objc protocol HSIPCClientProtocol: NSObjectProtocol {
-    /// Deliver a single log entry to the CLI, with the time it was logged.
-    nonisolated func logEntry(level: String, message: String, date: Date)
+    /// Deliver a single log entry to the CLI.
+    ///
+    /// - Parameter date: When it was logged.
+    /// - Parameter source: Who typed an Input line: an `hs2` session's name, empty for the Console.
+    /// - Parameter isResult: The message is the result of evaluated code.
+    /// - Parameter highlights: Syntax colors in the message (`HammerspoonCodeSpan.encode`).
+    nonisolated func logEntry(level: String, message: String, date: Date, source: String, isResult: Bool, highlights: String)
+}
+
+/// Request ids for `HSIPCServerProtocol.evaluate(id:code:withReply:)` with a meaning.
+enum HSIPCRequestID {
+    /// An evaluation the user didn't type (e.g. `hs2`'s completion): logged, but not sent back
+    /// to the session as its own lines.
+    nonisolated static let background = "background"
 }
