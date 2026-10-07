@@ -12,23 +12,7 @@
 import Foundation
 import CommandLineKit
 
-// MARK: - Log levels (must match HammerspoonLogType raw values)
-
-extension HammerspoonLogType {
-    nonisolated init?(string: String) {
-        switch string.lowercased() {
-        case "garbage":                     self = .Garbage
-        case "debug":                       self = .Debug
-        case "info":                        self = .Info
-        case "warning", "warn":             self = .Warning
-        case "error":                       self = .Error
-        case "javascript", "console", "js": self = .Console
-        case "input":                       self = .Input
-        default: return nil
-        }
-    }
-
-}
+// MARK: - Log output
 
 extension HammerspoonLogColor {
     /// The terminal color for a log level; the Console uses `nsColor` for the same meaning.
@@ -86,7 +70,7 @@ private nonisolated final class LogOutput: @unchecked Sendable {
 // nonisolated so NSXPCConnection can call logEntry from its internal queue.
 private nonisolated final class HSIPCLogDelegate: NSObject, HSIPCClientProtocol {
     nonisolated func logEntry(level: String, message: String, date: Date) {
-        guard let logLevel = HammerspoonLogType(string: level) else { return }
+        guard let logLevel = HammerspoonLogType(name: level) else { return }
         let line = HammerspoonLogLine(level: logLevel, message: message, date: date)
         LogOutput.shared.print(line.ansiText)
     }
@@ -176,7 +160,7 @@ private actor HSIPCClient {
 // MARK: - Argument parsing
 
 private var flags = Flags()
-private let logLevelFlag = flags.string("l", "log-level", description: "Show log messages at or above this level.\nLevels: garbage  debug  info  warning  error  javascript\nDefault: none (no log messages shown)")
+private let logLevelFlag = flags.string("l", "log-level", description: "Show log messages at or above this level, like the Console's filter.\nLevels: \(HammerspoonLogType.allCases.map(\.name).joined(separator: "  ")), none\nDefault: error (errors, JavaScript output, input and suggestions)")
 private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress 'hs2> ' prompt (useful when piping input)")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
 
@@ -204,9 +188,13 @@ if helpFlag.wasSet {
 private let showPrompt = !noPromptFlag.wasSet
 
 private let minLogLevel: Int = {
-    guard let str = logLevelFlag.value else { return Int.max }
+    guard let str = logLevelFlag.value else { return HammerspoonLogType.error.rawValue }
     if str.lowercased() == "none" { return Int.max }
-    return HammerspoonLogType(string: str)?.rawValue ?? Int.max
+    guard let level = HammerspoonLogType(name: str) else {
+        writeStderr("error: unknown log level '\(str)'\n")
+        exit(1)
+    }
+    return level.rawValue
 }()
 
 // MARK: - Completion helpers

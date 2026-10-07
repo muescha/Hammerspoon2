@@ -10,7 +10,7 @@ import SwiftUI
 @_documentation(visibility: private)
 struct SettingsConsoleView: View {
     @State private var settingsManager = SettingsManager.shared
-    @AppStorage("minimumLogLevel") var minimumLogLevel: HammerspoonLogType = .Debug
+    @AppStorage("minimumLogLevel") var minimumLogLevel: HammerspoonLogType = .debug
 
     var body: some View {
         HStack {
@@ -30,8 +30,8 @@ struct SettingsConsoleView: View {
                         Text("Minimum log level:")
                             .gridColumnAlignment(.trailing)
                         Picker("", selection: $minimumLogLevel) {
-                            ForEach(HammerspoonLogType.allCases.filter { $0 != .Autocomplete }){ item in
-                                Text(item.asString)
+                            ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete }){ item in
+                                Text(item.displayName)
                             }
                         }
                         .labelsHidden()

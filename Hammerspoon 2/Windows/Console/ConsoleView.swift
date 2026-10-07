@@ -68,7 +68,7 @@ struct ConsoleView: View {
     @Environment(\.timeZone) var timeZone
     @Environment(\.calendar) var calendar
 
-    @AppStorage("minimumLogLevel") var minimumLogLevel: HammerspoonLogType = .Debug
+    @AppStorage("minimumLogLevel") var minimumLogLevel: HammerspoonLogType = .debug
 
     // @State keeps this instance stable across body re-evaluations, which can otherwise
     // reconstruct ConsoleView (and a plain stored property along with it) while the
@@ -141,9 +141,9 @@ struct ConsoleView: View {
             let typeString = "\(type(of: result))"
             if typeString == "__NSCFBoolean" {
                 let boolResult = result as! NSNumber
-                AKConsole("\(boolResult.boolValue)")
+                AKJavaScript("\(boolResult.boolValue)")
             } else {
-                AKConsole(String(describing: result))
+                AKJavaScript(String(describing: result))
             }
         }
         evalString = ""
@@ -185,8 +185,8 @@ struct ConsoleView: View {
         .toolbar(id: "console-toolbar") {
             ToolbarItem(id: "minimumLogLevel") {
                 Picker("Minimum log level", selection: $minimumLogLevel) {
-                    ForEach(HammerspoonLogType.allCases.filter { $0 != .Autocomplete }){ item in
-                        Text(item.asString)
+                    ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete }){ item in
+                        Text(item.displayName)
                     }
                 }
             }
@@ -198,7 +198,7 @@ struct ConsoleView: View {
                     savePanel.begin { response in
                         if response == .OK, let url = savePanel.url {
                             let logText = logs.entries(minimumLevel: minimumLogLevel)
-                                .filter { $0.logType != .Autocomplete }
+                                .filter { $0.logType != .autocomplete }
                                 .map { logFormat.plainLine($0) }
                                 .joined(separator: "\n")
                             do {

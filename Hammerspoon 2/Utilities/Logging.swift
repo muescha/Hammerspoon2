@@ -29,7 +29,7 @@ struct HammerspoonLogEntry: Identifiable, Equatable, Hashable {
 
     var levelString: String {
         get {
-            return self.logType.asString
+            return self.logType.displayName
         }
     }
 }
@@ -49,7 +49,7 @@ extension Logger {
 final class HammerspoonLog: Sendable {
     static let shared = HammerspoonLog()
 
-    /// `.Garbage` entries (module lifecycle/GC diagnostics) are extremely high volume
+    /// `.garbage` entries (module lifecycle/GC diagnostics) are extremely high volume
     /// compared to normal user-facing logging, so they get their own small, fixed
     /// capacity rather than sharing `consoleHistoryLength` with everything else.
     private static let garbageBufferCapacity = 200
@@ -69,7 +69,7 @@ final class HammerspoonLog: Sendable {
     private(set) var latestSequence: UInt64 = 0
 
     private func capacity(for level: HammerspoonLogType) -> Int {
-        level == .Garbage ? Self.garbageBufferCapacity : SettingsManager.shared.consoleHistoryLength
+        level == .garbage ? Self.garbageBufferCapacity : SettingsManager.shared.consoleHistoryLength
     }
 
     func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil) {
@@ -141,43 +141,43 @@ func AKLog(_ level: HammerspoonLogType, _ msg: String) {
 @_documentation(visibility: private)
 func AKInfo(_ msg: String) {
     Logger.Hammerspoon.info("\(msg)")
-    AKLog(.Info, msg)
+    AKLog(.info, msg)
 }
 
 @_documentation(visibility: private)
 func AKWarning(_ msg: String) {
     Logger.Hammerspoon.warning("\(msg)")
-    AKLog(.Warning, msg)
+    AKLog(.warning, msg)
 }
 
 @_documentation(visibility: private)
 func AKError(_ msg: String) {
     Logger.Hammerspoon.error("\(msg)")
-    AKLog(.Error, msg)
+    AKLog(.error, msg)
 }
 
 @_documentation(visibility: private)
 func AKDebug(_ msg: String) {
     Logger.Hammerspoon.debug("\(msg)")
-    AKLog(.Debug, msg)
+    AKLog(.debug, msg)
 }
 
 @_documentation(visibility: private)
 func AKInput(_ msg: String) {
     Logger.Hammerspoon.info("Input: \(msg)")
-    AKLog(.Input, msg)
+    AKLog(.input, msg)
 }
 
 @_documentation(visibility: private)
-func AKConsole(_ msg: String) {
-    Logger.Hammerspoon.info("JS Console: \(msg)")
-    AKLog(.Console, msg)
+func AKJavaScript(_ msg: String) {
+    Logger.Hammerspoon.info("JavaScript: \(msg)")
+    AKLog(.javaScript, msg)
 }
 
 @_documentation(visibility: private)
 func AKAutocomplete(_ msg: String) {
     // NOTE: This does not pass into Logger, there's really no need
-    AKLog(.Autocomplete, msg)
+    AKLog(.autocomplete, msg)
 }
 
 /// Lock-free, thread-agnostic gate for `AKGarbage`. `AKGarbage` is called from
@@ -197,5 +197,5 @@ func AKGarbage(_ msg: @autoclosure () -> String) {
     guard garbageLoggingGate.load(ordering: .relaxed) else { return }
     let message = msg()
     Logger.Hammerspoon.debug("\(message)")
-    AKLog(.Garbage, message)
+    AKLog(.garbage, message)
 }

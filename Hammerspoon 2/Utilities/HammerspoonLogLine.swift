@@ -34,7 +34,7 @@ nonisolated struct HammerspoonLogLine {
         ))
         segments = [
             Segment(text: time + "  ", color: .muted, isBold: false),
-            Segment(text: level.marker, color: level.color, isBold: level != .Garbage),
+            Segment(text: level.marker, color: level.color, isBold: level != .garbage),
             Segment(text: "  " + message, color: level.colorsMessage ? level.color : nil, isBold: false),
         ]
     }

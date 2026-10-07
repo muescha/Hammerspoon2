@@ -38,21 +38,21 @@ struct HammerspoonLogTests {
         SettingsManager.shared.consoleHistoryLength = 3
 
         for i in 0..<10 {
-            HammerspoonLog.shared.log(.Debug, "\(tag) debug \(i)")
+            HammerspoonLog.shared.log(.debug, "\(tag) debug \(i)")
         }
-        HammerspoonLog.shared.log(.Warning, "\(tag) warning A")
-        HammerspoonLog.shared.log(.Warning, "\(tag) warning B")
+        HammerspoonLog.shared.log(.warning, "\(tag) warning A")
+        HammerspoonLog.shared.log(.warning, "\(tag) warning B")
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage)
             .filter { $0.msg.hasPrefix(tag) }
-        let debugCount = entries.filter { $0.logType == .Debug }.count
-        let warningCount = entries.filter { $0.logType == .Warning }.count
+        let debugCount = entries.filter { $0.logType == .debug }.count
+        let warningCount = entries.filter { $0.logType == .warning }.count
 
         #expect(debugCount == 3, "Debug buffer should be capped to consoleHistoryLength")
         #expect(warningCount == 2, "Warning entries should survive Debug spam untouched")
     }
 
-    @Test(".Garbage buffer capacity is independent of consoleHistoryLength")
+    @Test(".garbage buffer capacity is independent of consoleHistoryLength")
     func testGarbageCapacityIndependence() {
         let tag = uniqueTag()
         let originalCap = SettingsManager.shared.consoleHistoryLength
@@ -60,23 +60,23 @@ struct HammerspoonLogTests {
         SettingsManager.shared.consoleHistoryLength = 5000
 
         for i in 0..<250 {
-            HammerspoonLog.shared.log(.Garbage, "\(tag) garbage \(i)")
+            HammerspoonLog.shared.log(.garbage, "\(tag) garbage \(i)")
         }
 
-        let garbageCount = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
-            .filter { $0.logType == .Garbage && $0.msg.hasPrefix(tag) }.count
+        let garbageCount = HammerspoonLog.shared.entries(minimumLevel: .garbage)
+            .filter { $0.logType == .garbage && $0.msg.hasPrefix(tag) }.count
         #expect(garbageCount == 200, "Garbage buffer should be capped at its own hardcoded capacity regardless of consoleHistoryLength")
     }
 
     @Test("Merged entries are ordered chronologically across levels")
     func testChronologicalMerge() {
         let tag = uniqueTag()
-        HammerspoonLog.shared.log(.Warning, "\(tag) 1")
-        HammerspoonLog.shared.log(.Debug, "\(tag) 2")
-        HammerspoonLog.shared.log(.Error, "\(tag) 3")
-        HammerspoonLog.shared.log(.Debug, "\(tag) 4")
+        HammerspoonLog.shared.log(.warning, "\(tag) 1")
+        HammerspoonLog.shared.log(.debug, "\(tag) 2")
+        HammerspoonLog.shared.log(.error, "\(tag) 3")
+        HammerspoonLog.shared.log(.debug, "\(tag) 4")
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage)
             .filter { $0.msg.hasPrefix(tag) }
         #expect(entries.map { $0.msg } == ["\(tag) 1", "\(tag) 2", "\(tag) 3", "\(tag) 4"])
     }
@@ -84,23 +84,23 @@ struct HammerspoonLogTests {
     @Test("minimumLevel excludes lower severities")
     func testMinimumLevelFiltering() {
         let tag = uniqueTag()
-        HammerspoonLog.shared.log(.Debug, "\(tag) debug")
-        HammerspoonLog.shared.log(.Info, "\(tag) info")
-        HammerspoonLog.shared.log(.Warning, "\(tag) warning")
-        HammerspoonLog.shared.log(.Error, "\(tag) error")
+        HammerspoonLog.shared.log(.debug, "\(tag) debug")
+        HammerspoonLog.shared.log(.info, "\(tag) info")
+        HammerspoonLog.shared.log(.warning, "\(tag) warning")
+        HammerspoonLog.shared.log(.error, "\(tag) error")
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Warning)
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .warning)
             .filter { $0.msg.hasPrefix(tag) }
-        #expect(entries.map { $0.logType } == [.Warning, .Error])
+        #expect(entries.map { $0.logType } == [.warning, .error])
     }
 
     @Test("searchString filters by substring")
     func testSearchStringFiltering() {
         let tag = uniqueTag()
-        HammerspoonLog.shared.log(.Info, "\(tag) hello world")
-        HammerspoonLog.shared.log(.Info, "\(tag) goodbye world")
+        HammerspoonLog.shared.log(.info, "\(tag) hello world")
+        HammerspoonLog.shared.log(.info, "\(tag) goodbye world")
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage, searchString: "\(tag) hello")
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage, searchString: "\(tag) hello")
         #expect(entries.count == 1)
         #expect(entries.first?.msg == "\(tag) hello world")
     }
@@ -115,9 +115,9 @@ struct HammerspoonLogTests {
         // deterministic without needing to wait for anything.
         AKGarbage("\(tag) should not be stored")
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage)
             .filter { $0.msg.hasPrefix(tag) }
-        #expect(entries.filter { $0.logType == .Garbage }.isEmpty)
+        #expect(entries.filter { $0.logType == .garbage }.isEmpty)
     }
 
     /// `AKLog` dispatches into the shared log via a fire-and-forget
@@ -141,12 +141,12 @@ struct HammerspoonLogTests {
 
         AKGarbage("\(tag) should be stored")
         await waitUntil {
-            HammerspoonLog.shared.entries(minimumLevel: .Garbage)
-                .contains { $0.logType == .Garbage && $0.msg == "\(tag) should be stored" }
+            HammerspoonLog.shared.entries(minimumLevel: .garbage)
+                .contains { $0.logType == .garbage && $0.msg == "\(tag) should be stored" }
         }
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
-        #expect(entries.contains { $0.logType == .Garbage && $0.msg == "\(tag) should be stored" })
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage)
+        #expect(entries.contains { $0.logType == .garbage && $0.msg == "\(tag) should be stored" })
     }
 
     @Test("garbageLoggingEnabled setting drives the AKGarbage gate")
@@ -161,11 +161,11 @@ struct HammerspoonLogTests {
         SettingsManager.shared.garbageLoggingEnabled = true
         AKGarbage("\(tag) via settings")
         await waitUntil {
-            HammerspoonLog.shared.entries(minimumLevel: .Garbage)
-                .contains { $0.logType == .Garbage && $0.msg == "\(tag) via settings" }
+            HammerspoonLog.shared.entries(minimumLevel: .garbage)
+                .contains { $0.logType == .garbage && $0.msg == "\(tag) via settings" }
         }
 
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
-        #expect(entries.contains { $0.logType == .Garbage && $0.msg == "\(tag) via settings" })
+        let entries = HammerspoonLog.shared.entries(minimumLevel: .garbage)
+        #expect(entries.contains { $0.logType == .garbage && $0.msg == "\(tag) via settings" })
     }
 }

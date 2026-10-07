@@ -68,7 +68,7 @@ import JavaScriptCoreExtras
     }
 
     @objc func log(_ value: JSValue) {
-        AKConsole(Self.formattedArguments())
+        AKJavaScript(Self.formattedArguments())
     }
 
     @objc func error(_ value: JSValue) {

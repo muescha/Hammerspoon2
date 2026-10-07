@@ -6,43 +6,70 @@
 //
 
 
+/// A log level. Each level has one name everywhere: `name` for `hs2 --log-level` and the IPC
+/// log push, `displayName` for the Console's filter, `marker` in log lines.
+///
+/// Shared with the `hs2` target.
 @_documentation(visibility: private)
 enum HammerspoonLogType: Int, CaseIterable, Identifiable {
     // Raw values are deliberately spaced out so future cases can be inserted
     // without reshuffling the severity ordering (or persisted @AppStorage values)
     // of existing cases.
-    case Garbage = 0
-    case Debug = 10
-    case Info = 20
-    case Warning = 30
-    case Error = 40
-    case Console = 50
+    case garbage = 0
+    case debug = 10
+    case info = 20
+    case warning = 30
+    case error = 40
+    /// `console.log()` output and the results of code evaluated in the Console or in `hs2`.
+    case javaScript = 50
     /// Code typed in the Console or in `hs2`, logged before it runs.
-    case Input = 55
-    case Autocomplete = 60
+    case input = 55
+    /// The candidates of the Console's TextField input completion.
+    case autocomplete = 60
 
     var id: Self { self }
-    var asString: String {
-        switch (self) {
-        case .Garbage:
-            return "Garbage"
-        case .Debug:
-            return "Debug"
-        case .Info:
-            return "Info"
-        case .Warning:
-            return "Warning"
-        case .Error:
-            return "Error"
-        case .Console:
-            return "JavaScript"
-        case .Input:
-            return "Input"
-        case .Autocomplete:
-            return "Autocomplete"
+
+    /// The level's name for `hs2 --log-level` and the IPC log push, e.g. `javascript`.
+    nonisolated var name: String {
+        switch self {
+        case .garbage:      return "garbage"
+        case .debug:        return "debug"
+        case .info:         return "info"
+        case .warning:      return "warning"
+        case .error:        return "error"
+        case .javaScript:   return "javascript"
+        case .input:        return "input"
+        case .autocomplete: return "autocomplete"
+        }
+    }
+
+    /// The level's name in the Console's filter, e.g. `JavaScript`.
+    nonisolated var displayName: String {
+        switch self {
+        case .garbage:      return "Garbage"
+        case .debug:        return "Debug"
+        case .info:         return "Info"
+        case .warning:      return "Warning"
+        case .error:        return "Error"
+        case .javaScript:   return "JavaScript"
+        case .input:        return "Input"
+        case .autocomplete: return "Autocomplete"
+        }
+    }
+
+    /// The level named `name` (any case), also accepting the older names `console`, `js` and
+    /// `warn`.
+    nonisolated init?(name: String) {
+        switch name.lowercased() {
+        case "console", "js": self = .javaScript
+        case "warn":          self = .warning
+        default:
+            guard let level = Self.allCases.first(where: { $0.name == name.lowercased() }) else { return nil }
+            self = level
         }
     }
 }
+
 /// The color a log level is shown in, by meaning. The Console maps it to an `NSColor`, `hs2`
 /// to a terminal color, so both show the same level the same way.
 @_documentation(visibility: private)
@@ -60,14 +87,14 @@ extension HammerspoonLogType {
     /// The fixed-width name in a log line's marker, e.g. `ERROR  ` in `[ERROR  ]`.
     nonisolated var label: String {
         switch self {
-        case .Garbage: return "GARBAGE"
-        case .Debug:   return "DEBUG  "
-        case .Info:    return "INFO   "
-        case .Warning: return "WARNING"
-        case .Error:   return "ERROR  "
-        case .Console: return "JS     "
-        case .Input:   return "INPUT  "
-        case .Autocomplete: return "AUTOCMPL"
+        case .garbage:      return "GARBAGE"
+        case .debug:        return "DEBUG  "
+        case .info:         return "INFO   "
+        case .warning:      return "WARNING"
+        case .error:        return "ERROR  "
+        case .javaScript:   return "JS     "
+        case .input:        return "INPUT  "
+        case .autocomplete: return "SUGGEST"
         }
     }
 
@@ -77,21 +104,21 @@ extension HammerspoonLogType {
     /// The color of the marker.
     nonisolated var color: HammerspoonLogColor {
         switch self {
-        case .Garbage, .Debug: return .muted
-        case .Info:            return .info
-        case .Warning:         return .warning
-        case .Error:           return .error
-        case .Console:         return .javaScript
-        case .Input:           return .input
-        case .Autocomplete:    return .autocomplete
+        case .garbage, .debug: return .muted
+        case .info:            return .info
+        case .warning:         return .warning
+        case .error:           return .error
+        case .javaScript:      return .javaScript
+        case .input:           return .input
+        case .autocomplete:    return .autocomplete
         }
     }
 
     /// Whether the message is shown in the marker's color too, not just the marker.
     nonisolated var colorsMessage: Bool {
         switch self {
-        case .Garbage, .Warning, .Error, .Autocomplete: return true
-        case .Debug, .Info, .Console, .Input:           return false
+        case .garbage, .warning, .error, .autocomplete: return true
+        case .debug, .info, .javaScript, .input:        return false
         }
     }
 }
