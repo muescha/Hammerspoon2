@@ -62,12 +62,28 @@ private nonisolated func writeStderr(_ s: String) {
 
 // MARK: - Log delegate (receives pushed log entries from Hammerspoon 2)
 
+// Where log entries are printed. While the REPL reads a line, LineReader prints them above
+// the prompt and redraws the prompt and the input below them.
+// @unchecked Sendable is safe: `lineReader` is set once, before the first line is read, and
+// `LineReader.printAbove` may be called from any thread.
+private nonisolated final class LogOutput: @unchecked Sendable {
+    static let shared = LogOutput()
+    nonisolated(unsafe) var lineReader: LineReader?
+
+    func print(_ text: String) {
+        if let lineReader = unsafe lineReader {
+            lineReader.printAbove(text)
+        } else {
+            Swift.print(text)
+        }
+    }
+}
+
 // nonisolated so NSXPCConnection can call logEntry from its internal queue.
 private nonisolated final class HSIPCLogDelegate: NSObject, HSIPCClientProtocol {
     nonisolated func logEntry(level: String, message: String) {
         guard let logLevel = HammerspoonLogType(string: level) else { return }
-        // '\n' before the message keeps output clean even when a readline prompt is showing.
-        print("\n\(logLevel.textProperties.apply(to: "[\(logLevel.label)]")) \(message)")
+        LogOutput.shared.print("\(logLevel.textProperties.apply(to: "[\(logLevel.label)]")) \(message)")
     }
 }
 
@@ -203,6 +219,16 @@ private final class ResultBox<T: Sendable>: @unchecked Sendable {
 // HSIPCClient is an actor so it runs on the Swift cooperative pool independently of the
 // main thread, preventing NWConnection-style blocking conflicts.
 
+// Restore the terminal on every exit: `exit(1)` from the connection's invalidation handler
+// (e.g. when Hammerspoon 2 restarts) would otherwise leave it in LineReader's raw mode, and
+// the shell's next output would run down the screen as a staircase.
+private nonisolated(unsafe) var originalTerminalAttributes = termios()
+if unsafe isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAttributes) == 0 {
+    atexit {
+        _ = unsafe tcsetattr(STDIN_FILENO, TCSANOW, &originalTerminalAttributes)
+    }
+}
+
 private let client = HSIPCClient()
 
 // Parse api.json concurrently with the XPC connection so completions are ready
@@ -226,6 +252,7 @@ let completionTable = await completionLoad
 // REPL loop — LineReader provides readline-style editing and history when stdin is a
 // terminal. For piped input or --no-prompt mode, fall back to plain readLine().
 private let lineReader = showPrompt ? LineReader() : nil
+unsafe LogOutput.shared.lineReader = lineReader
 
 if let lr = lineReader, let table = completionTable {
     // Synchronous IPC round-trip for live JS reflection (tab-completion only).
