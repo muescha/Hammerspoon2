@@ -25,8 +25,8 @@ final class HSIPCServer: NSObject {
         var minLogLevel: Int = Int.max
     }
 
-    // UUIDs of log entries already forwarded; seeded at start to skip history.
-    private var broadcastedEntryIDs = Set<UUID>()
+    // Sequence number of the last log entry forwarded; seeded at start to skip history.
+    private var lastBroadcastSequence: UInt64 = 0
     private var observationTask: Task<Void, Never>?
 
     // MARK: - Lifecycle
@@ -80,7 +80,6 @@ final class HSIPCServer: NSObject {
         listener?.invalidate()
         listener = nil
         isListening = false
-        broadcastedEntryIDs.removeAll()
         AKDebug("hs.ipc: Server stopped")
     }
 
@@ -104,7 +103,7 @@ final class HSIPCServer: NSObject {
     // MARK: - Log broadcasting
 
     private func startObservingLog() {
-        broadcastedEntryIDs = Set(HammerspoonLog.shared.entries(minimumLevel: .Garbage).map { $0.id })
+        lastBroadcastSequence = HammerspoonLog.shared.latestSequence
         observationTask = Task { [weak self] in
             // Watch the cheap sequence counter rather than the full merged/filtered
             // `entries(minimumLevel:)`, so this doesn't pay for a flatten+filter+sort
@@ -119,17 +118,9 @@ final class HSIPCServer: NSObject {
     }
 
     private func broadcastNewEntries() {
+        let toSend = HammerspoonLog.shared.entries(after: lastBroadcastSequence)
+        lastBroadcastSequence = HammerspoonLog.shared.latestSequence
         guard !connections.isEmpty else { return }
-        let entries = HammerspoonLog.shared.entries(minimumLevel: .Garbage)
-        var toSend: [HammerspoonLogEntry] = []
-
-        for entry in entries where !broadcastedEntryIDs.contains(entry.id) {
-            toSend.append(entry)
-            broadcastedEntryIDs.insert(entry.id)
-        }
-
-        let currentIDs = Set(entries.map { $0.id })
-        broadcastedEntryIDs = broadcastedEntryIDs.intersection(currentIDs)
 
         for entry in toSend {
             for connEntry in connections.values {

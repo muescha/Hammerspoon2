@@ -94,6 +94,35 @@ final class HammerspoonLog: Sendable {
             .sorted { $0.sequence < $1.sequence }
     }
 
+    /// Like `entries(minimumLevel:searchString:)`, but only the newest `limit` entries. Takes at
+    /// most `limit` from the end of each buffer before merging, so the cost depends on `limit`,
+    /// not on how much history the buffers retain — this runs on every Console redraw.
+    func entries(minimumLevel: HammerspoonLogType, searchString: String = "", limit: Int) -> [HammerspoonLogEntry] {
+        let newest = HammerspoonLogType.allCases
+            .filter { $0.rawValue >= minimumLevel.rawValue }
+            .flatMap { level -> [HammerspoonLogEntry] in
+                let buffer = buffers[level] ?? []
+                guard !searchString.isEmpty else { return Array(buffer.suffix(limit)) }
+                var matches: [HammerspoonLogEntry] = []
+                for entry in buffer.reversed() where entry.msg.localizedStandardContains(searchString) {
+                    matches.append(entry)
+                    if matches.count == limit { break }
+                }
+                return matches
+            }
+            .sorted { $0.sequence < $1.sequence }
+        return Array(newest.suffix(limit))
+    }
+
+    /// The entries logged after `sequence`, oldest first: what is new since a consumer last
+    /// looked (e.g. hs.ipc's log forwarding). Each buffer is in logging order, so only its new
+    /// tail is visited.
+    func entries(after sequence: UInt64) -> [HammerspoonLogEntry] {
+        buffers.values
+            .flatMap { buffer in buffer.reversed().prefix { $0.sequence > sequence } }
+            .sorted { $0.sequence < $1.sequence }
+    }
+
     func clearLog() {
         buffers.removeAll()
     }
