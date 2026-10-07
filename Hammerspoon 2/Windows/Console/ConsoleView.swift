@@ -126,7 +126,7 @@ struct ConsoleView: View {
 
     fileprivate func handleSubmit() {
         // Echo the command
-        AKInfo("> \(evalString)")
+        AKInput("> \(evalString)")
 
         evalHistory.append(evalString)
         evalIndex = -1

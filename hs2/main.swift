@@ -23,6 +23,7 @@ extension HammerspoonLogType {
         case "warning", "warn":             self = .Warning
         case "error":                       self = .Error
         case "javascript", "console", "js": self = .Console
+        case "input":                       self = .Input
         default: return nil
         }
     }
@@ -38,6 +39,7 @@ extension HammerspoonLogColor {
         case .warning:      return .yellow
         case .error:        return .red
         case .javaScript:   return .green
+        case .input:        return .fuchsia
         case .autocomplete: return .teal
         }
     }

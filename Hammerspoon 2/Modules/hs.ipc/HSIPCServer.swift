@@ -123,8 +123,9 @@ final class HSIPCServer: NSObject {
         guard !connections.isEmpty else { return }
 
         for entry in toSend {
-            for connEntry in connections.values {
-                guard entry.logType.rawValue >= connEntry.minLogLevel else { continue }
+            for (connectionID, connEntry) in connections {
+                guard entry.logType.rawValue >= connEntry.minLogLevel,
+                      entry.origin != connectionID else { continue }
                 let proxy = connEntry.connection.remoteObjectProxy as? HSIPCClientProtocol
                 proxy?.logEntry(level: entry.logType.asString, message: entry.msg, date: entry.date)
             }
@@ -216,8 +217,16 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             init(_ fn: @escaping (String, Bool) -> Void) { call = fn }
         }
         let box = ReplyBox(reply)
+        let origin = connectionID
         Task { @MainActor in
+            // Shown in the Console and in other hs2 sessions, like the Console's own input
+            HammerspoonLog.shared.log(.Input, "hs2> \(code)", origin: origin)
             let (result, isError) = HSIPCConnectionHandler.evalJS(code)
+            if isError {
+                HammerspoonLog.shared.log(.Error, result, origin: origin)
+            } else if result != "undefined" {
+                HammerspoonLog.shared.log(.Console, result, origin: origin)
+            }
             box.call(result, isError)
         }
     }

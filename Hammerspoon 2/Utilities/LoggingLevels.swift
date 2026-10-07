@@ -17,6 +17,8 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
     case Warning = 30
     case Error = 40
     case Console = 50
+    /// Code typed in the Console or in `hs2`, logged before it runs.
+    case Input = 55
     case Autocomplete = 60
 
     var id: Self { self }
@@ -34,6 +36,8 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
             return "Error"
         case .Console:
             return "JavaScript"
+        case .Input:
+            return "Input"
         case .Autocomplete:
             return "Autocomplete"
         }
@@ -48,6 +52,7 @@ nonisolated enum HammerspoonLogColor {
     case warning
     case error
     case javaScript
+    case input
     case autocomplete
 }
 
@@ -61,6 +66,7 @@ extension HammerspoonLogType {
         case .Warning: return "WARNING"
         case .Error:   return "ERROR  "
         case .Console: return "JS     "
+        case .Input:   return "INPUT  "
         case .Autocomplete: return "AUTOCMPL"
         }
     }
@@ -76,6 +82,7 @@ extension HammerspoonLogType {
         case .Warning:         return .warning
         case .Error:           return .error
         case .Console:         return .javaScript
+        case .Input:           return .input
         case .Autocomplete:    return .autocomplete
         }
     }
@@ -84,7 +91,7 @@ extension HammerspoonLogType {
     nonisolated var colorsMessage: Bool {
         switch self {
         case .Garbage, .Warning, .Error, .Autocomplete: return true
-        case .Debug, .Info, .Console:                   return false
+        case .Debug, .Info, .Console, .Input:           return false
         }
     }
 }

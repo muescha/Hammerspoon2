@@ -23,6 +23,9 @@ struct HammerspoonLogEntry: Identifiable, Equatable, Hashable {
     let sequence: UInt64
     let logType: HammerspoonLogType
     let msg: String
+    /// The `hs2` connection whose input or result this is, so `hs.ipc` doesn't send the
+    /// connection its own lines back. `nil` for everything else.
+    var origin: ObjectIdentifier? = nil
 
     var levelString: String {
         get {
@@ -69,12 +72,12 @@ final class HammerspoonLog: Sendable {
         level == .Garbage ? Self.garbageBufferCapacity : SettingsManager.shared.consoleHistoryLength
     }
 
-    func log(_ level: HammerspoonLogType, _ msg: String) {
+    func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil) {
         sequenceCounter += 1
         latestSequence = sequenceCounter
 
         var levelBuffer = buffers[level] ?? []
-        levelBuffer.append(HammerspoonLogEntry(sequence: sequenceCounter, logType: level, msg: msg))
+        levelBuffer.append(HammerspoonLogEntry(sequence: sequenceCounter, logType: level, msg: msg, origin: origin))
 
         let cap = capacity(for: level)
         if levelBuffer.count > cap {
@@ -157,6 +160,12 @@ func AKError(_ msg: String) {
 func AKDebug(_ msg: String) {
     Logger.Hammerspoon.debug("\(msg)")
     AKLog(.Debug, msg)
+}
+
+@_documentation(visibility: private)
+func AKInput(_ msg: String) {
+    Logger.Hammerspoon.info("Input: \(msg)")
+    AKLog(.Input, msg)
 }
 
 @_documentation(visibility: private)
