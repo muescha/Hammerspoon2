@@ -17,5 +17,5 @@ import Foundation
 
 /// Implemented by the `hs2` CLI tool; called by Hammerspoon 2 to push log entries.
 @objc protocol HSIPCClientProtocol: NSObjectProtocol {
-    nonisolated func logEntry(level: String, message: String)
+    nonisolated func logEntry(level: String, message: String, date: Date)
 }

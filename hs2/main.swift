@@ -27,28 +27,30 @@ extension HammerspoonLogType {
         }
     }
 
-    nonisolated var textProperties: TextProperties {
+}
+
+extension HammerspoonLogColor {
+    /// The terminal color for a log level; the Console uses `nsColor` for the same meaning.
+    nonisolated var textColor: TextColor {
         switch self {
-        case .Garbage: return TextProperties(.grey, nil)
-        case .Debug:   return TextProperties(.grey, nil, .bold)
-        case .Info:    return TextProperties(.blue, nil, .bold)
-        case .Warning: return TextProperties(.yellow, nil, .bold)
-        case .Error:   return TextProperties(.red, nil, .bold)
-        case .Console: return TextProperties(.green, nil, .bold)
-        case .Autocomplete: return TextProperties(.green, nil, .bold)
+        case .muted:        return .grey
+        case .info:         return .blue
+        case .warning:      return .yellow
+        case .error:        return .red
+        case .javaScript:   return .green
+        case .autocomplete: return .teal
         }
     }
+}
 
-    nonisolated var label: String {
-        switch self {
-        case .Garbage: return "GARBAGE"
-        case .Debug:   return "DEBUG  "
-        case .Info:    return "INFO   "
-        case .Warning: return "WARNING"
-        case .Error:   return "ERROR  "
-        case .Console: return "JS     "
-        case .Autocomplete: return "AUTOCMPL"
-        }
+extension HammerspoonLogLine {
+    /// The line with terminal colors.
+    nonisolated var ansiText: String {
+        segments.map { segment in
+            guard let color = segment.color else { return segment.text }
+            let properties = segment.isBold ? TextProperties(color.textColor, nil, .bold) : TextProperties(color.textColor, nil)
+            return properties.apply(to: segment.text)
+        }.joined()
     }
 }
 
@@ -81,9 +83,10 @@ private nonisolated final class LogOutput: @unchecked Sendable {
 
 // nonisolated so NSXPCConnection can call logEntry from its internal queue.
 private nonisolated final class HSIPCLogDelegate: NSObject, HSIPCClientProtocol {
-    nonisolated func logEntry(level: String, message: String) {
+    nonisolated func logEntry(level: String, message: String, date: Date) {
         guard let logLevel = HammerspoonLogType(string: level) else { return }
-        LogOutput.shared.print("\(logLevel.textProperties.apply(to: "[\(logLevel.label)]")) \(message)")
+        let line = HammerspoonLogLine(level: logLevel, message: message, date: date)
+        LogOutput.shared.print(line.ansiText)
     }
 }
 

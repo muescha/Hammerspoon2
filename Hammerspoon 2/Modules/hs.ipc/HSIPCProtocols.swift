@@ -27,6 +27,6 @@ import Foundation
 
 /// Implemented by the `hs` CLI tool; called by Hammerspoon 2 to push log entries.
 @objc protocol HSIPCClientProtocol: NSObjectProtocol {
-    /// Deliver a single log entry to the CLI.
-    nonisolated func logEntry(level: String, message: String)
+    /// Deliver a single log entry to the CLI, with the time it was logged.
+    nonisolated func logEntry(level: String, message: String, date: Date)
 }

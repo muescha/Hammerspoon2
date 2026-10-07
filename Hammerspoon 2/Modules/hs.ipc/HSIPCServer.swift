@@ -126,7 +126,7 @@ final class HSIPCServer: NSObject {
             for connEntry in connections.values {
                 guard entry.logType.rawValue >= connEntry.minLogLevel else { continue }
                 let proxy = connEntry.connection.remoteObjectProxy as? HSIPCClientProtocol
-                proxy?.logEntry(level: entry.logType.asString, message: entry.msg)
+                proxy?.logEntry(level: entry.logType.asString, message: entry.msg, date: entry.date)
             }
         }
     }

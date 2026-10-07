@@ -39,3 +39,52 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
         }
     }
 }
+/// The color a log level is shown in, by meaning. The Console maps it to an `NSColor`, `hs2`
+/// to a terminal color, so both show the same level the same way.
+@_documentation(visibility: private)
+nonisolated enum HammerspoonLogColor {
+    case muted
+    case info
+    case warning
+    case error
+    case javaScript
+    case autocomplete
+}
+
+extension HammerspoonLogType {
+    /// The fixed-width name in a log line's marker, e.g. `ERROR  ` in `[ERROR  ]`.
+    nonisolated var label: String {
+        switch self {
+        case .Garbage: return "GARBAGE"
+        case .Debug:   return "DEBUG  "
+        case .Info:    return "INFO   "
+        case .Warning: return "WARNING"
+        case .Error:   return "ERROR  "
+        case .Console: return "JS     "
+        case .Autocomplete: return "AUTOCMPL"
+        }
+    }
+
+    /// The marker before a log message, e.g. `[ERROR  ]`.
+    nonisolated var marker: String { "[\(label)]" }
+
+    /// The color of the marker.
+    nonisolated var color: HammerspoonLogColor {
+        switch self {
+        case .Garbage, .Debug: return .muted
+        case .Info:            return .info
+        case .Warning:         return .warning
+        case .Error:           return .error
+        case .Console:         return .javaScript
+        case .Autocomplete:    return .autocomplete
+        }
+    }
+
+    /// Whether the message is shown in the marker's color too, not just the marker.
+    nonisolated var colorsMessage: Bool {
+        switch self {
+        case .Garbage, .Warning, .Error, .Autocomplete: return true
+        case .Debug, .Info, .Console:                   return false
+        }
+    }
+}

@@ -5,8 +5,8 @@
 
 import AppKit
 
-/// Renders log entries for the Console: `2026-10-06 13:06:07 - Error: message`, errors in red,
-/// warnings in orange.
+/// Renders log entries for the Console: `HammerspoonLogLine` decides what a line looks like,
+/// this turns it into an attributed string with the Console's font and colors.
 struct ConsoleLogFormat: Equatable {
     var fontSize: CGFloat
     var locale: Locale
@@ -15,32 +15,25 @@ struct ConsoleLogFormat: Equatable {
 
     /// The entry as plain text, for copying and saving.
     func plainLine(_ entry: HammerspoonLogEntry) -> String {
-        "\(timestamp(entry)) - \(entry.logType.asString): \(entry.msg)"
+        line(entry).plainText
     }
 
-    /// The entry with its color and font, for the log view.
+    /// The entry with colors and fonts, for the log view.
     func attributedLine(_ entry: HammerspoonLogEntry) -> NSAttributedString {
-        NSAttributedString(string: plainLine(entry), attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular),
-            .foregroundColor: color(for: entry.logType),
-        ])
-    }
-
-    private func color(for logType: HammerspoonLogType) -> NSColor {
-        switch logType {
-        case .Error: return .systemRed
-        case .Warning: return .systemOrange
-        case .Autocomplete: return .systemTeal
-        default: return .labelColor
+        let regular = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let bold = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .bold)
+        let result = NSMutableAttributedString()
+        for segment in line(entry).segments {
+            result.append(NSAttributedString(string: segment.text, attributes: [
+                .font: segment.isBold ? bold : regular,
+                .foregroundColor: segment.color?.nsColor ?? .labelColor,
+            ]))
         }
+        return result
     }
 
-    private func timestamp(_ entry: HammerspoonLogEntry) -> String {
-        entry.date.formatted(
-            .verbatim(
-                "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
-                locale: locale, timeZone: timeZone, calendar: calendar
-            )
-        )
+    private func line(_ entry: HammerspoonLogEntry) -> HammerspoonLogLine {
+        HammerspoonLogLine(level: entry.logType, message: entry.msg, date: entry.date,
+                           locale: locale, timeZone: timeZone, calendar: calendar)
     }
 }
