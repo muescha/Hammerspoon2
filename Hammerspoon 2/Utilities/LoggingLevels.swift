@@ -70,19 +70,6 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
     }
 }
 
-/// The color a log level is shown in, by meaning. The Console maps it to an `NSColor`, `hs2`
-/// to a terminal color, so both show the same level the same way.
-@_documentation(visibility: private)
-nonisolated enum HammerspoonLogColor {
-    case muted
-    case info
-    case warning
-    case error
-    case javaScript
-    case input
-    case autocomplete
-}
-
 extension HammerspoonLogType {
     /// The fixed-width name in a log line's marker, e.g. `ERROR  ` in `[ERROR  ]`.
     nonisolated var label: String {
