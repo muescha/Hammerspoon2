@@ -1039,9 +1039,9 @@
 		};
 		4FCE0A012F00000000000001 /* XCRemoteSwiftPackageReference "swift-commandlinekit" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/cmsj/swift-commandlinekit";
+			repositoryURL = "https://github.com/muescha/swift-commandlinekit";
 			requirement = {
-				branch = master;
+				branch = "completion-menu";
 				kind = branch;
 			};
 		};
