@@ -11,7 +11,8 @@ import Foundation
 
 /// Implemented by the Hammerspoon 2 app; called by the `hs2` CLI tool.
 @objc protocol HSIPCServerProtocol: NSObjectProtocol {
-    nonisolated func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void)
+    nonisolated func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, recentLineCount: Int,
+                           withReply reply: @escaping (String) -> Void)
     nonisolated func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void)
     nonisolated func goodbye(withReply reply: @escaping () -> Void)
 }

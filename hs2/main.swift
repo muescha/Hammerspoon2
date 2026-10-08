@@ -167,7 +167,7 @@ private actor HSIPCClient {
     }
 
     // Send hello and wait for the reply: the active sessions (see `HelloSession`).
-    func connect(minLogLevel: Int, name: String, receivesOwnLines: Bool) async throws -> String {
+    func connect(minLogLevel: Int, name: String, receivesOwnLines: Bool, recentLineCount: Int) async throws -> String {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 continuation.resume(throwing: error)
@@ -177,7 +177,8 @@ private actor HSIPCClient {
                     userInfo: [NSLocalizedDescriptionKey: "Failed to obtain XPC proxy"]))
                 return
             }
-            proxy.hello(minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines) { continuation.resume(returning: $0) }
+            proxy.hello(minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines,
+                        recentLineCount: recentLineCount) { continuation.resume(returning: $0) }
         }
     }
 
@@ -260,6 +261,7 @@ private nonisolated final class ResumeOnce: Sendable {
 private var flags = Flags()
 private let logLevelFlag = flags.string("l", "log-level", description: "Show log messages at or above this level, like the Console's filter.\nLevels: \(HammerspoonLogType.allCases.map(\.name).joined(separator: "  ")), none\nDefault: error (errors, JavaScript output, input and suggestions)")
 private let nameFlag     = flags.string("n", "name",       description: "Name of this session, shown in its prompt and in the log (default: hs2)")
+private let tailFlag     = flags.int("t", "tail", paramIdent: "N", description: "Show the last N log messages at or above the log level when connecting\n(default: 10 in a terminal, 0 when input is piped)")
 private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress the prompt and print only results (useful when piping input)")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
 
@@ -304,6 +306,16 @@ private let minLogLevel: Int = {
         exit(1)
     }
     return level.rawValue
+}()
+
+/// The log's last lines, so a new session sees what just happened.
+private let recentLineCount: Int = {
+    guard let count = tailFlag.value else { return isInteractive ? 10 : 0 }
+    guard count >= 0 else {
+        writeStderr("error: --tail needs a count of 0 or more\n")
+        exit(1)
+    }
+    return count
 }()
 
 // MARK: - Completion helpers
@@ -353,7 +365,8 @@ async let completionLoad = loadCompletions()
 
 private let helloReply: String
 do {
-    helloReply = try await client.connect(minLogLevel: minLogLevel, name: sessionName, receivesOwnLines: isInteractive)
+    helloReply = try await client.connect(minLogLevel: minLogLevel, name: sessionName, receivesOwnLines: isInteractive,
+                                       recentLineCount: recentLineCount)
 } catch {
     writeStderr("Error: Cannot connect to Hammerspoon 2.\n")
     writeStderr("Make sure Hammerspoon 2 is running and IPC is enabled:\n")

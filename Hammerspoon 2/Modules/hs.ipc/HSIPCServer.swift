@@ -124,11 +124,16 @@ final class HSIPCServer: NSObject {
         connections[connectionID]?.saidGoodbye = true
     }
 
-    fileprivate func configure(connectionID: ObjectIdentifier, minLogLevel: Int, name: String, receivesOwnLines: Bool) {
+    fileprivate func configure(connectionID: ObjectIdentifier, minLogLevel: Int, name: String, receivesOwnLines: Bool,
+                               recentLineCount: Int) {
+        // What is logged until now goes out first, so the session's recent lines end where its
+        // live ones begin, without a gap or a line twice
+        broadcastNewEntries()
         connections[connectionID]?.minLogLevel = minLogLevel
         connections[connectionID]?.name = name
         connections[connectionID]?.receivesOwnLines = receivesOwnLines
         guard let entry = connections[connectionID] else { return }
+        sendRecentEntries(recentLineCount, to: entry)
         // The session greets itself from the hello reply, so this line goes only to the others
         logSessionEvent("hs.ipc: Session \(entry.label) connected — \(activeSessionsDescription)",
                         origin: connectionID)
@@ -185,6 +190,21 @@ final class HSIPCServer: NSObject {
         }
     }
 
+    /// The newest `count` log entries at or above the session's level, which it didn't get live.
+    private func sendRecentEntries(_ count: Int, to connEntry: ConnectionEntry) {
+        guard count > 0, let level = HammerspoonLogType(rawValue: connEntry.minLogLevel) else { return }
+        for entry in HammerspoonLog.shared.entries(minimumLevel: level, limit: count) {
+            send(entry, to: connEntry)
+        }
+    }
+
+    private func send(_ entry: HammerspoonLogEntry, to connEntry: ConnectionEntry) {
+        let proxy = connEntry.connection.remoteObjectProxy as? HSIPCClientProtocol
+        proxy?.logEntry(level: entry.logType.name, message: entry.msg, date: entry.date,
+                        source: entry.source ?? "", isResult: entry.isResult,
+                        highlights: HammerspoonCodeSpan.encode(entry.highlights))
+    }
+
     private func broadcastNewEntries() {
         let toSend = HammerspoonLog.shared.entries(after: lastBroadcastSequence)
         lastBroadcastSequence = HammerspoonLog.shared.latestSequence
@@ -197,10 +217,7 @@ final class HSIPCServer: NSObject {
                 let isOwn = entry.origin == connectionID
                 guard isOwn ? connEntry.receivesOwnLines && entry.echoesToOrigin
                             : entry.logType.rawValue >= connEntry.minLogLevel else { continue }
-                let proxy = connEntry.connection.remoteObjectProxy as? HSIPCClientProtocol
-                proxy?.logEntry(level: entry.logType.name, message: entry.msg, date: entry.date,
-                                source: entry.source ?? "", isResult: entry.isResult,
-                                highlights: HammerspoonCodeSpan.encode(entry.highlights))
+                send(entry, to: connEntry)
             }
         }
     }
@@ -280,11 +297,13 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         self.connectionID = ObjectIdentifier(connection)
     }
 
-    func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void) {
+    func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, recentLineCount: Int,
+               withReply reply: @escaping (String) -> Void) {
         let box = ReplyBox(reply)
         let id = connectionID
         unsafe Task { @MainActor [weak server] in
-            server?.configure(connectionID: id, minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines)
+            server?.configure(connectionID: id, minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines,
+                              recentLineCount: recentLineCount)
             box.call(server?.helloReply(for: id) ?? "connected")
         }
     }
