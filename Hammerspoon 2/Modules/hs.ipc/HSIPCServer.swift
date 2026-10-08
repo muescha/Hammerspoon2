@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import os
 import Security
 
 // MARK: - Server
@@ -22,6 +23,10 @@ final class HSIPCServer: NSObject {
 
     private struct ConnectionEntry {
         let connection: NSXPCConnection
+        /// Tells sessions with the same name apart in the log.
+        let pid: pid_t
+        /// Keeps the sessions in the order they connected, for the list of active ones.
+        let serial: Int
         var minLogLevel: Int = Int.max
         /// Shown in the prompt of the session's Input lines.
         var name = "hs2"
@@ -29,7 +34,13 @@ final class HSIPCServer: NSObject {
         var receivesOwnLines = false
         /// Whether the session said goodbye, so closing the connection is its regular end.
         var saidGoodbye = false
+
+        /// The session in the log, e.g. `micha[4711]`.
+        var label: String { "\(name)[\(pid)]" }
     }
+
+    // Numbers the connections in the order they arrive.
+    private var connectionCount = 0
 
     // Sequence number of the last log entry forwarded; seeded at start to skip history.
     private var lastBroadcastSequence: UInt64 = 0
@@ -93,17 +104,17 @@ final class HSIPCServer: NSObject {
 
     fileprivate func addConnection(_ box: XPCConnectionBox) {
         let conn = unsafe box.connection
-        connections[ObjectIdentifier(conn)] = ConnectionEntry(connection: conn)
-        AKDebug("hs.ipc: Client connected. Active: \(connections.count)")
+        connectionCount += 1
+        connections[ObjectIdentifier(conn)] = ConnectionEntry(connection: conn, pid: conn.processIdentifier,
+                                                              serial: connectionCount)
+        // The session's name comes with its hello
+        AKDebug("hs.ipc: Incoming connection from pid \(conn.processIdentifier)")
     }
 
     fileprivate func removeConnection(id: ObjectIdentifier) {
         guard let entry = connections.removeValue(forKey: id) else { return }
-        if entry.saidGoodbye {
-            AKDebug("hs.ipc: Session '\(entry.name)' disconnected. Active: \(connections.count)")
-        } else {
-            AKDebug("hs.ipc: Session '\(entry.name)' lost its connection. Active: \(connections.count)")
-        }
+        let end = entry.saidGoodbye ? "disconnected" : "lost its connection"
+        logSessionEvent("hs.ipc: Session \(entry.label) \(end) — \(activeSessionsDescription)")
     }
 
     /// The session on `connectionID` said goodbye: it still gets the log entries due to it,
@@ -117,6 +128,29 @@ final class HSIPCServer: NSObject {
         connections[connectionID]?.minLogLevel = minLogLevel
         connections[connectionID]?.name = name
         connections[connectionID]?.receivesOwnLines = receivesOwnLines
+        guard let entry = connections[connectionID] else { return }
+        // The session greets itself from the hello reply, so this line goes only to the others
+        logSessionEvent("hs.ipc: Session \(entry.label) connected — \(activeSessionsDescription)",
+                        origin: connectionID)
+    }
+
+    /// The connected sessions, in the order they connected.
+    private var activeSessions: [ConnectionEntry] {
+        connections.values.sorted { $0.serial < $1.serial }
+    }
+
+    /// E.g. `active (2): micha[4711], hs2[4712]`.
+    private var activeSessionsDescription: String {
+        let sessions = activeSessions
+        guard !sessions.isEmpty else { return "no active sessions" }
+        return "active (\(sessions.count)): " + sessions.map(\.label).joined(separator: ", ")
+    }
+
+    /// A session connecting or disconnecting, at info level: other sessions show it too.
+    /// `origin` is the session it's about, which doesn't get the line itself.
+    private func logSessionEvent(_ message: String, origin: ObjectIdentifier? = nil) {
+        Logger.Hammerspoon.info("\(message)")
+        HammerspoonLog.shared.log(.info, message, origin: origin, echoesToOrigin: false)
     }
 
     /// The name of the session on `connectionID`, for its Input log lines.
