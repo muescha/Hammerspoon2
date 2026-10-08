@@ -97,7 +97,7 @@ final class HammerspoonLogFile {
             return handle
         }
 
-        /// `console.log` → `console.1.log` → … → `console.<keptOldFiles>.log`, the oldest dropped.
+        /// `console.jsonl` → `console.1.jsonl` → … → `console.<keptOldFiles>.jsonl`, the oldest dropped.
         private func rotate() {
             try? handle?.close()
             handle = nil
