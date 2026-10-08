@@ -111,6 +111,7 @@ struct ConsoleLogView: NSViewRepresentable {
                 return
             }
 
+            let isFirstShow = shownFormat == nil
             let wasAtBottom = scrollView.documentVisibleRect.maxY >= textView.bounds.maxY - ConsoleLogView.bottomTolerance
             var insertedAbove: CGFloat = 0
             storage.beginEditing()
@@ -135,7 +136,11 @@ struct ConsoleLogView: NSViewRepresentable {
             shownFormat = format
             isLoadingOlder = false
 
-            if insertedAbove > 0 {
+            if isFirstShow {
+                // The Console opens at the newest entries. Its window and the text's layout only
+                // settle after this first update, so scrolling now wouldn't reach the end.
+                DispatchQueue.main.async { [weak textView] in textView?.scrollToEndOfDocument(nil) }
+            } else if insertedAbove > 0 {
                 // Keep what was on screen where it was
                 let origin = scrollView.contentView.bounds.origin
                 scrollView.contentView.scroll(to: NSPoint(x: origin.x, y: origin.y + insertedAbove))
