@@ -67,6 +67,24 @@ struct SettingsLogView: View {
                         .disabled(!settingsManager.logFileEnabled)
                         .gridColumnAlignment(.leading)
                     }
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Rotate file at:")
+                            .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 4) {
+                                TextField("Rotate file at", value: $settingsManager.logFileRotationSize, formatter: NumberFormatter())
+                                    .labelsHidden()
+                                    .frame(width: 80)
+                                Text("MB")
+                            }
+                            .fixedSize()
+                            Text("Then it is renamed to console.1.jsonl; \(HammerspoonLogFile.keptOldFiles) older files are kept.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .disabled(!settingsManager.logFileEnabled)
+                        .gridColumnAlignment(.leading)
+                    }
 
                     GridRow {
                         Divider()

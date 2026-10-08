@@ -15,8 +15,8 @@ import Foundation
 ///     {"date":"2026-10-08T13:06:07.412+02:00","level":"error","message":"…"}
 ///
 /// `source` (who typed an Input line) and `isResult` are added when they apply. When the file
-/// reaches `maximumFileSize` it is renamed to `console.1.jsonl` (older ones shift up to
-/// `console.<keptOldFiles>.jsonl`) and a new one is started.
+/// reaches the "Rotate file at" setting it is renamed to `console.1.jsonl` (older ones shift up
+/// to `console.<keptOldFiles>.jsonl`) and a new one is started.
 @_documentation(visibility: private)
 @MainActor
 final class HammerspoonLogFile {
@@ -26,10 +26,9 @@ final class HammerspoonLogFile {
     nonisolated static let directory = URL.libraryDirectory.appending(path: "Logs/Hammerspoon 2", directoryHint: .isDirectory)
     nonisolated static let url = directory.appending(path: "console.jsonl")
 
-    /// When the file is rotated: 10 MB.
-    private nonisolated static let maximumFileSize = 10 * 1024 * 1024
-    /// How many rotated files are kept besides `console.log`.
-    private nonisolated static let keptOldFiles = 3
+    /// How many rotated files are kept besides `console.jsonl`.
+    nonisolated static let keptOldFiles = 3
+    private nonisolated static let bytesPerMegabyte = 1024 * 1024
 
     private let writer = Writer()
     private let encoder: JSONEncoder = {
@@ -60,7 +59,7 @@ final class HammerspoonLogFile {
         let record = Record(date: Self.dateFormat.format(entry.date), level: entry.logType.name, message: entry.msg,
                             source: entry.source, isResult: entry.isResult ? true : nil)
         guard let json = try? encoder.encode(record), let line = String(data: json, encoding: .utf8) else { return }
-        writer.append(line + "\n")
+        writer.append(line + "\n", rotationSize: max(settings.logFileRotationSize, 1) * Self.bytesPerMegabyte)
     }
 
     /// Owns the file handle; only touched on its serial queue.
@@ -68,12 +67,13 @@ final class HammerspoonLogFile {
         private let queue = DispatchQueue(label: "net.tenshu.Hammerspoon-2.log-file")
         private var handle: FileHandle?
 
-        func append(_ text: String) {
+        /// Appends `text`; rotates the file once it is `rotationSize` bytes or larger.
+        func append(_ text: String, rotationSize: Int) {
             queue.async { [self] in
                 guard let data = text.data(using: .utf8), let handle = openHandle() else { return }
                 do {
                     try handle.write(contentsOf: data)
-                    if try handle.offset() >= UInt64(HammerspoonLogFile.maximumFileSize) {
+                    if try handle.offset() >= UInt64(rotationSize) {
                         rotate()
                     }
                 } catch {

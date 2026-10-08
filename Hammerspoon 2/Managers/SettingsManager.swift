@@ -123,6 +123,7 @@ final class SettingsManager {
         case garbageLoggingEnabled
         case logFileEnabled
         case logFileMinimumLevel
+        case logFileRotationSize
         case consoleAlwaysOnTop
         case consoleAlpha
         case consoleInputKind
@@ -151,6 +152,8 @@ final class SettingsManager {
                 return false
             case .logFileMinimumLevel:
                 return HammerspoonLogType.debug.rawValue
+            case .logFileRotationSize:
+                return SettingsManager.defaultLogFileRotationSize
             case .consoleAlwaysOnTop:
                 return false
             case .consoleAlpha:
@@ -222,7 +225,15 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
+    /// The size in MB at which the log file is rotated.
+    var logFileRotationSize: Int {
+        didSet {
+            UserDefaults.standard.set(logFileRotationSize, forKey: Keys.logFileRotationSize.rawValue)
+            notifyDelegates()
+        }
+    }
     static let defaultConsoleHistoryLength = 10_000
+    static let defaultLogFileRotationSize = 100
     var consoleAlwaysOnTop: Bool {
         didSet {
             UserDefaults.standard.set(consoleAlwaysOnTop, forKey: Keys.consoleAlwaysOnTop.rawValue)
@@ -286,6 +297,7 @@ final class SettingsManager {
             Keys.garbageLoggingEnabled.rawValue: Keys.garbageLoggingEnabled.defaultValue,
             Keys.logFileEnabled.rawValue: Keys.logFileEnabled.defaultValue,
             Keys.logFileMinimumLevel.rawValue: Keys.logFileMinimumLevel.defaultValue,
+            Keys.logFileRotationSize.rawValue: Keys.logFileRotationSize.defaultValue,
             Keys.consoleAlwaysOnTop.rawValue: Keys.consoleAlwaysOnTop.defaultValue,
             Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue,
             Keys.consoleInputKind.rawValue: Keys.consoleInputKind.defaultValue,
@@ -302,6 +314,7 @@ final class SettingsManager {
         garbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
         logFileEnabled = UserDefaults.standard.bool(forKey: Keys.logFileEnabled.rawValue)
         logFileMinimumLevel = Self.storedLogFileMinimumLevel()
+        logFileRotationSize = UserDefaults.standard.integer(forKey: Keys.logFileRotationSize.rawValue)
         consoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         consoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
         consoleInputKind = Self.storedConsoleInputKind()
@@ -362,6 +375,9 @@ final class SettingsManager {
 
         let newLogFileMinimumLevel = Self.storedLogFileMinimumLevel()
         if newLogFileMinimumLevel != logFileMinimumLevel { logFileMinimumLevel = newLogFileMinimumLevel }
+
+        let newLogFileRotationSize = UserDefaults.standard.integer(forKey: Keys.logFileRotationSize.rawValue)
+        if newLogFileRotationSize != logFileRotationSize { logFileRotationSize = newLogFileRotationSize }
 
         let newConsoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         if newConsoleAlwaysOnTop != consoleAlwaysOnTop { consoleAlwaysOnTop = newConsoleAlwaysOnTop }
