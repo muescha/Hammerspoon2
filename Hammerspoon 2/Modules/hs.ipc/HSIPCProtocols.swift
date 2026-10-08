@@ -17,7 +17,8 @@ import Foundation
     /// - Parameter name: The session's name, shown in the prompt of its Input log lines.
     /// - Parameter receivesOwnLines: Also send the session its own Input lines and results,
     ///   whatever `minLogLevel` is: an interactive `hs2` shows everything from the log.
-    /// - Parameter reply: Called with `"connected"` on success.
+    /// - Parameter reply: Called on success with the active sessions as JSON, in the order they
+    ///   connected: `[{"name": String, "pid": Int, "isSelf": Bool}]`, `isSelf` for this session.
     nonisolated func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void)
 
     /// Evaluate JavaScript in the live Hammerspoon 2 engine.

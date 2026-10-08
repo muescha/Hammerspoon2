@@ -166,9 +166,9 @@ private actor HSIPCClient {
         self.isDisconnecting = isDisconnecting
     }
 
-    // Send hello and wait for the "connected" reply.
-    func connect(minLogLevel: Int, name: String, receivesOwnLines: Bool) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+    // Send hello and wait for the reply: the active sessions (see `HelloSession`).
+    func connect(minLogLevel: Int, name: String, receivesOwnLines: Bool) async throws -> String {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 continuation.resume(throwing: error)
             } as? HSIPCServerProtocol
@@ -177,7 +177,7 @@ private actor HSIPCClient {
                     userInfo: [NSLocalizedDescriptionKey: "Failed to obtain XPC proxy"]))
                 return
             }
-            proxy.hello(minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines) { _ in continuation.resume() }
+            proxy.hello(minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines) { continuation.resume(returning: $0) }
         }
     }
 
@@ -218,6 +218,27 @@ private actor HSIPCClient {
             }
         }
         connection.invalidate()
+    }
+}
+
+/// A session in the hello reply.
+private nonisolated struct HelloSession: Decodable {
+    let name: String
+    let pid: Int
+    let isSelf: Bool
+
+    /// The greeting for the reply, e.g. `Connected to Hammerspoon 2 as "micha" (2 sessions: hs2, micha)`;
+    /// just `Connected to Hammerspoon 2` from an app that doesn't list the sessions.
+    static func greeting(for reply: String) -> String {
+        let greeting = "Connected to Hammerspoon 2"
+        guard let sessions = try? JSONDecoder().decode([HelloSession].self, from: Data(reply.utf8)),
+              let me = sessions.first(where: \.isSelf) else { return greeting }
+        let label: (HelloSession) -> String = { session in
+            // The pid only tells sessions with the same name apart
+            sessions.count { $0.name == session.name } > 1 ? "\(session.name)[\(session.pid)]" : session.name
+        }
+        guard sessions.count > 1 else { return "\(greeting) as \"\(label(me))\"" }
+        return "\(greeting) as \"\(label(me))\" (\(sessions.count) sessions: \(sessions.map(label).joined(separator: ", ")))"
     }
 }
 
@@ -330,8 +351,9 @@ private let client = HSIPCClient()
 // by the time the first prompt appears.
 async let completionLoad = loadCompletions()
 
+private let helloReply: String
 do {
-    try await client.connect(minLogLevel: minLogLevel, name: sessionName, receivesOwnLines: isInteractive)
+    helloReply = try await client.connect(minLogLevel: minLogLevel, name: sessionName, receivesOwnLines: isInteractive)
 } catch {
     writeStderr("Error: Cannot connect to Hammerspoon 2.\n")
     writeStderr("Make sure Hammerspoon 2 is running and IPC is enabled:\n")
@@ -340,7 +362,7 @@ do {
 }
 
 // Scripts get only their results, e.g. for `$(echo "1+1" | hs2)`
-if isInteractive { print(TextProperties(.blue, nil).apply(to: "Connected to Hammerspoon 2")) }
+if isInteractive { print(TextProperties(.blue, nil).apply(to: HelloSession.greeting(for: helloReply))) }
 
 let completionTable = await completionLoad
 

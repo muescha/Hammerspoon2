@@ -139,6 +139,16 @@ final class HSIPCServer: NSObject {
         connections.values.sorted { $0.serial < $1.serial }
     }
 
+    /// The hello reply: the active sessions as JSON, in the order they connected, e.g.
+    /// `[{"name":"hs2","pid":4702,"isSelf":false},{"name":"micha","pid":4711,"isSelf":true}]`.
+    fileprivate func helloReply(for connectionID: ObjectIdentifier) -> String {
+        let sessions = activeSessions.map {
+            ["name": $0.name, "pid": Int($0.pid), "isSelf": ObjectIdentifier($0.connection) == connectionID] as [String: Any]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: sessions) else { return "connected" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     /// E.g. `active (2): micha[4711], hs2[4712]`.
     private var activeSessionsDescription: String {
         let sessions = activeSessions
@@ -271,11 +281,12 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
     }
 
     func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void) {
+        let box = ReplyBox(reply)
         let id = connectionID
         unsafe Task { @MainActor [weak server] in
             server?.configure(connectionID: id, minLogLevel: minLogLevel, name: name, receivesOwnLines: receivesOwnLines)
+            box.call(server?.helloReply(for: id) ?? "connected")
         }
-        reply("connected")
     }
 
     func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void) {
