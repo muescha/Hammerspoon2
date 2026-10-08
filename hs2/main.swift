@@ -296,7 +296,8 @@ do {
     exit(1)
 }
 
-print(TextProperties(.blue, nil).apply(to: "Connected to Hammerspoon 2"))
+// Scripts get only their results, e.g. for `$(echo "1+1" | hs2)`
+if isInteractive { print(TextProperties(.blue, nil).apply(to: "Connected to Hammerspoon 2")) }
 
 let completionTable = await completionLoad
 
