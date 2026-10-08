@@ -75,17 +75,33 @@ struct ConsoleView: View {
     // window accessor below keeps pointing at the original instance via its own @State.
     @State private var viewModel = ConsoleViewModel()
 
-    /// How many entries are shown at first, and how many more each time the log is scrolled
-    /// to the top: the "Visible log lines" setting. Everything the log keeps in memory is
+    /// How many entries are shown at first, and how many more each time older ones are loaded
+    /// at the top: the "Visible log lines" setting. Everything the log keeps in memory is
     /// reachable, but only what is looked at gets laid out.
     private var renderedEntriesStep: Int {
         settingsManager.consoleVisibleLines
     }
     @State private var renderedEntries = SettingsManager.shared.consoleVisibleLines
 
-    private var displayedEntries: [HammerspoonLogEntry] {
-        logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: renderedEntries)
+    /// The entries shown, plus whether older ones match too: one more is asked for to know.
+    private var displayed: (entries: [HammerspoonLogEntry], hasOlder: Bool) {
+        let newest = logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: renderedEntries + 1)
+        return (Array(newest.suffix(renderedEntries)), newest.count > renderedEntries)
     }
+
+    private var displayedEntries: [HammerspoonLogEntry] {
+        displayed.entries
+    }
+
+    /// Whether the log shows its oldest shown entry; then older ones can be loaded there.
+    @State private var isLogAtTop = false
+    /// Set from asking for older entries until they are shown.
+    @State private var isLoadingOlderEntries = false
+    /// How long the loading indicator is up before the older entries are inserted: inserting
+    /// keeps the main thread busy, so without a pause the indicator would never be drawn.
+    private static let loadingIndicatorDelay: Duration = .milliseconds(50)
+    /// Space around the load-older bar at the log's top.
+    private static let loadOlderBarPadding: CGFloat = 8
 
     /// Whether the log shows its newest entries; otherwise a button scrolls there.
     @State private var isLogAtEnd = true
@@ -94,10 +110,15 @@ struct ConsoleView: View {
     /// Space between the scroll-to-end button and the log's corner.
     private static let scrollToEndButtonPadding: CGFloat = 8
 
-    /// Shows older entries, if there are any.
+    /// Shows older entries, if there are any, with a loading indicator meanwhile.
     private func showOlderEntries() {
-        guard displayedEntries.count >= renderedEntries else { return }
-        renderedEntries += renderedEntriesStep
+        guard displayed.hasOlder, !isLoadingOlderEntries else { return }
+        isLoadingOlderEntries = true
+        Task {
+            try? await Task.sleep(for: Self.loadingIndicatorDelay)
+            renderedEntries += renderedEntriesStep
+            isLoadingOlderEntries = false
+        }
     }
 
     private var logFormat: ConsoleLogFormat {
@@ -166,14 +187,48 @@ struct ConsoleView: View {
         evalString = ""
     }
 
+    /// At the top of the log: loads older entries on click (pulling down does the same), and
+    /// shows that it is loading.
+    @ViewBuilder private var loadOlderBar: some View {
+        if isLoadingOlderEntries {
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Loading older entries…")
+            }
+            .font(.caption)
+            .padding(.horizontal, Self.loadOlderBarPadding)
+            .padding(.vertical, Self.loadOlderBarPadding / 2)
+            .background(.regularMaterial, in: Capsule())
+        } else {
+            Button {
+                showOlderEntries()
+            } label: {
+                Label("Load older entries — or pull down", systemImage: "arrow.up.circle")
+            }
+            .font(.caption)
+            .buttonStyle(.borderless)
+            .padding(.horizontal, Self.loadOlderBarPadding)
+            .padding(.vertical, Self.loadOlderBarPadding / 2)
+            .background(.regularMaterial, in: Capsule())
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // This is just a neat place to hide a view that populates viewModel.window
             NSWindowAccessor(delegate: viewModel)
                 .frame(width: 0, height: 0)
 
-            ConsoleLogView(entries: displayedEntries, format: logFormat, onReachTop: showOlderEntries,
+            ConsoleLogView(entries: displayedEntries, format: logFormat,
+                           onAtTopChange: { isLogAtTop = $0 }, onPullToLoad: showOlderEntries,
                            scrollToEndRequest: scrollToEndRequest, onAtEndChange: { isLogAtEnd = $0 })
+                .overlay(alignment: .top) {
+                    if isLogAtTop && (displayed.hasOlder || isLoadingOlderEntries) {
+                        loadOlderBar
+                            .padding(Self.loadOlderBarPadding)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if !isLogAtEnd {
                         Button("Scroll to End", systemImage: "arrow.down.to.line") {

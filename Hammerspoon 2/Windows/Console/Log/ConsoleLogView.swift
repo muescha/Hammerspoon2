@@ -15,14 +15,17 @@ import AppKit
 /// messages and `hs2` evaluations, since both wait for the main actor. `NSTextView` keeps the
 /// selection across lines and lays out only the text that changed.
 ///
-/// Scrolling to the top asks for older entries (`onReachTop`); they are inserted above without
-/// moving what is on screen.
+/// At the top it reports so (`onAtTopChange`), and pulling down past the top with the trackpad's
+/// rubber band asks for older entries (`onPullToLoad`); they are inserted above without moving
+/// what is on screen.
 struct ConsoleLogView: NSViewRepresentable {
     /// The entries to show, oldest first.
     var entries: [HammerspoonLogEntry]
     var format: ConsoleLogFormat
-    /// Called when the view is scrolled to the top, to show older entries.
-    var onReachTop: () -> Void
+    /// Called when the view starts or stops showing the start of the log.
+    var onAtTopChange: (Bool) -> Void
+    /// Called when the view is pulled down past its top, to show older entries.
+    var onPullToLoad: () -> Void
     /// Changing it scrolls to the newest entries.
     var scrollToEndRequest: Int
     /// Called when the view starts or stops showing the end of the log.
@@ -33,6 +36,8 @@ struct ConsoleLogView: NSViewRepresentable {
     /// How far above the end still counts as scrolled to the bottom: the last line's height
     /// rounds, so the visible rect can end a point or two short of the text.
     fileprivate static let bottomTolerance: CGFloat = 2
+    /// How far past the top the rubber band has to be pulled to load older entries.
+    fileprivate static let pullDistance: CGFloat = 40
 
     func makeNSView(context: Context) -> NSScrollView {
         // TextKit 1: its layout manager reports the exact height of inserted text, which keeps
@@ -62,7 +67,8 @@ struct ConsoleLogView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.onReachTop = onReachTop
+        context.coordinator.onAtTopChange = onAtTopChange
+        context.coordinator.onPullToLoad = onPullToLoad
         context.coordinator.onAtEndChange = onAtEndChange
         context.coordinator.show(entries, format: format, in: scrollView)
         context.coordinator.scrollToEnd(request: scrollToEndRequest)
@@ -74,7 +80,12 @@ struct ConsoleLogView: NSViewRepresentable {
 
     final class Coordinator {
         weak var textView: NSTextView?
-        var onReachTop: () -> Void = {}
+        var onAtTopChange: (Bool) -> Void = { _ in }
+        var onPullToLoad: () -> Void = {}
+        /// What `onAtTopChange` was last told.
+        private var isAtTop = false
+        /// Set while the rubber band is pulled past `pullDistance`, so one pull loads once.
+        private var isPulled = false
         var onAtEndChange: (Bool) -> Void = { _ in }
         /// What `onAtEndChange` was last told.
         private var isAtEnd = true
@@ -85,8 +96,6 @@ struct ConsoleLogView: NSViewRepresentable {
         /// The UTF-16 length of each shown line, without the newline between lines.
         private var lineLengths: [Int] = []
         private var shownFormat: ConsoleLogFormat?
-        /// Set while older entries were asked for, so one scroll asks only once.
-        private var isLoadingOlder = false
         private var scrollObserver: NSObjectProtocol?
 
         isolated deinit {
@@ -109,20 +118,28 @@ struct ConsoleLogView: NSViewRepresentable {
 
         private func scrolled(_ scrollView: NSScrollView) {
             reportAtEnd(scrollView)
-            guard !isLoadingOlder, !shownSequences.isEmpty,
-                  scrollView.documentVisibleRect.minY <= 0 else { return }
-            isLoadingOlder = true
-            // Not while SwiftUI might be updating the view
-            DispatchQueue.main.async { [onReachTop] in onReachTop() }
+            let top = scrollView.contentView.bounds.minY
+            report(atTop: !shownSequences.isEmpty && top <= 0)
+            // The rubber band moves the bounds above the document's start
+            if top < -ConsoleLogView.pullDistance, !isPulled {
+                isPulled = true
+                // Not while SwiftUI might be updating the view
+                DispatchQueue.main.async { [onPullToLoad] in onPullToLoad() }
+            } else if top >= 0 {
+                isPulled = false
+            }
+        }
+
+        private func report(atTop: Bool) {
+            guard atTop != isAtTop else { return }
+            isAtTop = atTop
+            DispatchQueue.main.async { [onAtTopChange] in onAtTopChange(atTop) }
         }
 
         func show(_ entries: [HammerspoonLogEntry], format: ConsoleLogFormat, in scrollView: NSScrollView) {
             guard let textView, let storage = unsafe textView.textStorage else { return }
             let sequences = entries.map(\.sequence)
-            guard sequences != shownSequences || format != shownFormat else {
-                isLoadingOlder = false
-                return
-            }
+            guard sequences != shownSequences || format != shownFormat else { return }
 
             let isFirstShow = shownFormat == nil
             let wasAtBottom = isShowingEnd(scrollView)
@@ -147,7 +164,6 @@ struct ConsoleLogView: NSViewRepresentable {
             }
             storage.endEditing()
             shownFormat = format
-            isLoadingOlder = false
 
             if isFirstShow {
                 // The Console opens at the newest entries. Its window and the text's layout only
