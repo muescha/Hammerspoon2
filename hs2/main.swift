@@ -337,7 +337,7 @@ if isInteractive {
     let text = [
         TextProperties(.blue, nil, .bold).apply(to: "Hammerspoon 2") + " · JavaScript for your Mac",
         "Run " + TextProperties(.teal, nil).apply(to: "hs2 --help") + " for options.",
-        TextProperties(.grey, nil).apply(to: "Tab completes · ↑↓ history · Ctrl-C quits"),
+        TextProperties(.grey, nil).apply(to: "Tab completes · ↑↓ history · exit, quit or Ctrl-C leaves"),
     ]
     for (art, line) in zip(logo, text) {
         print(TextProperties(.blue, nil, .bold).apply(to: art) + "   " + line)
@@ -428,6 +428,12 @@ while true {
 
     let code = line.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !code.isEmpty else { continue }
+
+    // Typed at the prompt, these end the session instead of being looked up as JavaScript
+    if isInteractive, ["exit", "quit"].contains(code) {
+        await client.disconnect()
+        break
+    }
 
     lineReader?.addHistory(code)
 
