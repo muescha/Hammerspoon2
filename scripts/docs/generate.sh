@@ -41,9 +41,11 @@ step_swift_dts() {
 
 # The enhancements (Modules/<mod>/hs.<mod>.ts): hs.<mod>.js for the app bundle
 # (runtime code, the build fails without it) and their declarations for the docs.
+# Each hs.<mod>.js carries its source map inline, for a debugger on the JSContext.
 step_enhancements_js() {
     rm -rf "$GENERATED/enhancements"
     "$BIN/tsc" -p tsconfig.enhancements.json
+    node scripts/docs/generate/inline-enhancement-source-maps.js "$GENERATED/enhancements/js"
 }
 
 # Both halves -> docs/hammerspoon.d.ts, the input of everything below and the
