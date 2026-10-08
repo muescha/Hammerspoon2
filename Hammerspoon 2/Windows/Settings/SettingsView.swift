@@ -29,6 +29,9 @@ struct SettingsView: View {
             Tab("Advanced", systemImage: "hammer") {
                 SettingsAdvancedView()
             }
+            Tab("Experimental", systemImage: "flask") {
+                SettingsExperimentalView()
+            }
         }
         // Width only: the Settings window then sizes itself to each tab's content (and to rows
         // that appear or disappear), instead of a fixed height that has to be adjusted by hand.
