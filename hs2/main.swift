@@ -318,7 +318,8 @@ if let lr = lineReader, let table = completionTable {
     }
     // Hints fire on every keypress — use api.json only to keep latency near zero.
     lr.setHintsCallback { buffer in
-        guard let first = table.complete(input: buffer).first else { return nil }
+        // Before anything is typed every name matches; hinting the first one would be noise
+        guard !CompletionTable.hasNoToken(buffer), let first = table.complete(input: buffer).first else { return nil }
         return (String(first.text.dropFirst(buffer.count)), TextProperties(.grey, nil))
     }
 }

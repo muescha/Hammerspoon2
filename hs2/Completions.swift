@@ -98,6 +98,12 @@ nonisolated struct CompletionTable: Sendable {
     ///   "var x = hs.app"         → ("var x = ", "hs.app")
     ///   "hs.screen.allScreens()[0].f" → ("", "hs.screen.allScreens()[0].f")
     ///   "hs.ipc.s"               → ("", "hs.ipc.s")
+    /// Whether the expression at the end of `input` is still empty (nothing typed yet, or just
+    /// after a space or an operator), where every name would match.
+    static func hasNoToken(_ input: String) -> Bool {
+        splitToken(input).token.isEmpty
+    }
+
     private static func splitToken(_ buffer: String) -> (prefix: String, token: String) {
         var idx = buffer.endIndex
         while idx > buffer.startIndex {
