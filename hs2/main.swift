@@ -10,6 +10,7 @@
 //
 
 import Foundation
+import Synchronization
 import CommandLineKit
 
 // MARK: - Log output
@@ -135,8 +136,15 @@ private nonisolated func peerSigningRequirement() -> String? {
 
 private actor HSIPCClient {
     private let connection: NSXPCConnection
+    /// Set by `disconnect()`, so closing the connection isn't reported as lost.
+    private let isDisconnecting: Flag
+
+    private nonisolated final class Flag: Sendable {
+        let value = Atomic<Bool>(false)
+    }
 
     init() {
+        let isDisconnecting = Flag()
         let c = NSXPCConnection(machServiceName: "net.tenshu.Hammerspoon-2.ipc")
         c.remoteObjectInterface = NSXPCInterface(with: HSIPCServerProtocol.self)
         c.exportedInterface = NSXPCInterface(with: HSIPCClientProtocol.self)
@@ -149,11 +157,13 @@ private actor HSIPCClient {
         c.setCodeSigningRequirement(requirement)
 #endif
         c.invalidationHandler = {
+            guard !isDisconnecting.value.load(ordering: .sequentiallyConsistent) else { return }
             writeStderr("Error: Connection to Hammerspoon 2 was lost.\n")
             exit(1)
         }
         c.resume()
         connection = c
+        self.isDisconnecting = isDisconnecting
     }
 
     // Send hello and wait for the "connected" reply.
@@ -188,7 +198,40 @@ private actor HSIPCClient {
         }
     }
 
-    func invalidate() { connection.invalidate() }
+    // Send goodbye, so Hammerspoon 2 sends the log entries still due, then close the connection.
+    // Waits at most a second for the reply, e.g. while the app is busy running JavaScript.
+    func disconnect() async {
+        isDisconnecting.value.store(true, ordering: .sequentiallyConsistent)
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let resume = ResumeOnce(continuation)
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
+                resume()
+            } as? HSIPCServerProtocol
+            guard let proxy else {
+                resume()
+                return
+            }
+            proxy.goodbye { resume() }
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                resume()
+            }
+        }
+        connection.invalidate()
+    }
+}
+
+/// Resumes a continuation once, whichever of several callers comes first.
+private nonisolated final class ResumeOnce: Sendable {
+    private let continuation: Mutex<CheckedContinuation<Void, Never>?>
+
+    init(_ continuation: CheckedContinuation<Void, Never>) {
+        self.continuation = Mutex(continuation)
+    }
+
+    func callAsFunction() {
+        continuation.withLock { $0.take() }?.resume()
+    }
 }
 
 // MARK: - Argument parsing
@@ -357,7 +400,7 @@ while true {
     }
 
     guard let line = rawLine else {
-        await client.invalidate()
+        await client.disconnect()
         break
     }
 

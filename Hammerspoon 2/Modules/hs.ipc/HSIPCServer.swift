@@ -27,6 +27,8 @@ final class HSIPCServer: NSObject {
         var name = "hs2"
         /// Whether the session gets its own Input lines and results back (interactive `hs2`).
         var receivesOwnLines = false
+        /// Whether the session said goodbye, so closing the connection is its regular end.
+        var saidGoodbye = false
     }
 
     // Sequence number of the last log entry forwarded; seeded at start to skip history.
@@ -96,8 +98,19 @@ final class HSIPCServer: NSObject {
     }
 
     fileprivate func removeConnection(id: ObjectIdentifier) {
-        connections.removeValue(forKey: id)
-        AKDebug("hs.ipc: Client disconnected. Active: \(connections.count)")
+        guard let entry = connections.removeValue(forKey: id) else { return }
+        if entry.saidGoodbye {
+            AKDebug("hs.ipc: Session '\(entry.name)' disconnected. Active: \(connections.count)")
+        } else {
+            AKDebug("hs.ipc: Session '\(entry.name)' lost its connection. Active: \(connections.count)")
+        }
+    }
+
+    /// The session on `connectionID` said goodbye: it still gets the log entries due to it,
+    /// before the reply.
+    fileprivate func goodbye(connectionID: ObjectIdentifier) {
+        broadcastNewEntries()
+        connections[connectionID]?.saidGoodbye = true
     }
 
     fileprivate func configure(connectionID: ObjectIdentifier, minLogLevel: Int, name: String, receivesOwnLines: Bool) {
@@ -202,6 +215,13 @@ extension HSIPCServer: NSXPCListenerDelegate {
 
 // MARK: - Per-connection handler
 
+// XPC reply blocks are designed to be called from any thread; wrapping one as
+// @unchecked Sendable lets us send it to @MainActor, where the reply is computed.
+private nonisolated final class ReplyBox<Reply>: @unchecked Sendable {
+    let call: Reply
+    init(_ reply: Reply) { call = reply }
+}
+
 // nonisolated so NSXPCConnection can dispatch protocol calls from its internal
 // queue without crossing into the main actor for every message.
 private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerProtocol {
@@ -225,12 +245,6 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
     }
 
     func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void) {
-        // XPC reply blocks are designed to be called from any thread; wrapping as
-        // @unchecked Sendable lets us send the closure to @MainActor for JS evaluation.
-        final class ReplyBox: @unchecked Sendable {
-            let call: (String, Bool) -> Void
-            init(_ fn: @escaping (String, Bool) -> Void) { call = fn }
-        }
         let box = ReplyBox(reply)
         let origin = connectionID
         // The session's background evaluations (completion) aren't echoed back to it
@@ -246,6 +260,15 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
                 HammerspoonLog.shared.log(.javaScript, result, origin: origin, isResult: true, echoesToOrigin: echoes)
             }
             box.call(result, isError)
+        }
+    }
+
+    func goodbye(withReply reply: @escaping () -> Void) {
+        let box = ReplyBox(reply)
+        let id = connectionID
+        unsafe Task { @MainActor [weak server] in
+            server?.goodbye(connectionID: id)
+            box.call()
         }
     }
 

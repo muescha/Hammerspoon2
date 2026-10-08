@@ -26,6 +26,12 @@ import Foundation
     /// - Parameter code: JavaScript source to evaluate.
     /// - Parameter reply: Called with `(resultString, isError)`.
     nonisolated func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void)
+
+    /// End the session before closing the connection, so the app doesn't take it as lost.
+    ///
+    /// - Parameter reply: Called once the log entries due to the session are sent; they
+    ///   arrive before the reply.
+    nonisolated func goodbye(withReply reply: @escaping () -> Void)
 }
 
 /// Implemented by the `hs` CLI tool; called by Hammerspoon 2 to push log entries.

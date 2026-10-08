@@ -13,6 +13,7 @@ import Foundation
 @objc protocol HSIPCServerProtocol: NSObjectProtocol {
     nonisolated func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, withReply reply: @escaping (String) -> Void)
     nonisolated func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void)
+    nonisolated func goodbye(withReply reply: @escaping () -> Void)
 }
 
 /// Implemented by the `hs2` CLI tool; called by Hammerspoon 2 to push log entries.
