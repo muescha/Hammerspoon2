@@ -5,13 +5,18 @@
 
 import Foundation
 
-/// Writes log entries to `~/Library/Logs/Hammerspoon 2/console.log` when "Write log to file" is
-/// on in the Console settings — off by default, since the log holds typed code and its results.
+/// Writes log entries to `~/Library/Logs/Hammerspoon 2/console.jsonl` when "Write log to file"
+/// is on in the Log settings — off by default, since the log holds typed code and its results.
 ///
 /// The in-memory log keeps only the newest entries; the file keeps everything, also across
-/// launches. Lines look like in the Console (`HammerspoonLogLine.plainText`). When the file
-/// reaches `maximumFileSize` it is renamed to `console.1.log` (older ones shift up to
-/// `console.<keptOldFiles>.log`) and a new one is started.
+/// launches. It is JSON Lines, one object per entry, so tools like `jq` (and Hammerspoon itself)
+/// can read it back:
+///
+///     {"date":"2026-10-08T13:06:07.412+02:00","level":"error","message":"…"}
+///
+/// `source` (who typed an Input line) and `isResult` are added when they apply. When the file
+/// reaches `maximumFileSize` it is renamed to `console.1.jsonl` (older ones shift up to
+/// `console.<keptOldFiles>.jsonl`) and a new one is started.
 @_documentation(visibility: private)
 @MainActor
 final class HammerspoonLogFile {
@@ -19,7 +24,7 @@ final class HammerspoonLogFile {
 
     /// `~/Library/Logs/Hammerspoon 2`, where macOS's Console app also finds it.
     nonisolated static let directory = URL.libraryDirectory.appending(path: "Logs/Hammerspoon 2", directoryHint: .isDirectory)
-    nonisolated static let url = directory.appending(path: "console.log")
+    nonisolated static let url = directory.appending(path: "console.jsonl")
 
     /// When the file is rotated: 10 MB.
     private nonisolated static let maximumFileSize = 10 * 1024 * 1024
@@ -27,6 +32,23 @@ final class HammerspoonLogFile {
     private nonisolated static let keptOldFiles = 3
 
     private let writer = Writer()
+    private let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return encoder
+    }()
+    private static let dateFormat = Date.ISO8601FormatStyle(includingFractionalSeconds: true, timeZone: .current)
+
+    /// One line of the file.
+    private struct Record: Encodable {
+        let date: String
+        let level: String
+        let message: String
+        /// Who typed an Input line: an `hs2` session's name; absent for the Console.
+        let source: String?
+        /// Present (`true`) for the result of evaluated code.
+        let isResult: Bool?
+    }
 
     private init() {}
 
@@ -35,8 +57,9 @@ final class HammerspoonLogFile {
     func write(_ entry: HammerspoonLogEntry) {
         let settings = SettingsManager.shared
         guard settings.logFileEnabled, entry.logType.rawValue >= settings.logFileMinimumLevel.rawValue else { return }
-        let line = HammerspoonLogLine(level: entry.logType, message: entry.msg, date: entry.date,
-                                      source: entry.source, isResult: entry.isResult).plainText
+        let record = Record(date: Self.dateFormat.format(entry.date), level: entry.logType.name, message: entry.msg,
+                            source: entry.source, isResult: entry.isResult ? true : nil)
+        guard let json = try? encoder.encode(record), let line = String(data: json, encoding: .utf8) else { return }
         writer.append(line + "\n")
     }
 
@@ -80,7 +103,7 @@ final class HammerspoonLogFile {
             handle = nil
             let fileManager = FileManager.default
             let directory = HammerspoonLogFile.directory
-            func oldFile(_ number: Int) -> URL { directory.appending(path: "console.\(number).log") }
+            func oldFile(_ number: Int) -> URL { directory.appending(path: "console.\(number).jsonl") }
             try? fileManager.removeItem(at: oldFile(HammerspoonLogFile.keptOldFiles))
             for number in stride(from: HammerspoonLogFile.keptOldFiles - 1, through: 1, by: -1) {
                 try? fileManager.moveItem(at: oldFile(number), to: oldFile(number + 1))

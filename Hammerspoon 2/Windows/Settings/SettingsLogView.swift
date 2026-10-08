@@ -48,7 +48,7 @@ struct SettingsLogView: View {
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            Text("Everything, also across launches. Holds typed code and its results.")
+                            Text("Everything, also across launches, as JSON Lines (one object per line, e.g. for jq). Holds typed code and its results.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
