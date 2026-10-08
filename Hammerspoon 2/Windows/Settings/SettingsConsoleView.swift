@@ -17,6 +17,20 @@ struct SettingsConsoleView: View {
             Spacer()
             VStack {
                 Grid {
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Visible log lines:")
+                            .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 1) {
+                            TextField("Visible log lines", value: $settingsManager.consoleVisibleLines, formatter: NumberFormatter())
+                                .labelsHidden()
+                                .frame(width: 120)
+                                .fixedSize(horizontal: true, vertical: true)
+                            Text("Shown at first; scrolling the log to the top shows that many more, up to the entries kept in memory (Log tab).")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
                     GridRow {
                         Text("Minimum log level:")
                             .gridColumnAlignment(.trailing)

@@ -76,12 +76,12 @@ struct ConsoleView: View {
     @State private var viewModel = ConsoleViewModel()
 
     /// How many entries are shown at first, and how many more each time the log is scrolled
-    /// to the top: the "Console history length" setting. Everything the buffers retain is
+    /// to the top: the "Visible log lines" setting. Everything the log keeps in memory is
     /// reachable, but only what is looked at gets laid out.
     private var renderedEntriesStep: Int {
-        settingsManager.consoleHistoryLength
+        settingsManager.consoleVisibleLines
     }
-    @State private var renderedEntries = SettingsManager.shared.consoleHistoryLength
+    @State private var renderedEntries = SettingsManager.shared.consoleVisibleLines
 
     private var displayedEntries: [HammerspoonLogEntry] {
         logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: renderedEntries)
@@ -187,7 +187,7 @@ struct ConsoleView: View {
                 // A different filter, search or step starts again with the newest entries
                 .onChange(of: minimumLogLevel) { renderedEntries = renderedEntriesStep }
                 .onChange(of: searchString) { renderedEntries = renderedEntriesStep }
-                .onChange(of: settingsManager.consoleHistoryLength) { renderedEntries = renderedEntriesStep }
+                .onChange(of: settingsManager.consoleVisibleLines) { renderedEntries = renderedEntriesStep }
                 .frame(minHeight: ConsoleInputDivider.minimumLogHeight)
                 // The same fine border as the input.
                 .consoleFrame()

@@ -18,14 +18,14 @@ struct SettingsLogView: View {
             VStack {
                 Grid {
                     GridRow(alignment: .firstTextBaseline) {
-                        Text("Log entries kept:")
+                        Text("Log entries in memory:")
                             .gridColumnAlignment(.trailing)
                         VStack(alignment: .leading, spacing: 1) {
-                            TextField("Log entries kept", value: $settingsManager.consoleHistoryLength, formatter: NumberFormatter())
+                            TextField("Log entries in memory", value: $settingsManager.consoleHistoryLength, formatter: NumberFormatter())
                                 .labelsHidden()
                                 .frame(width: 120)
                                 .fixedSize(horizontal: true, vertical: true)
-                            Text("In memory, all levels together. Scroll the log to the top to show older ones.")
+                            Text("All levels together; the Console shows them (Visible log lines in the Console tab), hs2 receives new ones.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

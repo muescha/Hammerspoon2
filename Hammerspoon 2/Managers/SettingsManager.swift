@@ -117,6 +117,7 @@ final class SettingsManager {
     enum Keys: String, CaseIterable {
         case configLocation
         case consoleHistoryLength
+        case consoleVisibleLines
         case relaunchOnReload
         case dockMenuBehaviour
         case hasCompletedOnboarding
@@ -140,6 +141,8 @@ final class SettingsManager {
                 return URL(filePath: NSString("~/.config/Hammerspoon2/init.js").expandingTildeInPath)
             case .consoleHistoryLength:
                 return SettingsManager.defaultConsoleHistoryLength
+            case .consoleVisibleLines:
+                return SettingsManager.defaultConsoleVisibleLines
             case .relaunchOnReload:
                 return false
             case .dockMenuBehaviour:
@@ -178,11 +181,18 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
-    /// How many log entries are kept in memory, all levels together. Scrolling the Console's log
-    /// to the top shows older ones in steps of this size.
+    /// How many log entries are kept in memory, all levels together.
     var consoleHistoryLength: Int {
         didSet {
             UserDefaults.standard.set(consoleHistoryLength, forKey: Keys.consoleHistoryLength.rawValue)
+            notifyDelegates()
+        }
+    }
+    /// How many log lines the Console shows at first, and how many more each time its log is
+    /// scrolled to the top.
+    var consoleVisibleLines: Int {
+        didSet {
+            UserDefaults.standard.set(consoleVisibleLines, forKey: Keys.consoleVisibleLines.rawValue)
             notifyDelegates()
         }
     }
@@ -233,6 +243,7 @@ final class SettingsManager {
         }
     }
     static let defaultConsoleHistoryLength = 10_000
+    static let defaultConsoleVisibleLines = 500
     static let defaultLogFileRotationSize = 100
     var consoleAlwaysOnTop: Bool {
         didSet {
@@ -291,6 +302,7 @@ final class SettingsManager {
         UserDefaults.standard.register(defaults: [
             Keys.configLocation.rawValue: Keys.configLocation.defaultValue,
             Keys.consoleHistoryLength.rawValue: Keys.consoleHistoryLength.defaultValue,
+            Keys.consoleVisibleLines.rawValue: Keys.consoleVisibleLines.defaultValue,
             Keys.relaunchOnReload.rawValue: Keys.relaunchOnReload.defaultValue,
             Keys.dockMenuBehaviour.rawValue: Keys.dockMenuBehaviour.defaultValue,
             Keys.hasCompletedOnboarding.rawValue: Keys.hasCompletedOnboarding.defaultValue,
@@ -309,6 +321,7 @@ final class SettingsManager {
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
             ?? (Keys.configLocation.defaultValue as! URL)
         consoleHistoryLength = UserDefaults.standard.integer(forKey: Keys.consoleHistoryLength.rawValue)
+        consoleVisibleLines = UserDefaults.standard.integer(forKey: Keys.consoleVisibleLines.rawValue)
         relaunchOnReload = UserDefaults.standard.bool(forKey: Keys.relaunchOnReload.rawValue)
         hasCompletedOnboarding = UserDefaults.standard.bool(forKey: Keys.hasCompletedOnboarding.rawValue)
         garbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
@@ -353,6 +366,9 @@ final class SettingsManager {
 
         let newConsoleHistoryLength = UserDefaults.standard.integer(forKey: Keys.consoleHistoryLength.rawValue)
         if newConsoleHistoryLength != consoleHistoryLength { consoleHistoryLength = newConsoleHistoryLength }
+
+        let newConsoleVisibleLines = UserDefaults.standard.integer(forKey: Keys.consoleVisibleLines.rawValue)
+        if newConsoleVisibleLines != consoleVisibleLines { consoleVisibleLines = newConsoleVisibleLines }
 
         let newRelaunchOnReload = UserDefaults.standard.bool(forKey: Keys.relaunchOnReload.rawValue)
         if newRelaunchOnReload != relaunchOnReload { relaunchOnReload = newRelaunchOnReload }
