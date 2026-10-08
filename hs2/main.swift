@@ -224,7 +224,7 @@ private let showPrompt = !noPromptFlag.wasSet
 
 /// Interactive: LineReader reads from a terminal, and typed code and results come back from the
 /// log, like in the Console. Otherwise results are printed directly, for scripts.
-private let isInteractive = unsafe showPrompt && isatty(STDIN_FILENO) == 1
+private let isInteractive = showPrompt && isatty(STDIN_FILENO) == 1
 
 /// Shown in the prompt and in the log's Input lines, so sessions can be told apart.
 private let sessionName: String = {
@@ -261,7 +261,7 @@ private final class ResultBox<T: Sendable>: @unchecked Sendable {
 // (e.g. when Hammerspoon 2 restarts) would otherwise leave it in LineReader's raw mode, and
 // the shell's next output would run down the screen as a staircase.
 private nonisolated(unsafe) var originalTerminalAttributes = termios()
-if unsafe isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAttributes) == 0 {
+if isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAttributes) == 0 {
     atexit {
         _ = unsafe tcsetattr(STDIN_FILENO, TCSANOW, &originalTerminalAttributes)
     }

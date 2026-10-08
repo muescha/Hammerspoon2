@@ -43,7 +43,8 @@ struct ConsoleLogView: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        textView.textContainer?.widthTracksTextView = true
+        // AppKit declares the container `unowned(unsafe)`; the text view keeps it alive
+        unsafe textView.textContainer?.widthTracksTextView = true
 
         let scrollView = NSScrollView()
         scrollView.drawsBackground = false
@@ -104,7 +105,7 @@ struct ConsoleLogView: NSViewRepresentable {
         }
 
         func show(_ entries: [HammerspoonLogEntry], format: ConsoleLogFormat, in scrollView: NSScrollView) {
-            guard let textView, let storage = textView.textStorage else { return }
+            guard let textView, let storage = unsafe textView.textStorage else { return }
             let sequences = entries.map(\.sequence)
             guard sequences != shownSequences || format != shownFormat else {
                 isLoadingOlder = false
@@ -201,7 +202,7 @@ struct ConsoleLogView: NSViewRepresentable {
         /// Inserts `entries` above the shown lines; returns the height they take.
         private func prepend(_ entries: ArraySlice<HammerspoonLogEntry>, format: ConsoleLogFormat,
                              to storage: NSTextStorage, of textView: NSTextView) -> CGFloat {
-            guard let layoutManager = textView.layoutManager, let container = textView.textContainer else { return 0 }
+            guard let layoutManager = unsafe textView.layoutManager, let container = unsafe textView.textContainer else { return 0 }
             layoutManager.ensureLayout(for: container)
             let heightBefore = layoutManager.usedRect(for: container).height
 
