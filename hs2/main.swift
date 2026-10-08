@@ -267,6 +267,20 @@ if isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAt
     }
 }
 
+// A short greeting in a terminal; scripts piping into hs2 get only their results.
+if isInteractive {
+    let logo = [" █ █ ▄▀▀ ▀▀▄", " █▀█ ▀▄  ▄▀ ", " ▀ ▀ ▄▄▀ ▀▀▀"]
+    let text = [
+        TextProperties(.blue, nil, .bold).apply(to: "Hammerspoon 2") + " · JavaScript for your Mac",
+        "Run " + TextProperties(.teal, nil).apply(to: "hs2 --help") + " for options.",
+        TextProperties(.grey, nil).apply(to: "Tab completes · ↑↓ history · Ctrl-C quits"),
+    ]
+    for (art, line) in zip(logo, text) {
+        print(TextProperties(.blue, nil, .bold).apply(to: art) + "   " + line)
+    }
+    print()
+}
+
 private let client = HSIPCClient()
 
 // Parse api.json concurrently with the XPC connection so completions are ready
@@ -283,7 +297,6 @@ do {
 }
 
 print(TextProperties(.blue, nil).apply(to: "Connected to Hammerspoon 2"))
-if showPrompt { print("Type JavaScript to evaluate. Use --help for options.") }
 
 let completionTable = await completionLoad
 
