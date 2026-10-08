@@ -1,0 +1,100 @@
+//
+//  SettingsLogView.swift
+//  Hammerspoon 2
+//
+
+import SwiftUI
+import AppKit
+
+/// What the log keeps and where: entries in memory, the log file, garbage collection logging.
+/// How the Console shows the log is in the Console tab.
+@_documentation(visibility: private)
+struct SettingsLogView: View {
+    @State private var settingsManager = SettingsManager.shared
+
+    var body: some View {
+        HStack {
+            Spacer()
+            VStack {
+                Grid {
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Log entries kept:")
+                            .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 1) {
+                            TextField("Log entries kept", value: $settingsManager.consoleHistoryLength, formatter: NumberFormatter())
+                                .labelsHidden()
+                                .frame(width: 120)
+                                .fixedSize(horizontal: true, vertical: true)
+                            Text("In memory, all levels together. Scroll the log to the top to show older ones.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Write log to file:")
+                            .gridColumnAlignment(.trailing)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Toggle("Write log to file", isOn: $settingsManager.logFileEnabled)
+                                .labelsHidden()
+                            HStack(spacing: 6) {
+                                Text(HammerspoonLogFile.url.path(percentEncoded: false))
+                                    .textSelection(.enabled)
+                                Button("Show in Finder") {
+                                    NSWorkspace.shared.activateFileViewerSelecting([HammerspoonLogFile.url])
+                                }
+                                .controlSize(.small)
+                                .disabled(!FileManager.default.fileExists(atPath: HammerspoonLogFile.url.path(percentEncoded: false)))
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            Text("Everything, also across launches. Holds typed code and its results.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
+                    GridRow {
+                        Text("File log level:")
+                            .gridColumnAlignment(.trailing)
+                        Picker("File log level", selection: $settingsManager.logFileMinimumLevel) {
+                            ForEach(HammerspoonLogType.allCases) { item in
+                                Text(item.displayName)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        .disabled(!settingsManager.logFileEnabled)
+                        .gridColumnAlignment(.leading)
+                    }
+
+                    GridRow {
+                        Divider()
+                            .gridCellColumns(2)
+                    }
+
+                    GridRow() {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("Enable garbage collection logging:")
+                            Text("Requires Console log level “Garbage”.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .gridColumnAlignment(.trailing)
+                        Toggle("Enable garbage collection logging", isOn: $settingsManager.garbageLoggingEnabled)
+                            .labelsHidden()
+                            .gridColumnAlignment(.leading)
+                    }
+                }
+                Spacer()
+            }
+            .frame(width: 700)
+            .padding(.vertical)
+            Spacer()
+        }
+    }
+}
+
+#Preview {
+    SettingsLogView()
+}

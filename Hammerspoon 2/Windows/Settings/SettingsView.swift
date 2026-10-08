@@ -23,6 +23,9 @@ struct SettingsView: View {
             Tab("Console", systemImage: "line.3.horizontal") {
                 SettingsConsoleView()
             }
+            Tab("Log", systemImage: "doc.text") {
+                SettingsLogView()
+            }
             Tab("Advanced", systemImage: "hammer") {
                 SettingsAdvancedView()
             }
