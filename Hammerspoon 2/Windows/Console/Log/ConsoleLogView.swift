@@ -23,6 +23,10 @@ struct ConsoleLogView: NSViewRepresentable {
     var format: ConsoleLogFormat
     /// Called when the view is scrolled to the top, to show older entries.
     var onReachTop: () -> Void
+    /// Changing it scrolls to the newest entries.
+    var scrollToEndRequest: Int
+    /// Called when the view starts or stops showing the end of the log.
+    var onAtEndChange: (Bool) -> Void
 
     /// Space around the text, the padding the earlier SwiftUI `Text` had.
     private static let textInset = NSSize(width: 8, height: 8)
@@ -59,7 +63,9 @@ struct ConsoleLogView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.onReachTop = onReachTop
+        context.coordinator.onAtEndChange = onAtEndChange
         context.coordinator.show(entries, format: format, in: scrollView)
+        context.coordinator.scrollToEnd(request: scrollToEndRequest)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -69,6 +75,11 @@ struct ConsoleLogView: NSViewRepresentable {
     final class Coordinator {
         weak var textView: NSTextView?
         var onReachTop: () -> Void = {}
+        var onAtEndChange: (Bool) -> Void = { _ in }
+        /// What `onAtEndChange` was last told.
+        private var isAtEnd = true
+        /// The last `scrollToEndRequest` handled.
+        private var scrollToEndRequest = 0
         /// The sequence numbers of the entries shown, oldest first.
         private var shownSequences: [UInt64] = []
         /// The UTF-16 length of each shown line, without the newline between lines.
@@ -97,6 +108,7 @@ struct ConsoleLogView: NSViewRepresentable {
         }
 
         private func scrolled(_ scrollView: NSScrollView) {
+            reportAtEnd(scrollView)
             guard !isLoadingOlder, !shownSequences.isEmpty,
                   scrollView.documentVisibleRect.minY <= 0 else { return }
             isLoadingOlder = true
@@ -113,7 +125,7 @@ struct ConsoleLogView: NSViewRepresentable {
             }
 
             let isFirstShow = shownFormat == nil
-            let wasAtBottom = scrollView.documentVisibleRect.maxY >= textView.bounds.maxY - ConsoleLogView.bottomTolerance
+            let wasAtBottom = isShowingEnd(scrollView)
             var insertedAbove: CGFloat = 0
             storage.beginEditing()
             if format == shownFormat, let kept = keptCount(for: sequences) {
@@ -149,6 +161,28 @@ struct ConsoleLogView: NSViewRepresentable {
             } else if wasAtBottom {
                 textView.scrollToEndOfDocument(nil)
             }
+            // New lines below move the end out of view if the view wasn't there
+            reportAtEnd(scrollView)
+        }
+
+        /// Scrolls to the newest entries if `request` is new.
+        func scrollToEnd(request: Int) {
+            guard request != scrollToEndRequest else { return }
+            scrollToEndRequest = request
+            textView?.scrollToEndOfDocument(nil)
+        }
+
+        private func isShowingEnd(_ scrollView: NSScrollView) -> Bool {
+            guard let textView else { return true }
+            return scrollView.documentVisibleRect.maxY >= textView.bounds.maxY - ConsoleLogView.bottomTolerance
+        }
+
+        private func reportAtEnd(_ scrollView: NSScrollView) {
+            let atEnd = isShowingEnd(scrollView)
+            guard atEnd != isAtEnd else { return }
+            isAtEnd = atEnd
+            // Not while SwiftUI might be updating the view
+            DispatchQueue.main.async { [onAtEndChange] in onAtEndChange(atEnd) }
         }
 
         /// How many of `sequences` are already shown, at the end of the shown lines; `nil` if

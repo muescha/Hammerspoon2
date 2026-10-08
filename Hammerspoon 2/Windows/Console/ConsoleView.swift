@@ -87,6 +87,13 @@ struct ConsoleView: View {
         logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: renderedEntries)
     }
 
+    /// Whether the log shows its newest entries; otherwise a button scrolls there.
+    @State private var isLogAtEnd = true
+    /// Bumped by that button.
+    @State private var scrollToEndRequest = 0
+    /// Space between the scroll-to-end button and the log's corner.
+    private static let scrollToEndButtonPadding: CGFloat = 8
+
     /// Shows older entries, if there are any.
     private func showOlderEntries() {
         guard displayedEntries.count >= renderedEntries else { return }
@@ -165,7 +172,18 @@ struct ConsoleView: View {
             NSWindowAccessor(delegate: viewModel)
                 .frame(width: 0, height: 0)
 
-            ConsoleLogView(entries: displayedEntries, format: logFormat, onReachTop: showOlderEntries)
+            ConsoleLogView(entries: displayedEntries, format: logFormat, onReachTop: showOlderEntries,
+                           scrollToEndRequest: scrollToEndRequest, onAtEndChange: { isLogAtEnd = $0 })
+                .overlay(alignment: .bottomTrailing) {
+                    if !isLogAtEnd {
+                        Button("Scroll to End", systemImage: "arrow.down.to.line") {
+                            scrollToEndRequest += 1
+                        }
+                        .labelStyle(.iconOnly)
+                        .help("Scroll to the newest log entries")
+                        .padding(Self.scrollToEndButtonPadding)
+                    }
+                }
                 // A different filter, search or step starts again with the newest entries
                 .onChange(of: minimumLogLevel) { renderedEntries = renderedEntriesStep }
                 .onChange(of: searchString) { renderedEntries = renderedEntriesStep }
