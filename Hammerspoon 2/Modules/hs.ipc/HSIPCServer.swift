@@ -322,10 +322,12 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             // Shown in the Console and in other hs2 sessions, like the Console's own input
             let name = server?.name(of: origin) ?? "hs2"
             // The result goes back as text only when the session doesn't get it through the log
-            // (piped hs2, completion); an interactive session already shows the log line
+            // (piped hs2, completion); an interactive session already shows the log line. A piped
+            // session gets a promise's value once it settles, as it never sees the log line for it.
             let seesLog = echoes && (server?.receivesOwnLines(origin) ?? false)
-            let (text, isError) = JSEngine.shared.runCode(code, origin: origin, source: name, echoesToOrigin: echoes,
-                                                          output: seesLog ? .none : .plain)
+            let (text, isError) = await JSEngine.shared.runCodeAndWait(code, origin: origin, source: name,
+                                                                       echoesToOrigin: echoes,
+                                                                       output: seesLog ? .none : .plain)
             box.call(text ?? "", isError)
         }
     }

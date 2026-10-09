@@ -43,6 +43,8 @@ class JSEngine {
     /// as coming from the session that sent the code.
     private var isRunningCode = false
     private var runCodeException: JSValue?
+    /// Callers of `runCodeAndWait` waiting for a promise; answered if the context goes away first
+    private(set) var promiseWaiters: [PromiseWaiter] = []
     private var vm: JSVirtualMachine?
     private var context: JSContext?
 
@@ -101,6 +103,7 @@ class JSEngine {
 
     private func deleteContext() {
         AKDebug("Destroying JSContext: \(id)")
+        abandonPromiseWaiters()
 
         SettingsManager.shared.removeAllDelegates()
 
@@ -277,13 +280,30 @@ struct RequireInstaller: JSContextInstallable {
 
 // MARK: - Code a user sends
 
+/// Waits for one promise for ``JSEngine/runCodeAndWait(_:origin:source:echoesToOrigin:output:)``.
+/// Resumed once: when the promise settles, or with an error when the context goes away first.
+@_documentation(visibility: private)
+final class PromiseWaiter {
+    private var continuation: CheckedContinuation<(text: String?, isError: Bool), Never>?
+
+    init(_ continuation: CheckedContinuation<(text: String?, isError: Bool), Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(_ result: (text: String?, isError: Bool)) {
+        continuation?.resume(returning: result)
+        continuation = nil
+    }
+}
+
 extension JSEngine {
     /// Runs code a user sent from the Console or hs2: logs the input, evaluates it, and logs the
     /// result or the error, formatted by `inspect`. Both places show the same text that way.
     ///
-    /// The code runs in the global scope (no `eval` wrapper), so its `let`/`const` stay defined for
-    /// the next input. A promise's state can't be read synchronously: it is logged as
-    /// `Promise { <unknown> }`, and its outcome follows once it settles.
+    /// The code runs in the global scope (no `eval` wrapper), so what it declares stays defined for
+    /// the next input; top-level `let`, `const` and `class` may be declared again
+    /// (``RedeclarableDeclarations``). A promise's state can't be read synchronously: it is logged
+    /// as `Promise { <unknown> }`, and its outcome follows once it settles.
     /// - Parameters:
     ///   - code: The JavaScript to run
     ///   - origin: The hs2 session that sent it; nil for the Console
@@ -294,24 +314,71 @@ extension JSEngine {
     @discardableResult
     func runCode(_ code: String, origin: ObjectIdentifier? = nil, source: String? = nil,
                  echoesToOrigin: Bool = true, output: RunCodeOutput = .none) -> (text: String?, isError: Bool) {
+        let run = evaluateUserCode(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+        return (outputText(run, output: output), run.isError)
+    }
+
+    /// Like ``runCode(_:origin:source:echoesToOrigin:output:)``, but when the result is a promise
+    /// and the caller wants text, it answers with the promise's value or rejection once it settles,
+    /// as `node -p` with `await` would. For piped hs2, which sees only the reply.
+    func runCodeAndWait(_ code: String, origin: ObjectIdentifier? = nil, source: String? = nil,
+                        echoesToOrigin: Bool = true, output: RunCodeOutput) async -> (text: String?, isError: Bool) {
+        let run = evaluateUserCode(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+        guard output != .none, !run.isError, let promise = run.value,
+              promise.isInstanceOf(className: "Promise") else {
+            return (outputText(run, output: output), run.isError)
+        }
+        return await withCheckedContinuation { continuation in
+            let waiter = PromiseWaiter(continuation)
+            promiseWaiters.append(waiter)
+            let onFulfilled: @convention(block) (JSValue) -> Void = { [weak self] value in
+                waiter.resume((Self.text(of: value, output: output), false))
+                self?.promiseWaiters.removeAll { $0 === waiter }
+            }
+            let onRejected: @convention(block) (JSValue) -> Void = { [weak self] reason in
+                waiter.resume((Self.describeException(reason), true))
+                self?.promiseWaiters.removeAll { $0 === waiter }
+            }
+            promise.invokeMethod("then", withArguments: [JSValue(object: onFulfilled, in: promise.context) as Any,
+                                                         JSValue(object: onRejected, in: promise.context) as Any])
+        }
+    }
+
+    /// Answers every caller still waiting for a promise, before its context goes away.
+    func abandonPromiseWaiters() {
+        let waiters = promiseWaiters
+        promiseWaiters.removeAll()
+        for waiter in waiters {
+            waiter.resume(("The JavaScript context was reset before the promise settled", true))
+        }
+    }
+
+    private struct UserCodeRun {
+        var value: JSValue?
+        var text: String
+        var isError: Bool
+    }
+
+    private func evaluateUserCode(_ code: String, origin: ObjectIdentifier?, source: String?,
+                                  echoesToOrigin: Bool) -> UserCodeRun {
         let log = HammerspoonLog.shared
         log.log(.input, code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
         guard let context else {
             let message = "No JavaScript context"
             log.log(.error, message, origin: origin, echoesToOrigin: echoesToOrigin)
-            return (output == .none ? nil : message, true)
+            return UserCodeRun(value: nil, text: message, isError: true)
         }
 
         isRunningCode = true
         runCodeException = nil
-        let value = context.evaluateScript(code)
+        let value = context.evaluateScript(RedeclarableDeclarations.rewrite(code))
         isRunningCode = false
 
         if let exception = runCodeException {
             runCodeException = nil
             let message = Self.describeException(exception)
             log.log(.error, message, origin: origin, echoesToOrigin: echoesToOrigin)
-            return (output == .none ? nil : message, true)
+            return UserCodeRun(value: nil, text: message, isError: true)
         }
 
         let text = value.map { NodeUtil.inspect($0, options: .runCode) } ?? "undefined"
@@ -321,10 +388,21 @@ extension JSEngine {
         if let value, value.isInstanceOf(className: "Promise") {
             logSettlement(of: value, in: context, origin: origin, echoesToOrigin: echoesToOrigin)
         }
+        return UserCodeRun(value: value, text: text, isError: false)
+    }
 
+    private func outputText(_ run: UserCodeRun, output: RunCodeOutput) -> String? {
         switch output {
-        case .none: return (nil, false)
-        case .plain: return (value?.isString == true ? value?.toString() : text, false)
+        case .none: return nil
+        case .plain: return run.isError ? run.text : (run.value.map { Self.text(of: $0, output: output) } ?? run.text)
+        }
+    }
+
+    /// The text a caller without the log gets: a string as it is, anything else as `inspect` shows it.
+    private static func text(of value: JSValue, output: RunCodeOutput) -> String? {
+        switch output {
+        case .none: return nil
+        case .plain: return value.isString ? value.toString() : NodeUtil.inspect(value, options: .runCode)
         }
     }
 

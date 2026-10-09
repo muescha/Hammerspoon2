@@ -41,7 +41,8 @@ final class HammerspoonLog: Sendable {
 
         let entry = HammerspoonLogEntry(
             sequence: sequenceCounter, logType: level, msg: msg, origin: origin, isResult: isResult, source: source,
-            highlights: level == .input || isResult ? ConsoleSignatureHighlighter.codeSpans(msg) : [],
+            highlights: level == .input ? ConsoleSignatureHighlighter.codeSpans(msg)
+                : isResult ? ConsoleSignatureHighlighter.resultSpans(msg) : [],
             echoesToOrigin: echoesToOrigin
         )
         log.append(entry)

@@ -131,4 +131,79 @@ struct RunCodeTests {
         #expect(entries.last?.logType == .error)
         #expect(entries.last?.msg == "Promise rejected: RangeError: no")
     }
+
+    @Test("let, const and class at the top level may be declared again, as in a browser console")
+    func testRedeclaration() {
+        let code = "let runCodeAgainLet\(suffix) = 1; const runCodeAgainConst\(suffix) = 2; class RunCodeAgain\(suffix) {}"
+        #expect(!run(code).isError)
+        #expect(!run(code).isError)
+        #expect(run("runCodeAgainLet\(suffix) + runCodeAgainConst\(suffix)", output: .plain).text == "3")
+        #expect(run("typeof RunCodeAgain\(suffix)", output: .plain).text == "function")
+    }
+
+    @Test("Inside a block, let keeps its scope")
+    func testBlockScopeUnchanged() {
+        _ = run("{ let runCodeBlock\(suffix) = 1 }")
+        #expect(run("typeof runCodeBlock\(suffix)", output: .plain).text == "undefined")
+    }
+
+    @Test("runCodeAndWait answers with a promise's value or rejection", arguments: [
+        ("Promise.resolve(7)", "7", false),
+        ("Promise.resolve('done')", "done", false),
+        ("Promise.resolve({ a: 1 })", "{ a: 1 }", false),
+        ("Promise.reject(new TypeError('no'))", "TypeError: no", true),
+        ("42", "42", false),
+    ])
+    func testRunCodeAndWait(code: String, expected: String, expectedError: Bool) async {
+        let (text, isError) = await JSEngine.shared.runCodeAndWait(code, origin: origin, output: .plain)
+        #expect(text == expected)
+        #expect(isError == expectedError)
+    }
+
+    @Test("Without .plain, runCodeAndWait doesn't wait")
+    func testRunCodeAndWaitWithoutOutput() async {
+        let (text, isError) = await JSEngine.shared.runCodeAndWait("new Promise(() => {})", origin: origin, output: .none)
+        #expect(text == nil)
+        #expect(!isError)
+        #expect(JSEngine.shared.promiseWaiters.isEmpty)
+    }
+
+    @Test("A promise that settles later is answered then; one still pending when the context goes away gets an error")
+    func testPendingPromise() async {
+        let resolver = "runCodeResolve\(suffix)"
+        let later = Task { await JSEngine.shared.runCodeAndWait("new Promise(r => { globalThis.\(resolver) = r })",
+                                                                origin: origin, output: .plain) }
+        for _ in 0..<100 where JSEngine.shared.promiseWaiters.isEmpty { await Task.yield() }
+        _ = run("\(resolver)('later')")
+        #expect(await later.value.text == "later")
+
+        let abandoned = Task { await JSEngine.shared.runCodeAndWait("new Promise(() => {})", origin: origin, output: .plain) }
+        for _ in 0..<100 where JSEngine.shared.promiseWaiters.isEmpty { await Task.yield() }
+        JSEngine.shared.abandonPromiseWaiters()
+        let result = await abandoned.value
+        #expect(result.isError)
+        #expect(result.text == "The JavaScript context was reset before the promise settled")
+    }
+
+    @Test("Placeholders in a result aren't colored as code", arguments: [
+        ("<HSApplication: Finder (pid 674)>", ["<HSApplication: Finder (pid 674)>"]),
+        ("Promise { <unknown> }", ["<unknown>"]),
+        ("[ 1, <2 empty items>, 'x' ]", ["<2 empty items>"]),
+        ("{ title: 'a < b', app: <HSApplication: O'Reilly (pid 1)> }", ["<HSApplication: O'Reilly (pid 1)>"]),
+    ])
+    func testResultPlaceholdersUncolored(result: String, placeholders: [String]) {
+        let nsResult = result as NSString
+        let ranges = placeholders.map { nsResult.range(of: $0) }
+        for span in ConsoleSignatureHighlighter.resultSpans(result) {
+            let range = NSRange(location: span.location, length: span.length)
+            #expect(!ranges.contains { NSIntersectionRange($0, range).length > 0 },
+                    "\(nsResult.substring(with: range)) is colored")
+        }
+    }
+
+    @Test("Without placeholders, a result is colored like code")
+    func testResultWithoutPlaceholders() {
+        #expect(ConsoleSignatureHighlighter.resultSpans("[ 1, 'x' ]") == ConsoleSignatureHighlighter.codeSpans("[ 1, 'x' ]"))
+        #expect(!ConsoleSignatureHighlighter.codeSpans("Promise { <unknown> }").isEmpty)
+    }
 }

@@ -73,6 +73,44 @@ enum ConsoleSignatureHighlighter {
         }
     }
 
+    /// Like ``codeSpans(_:)``, for a result as `inspect` writes it: its placeholders in angle
+    /// brackets (`<HSApplication: Finder (pid 674)>`, `<unknown>`, `<2 empty items>`) are
+    /// descriptions, not code, so nothing inside them is colored.
+    static func resultSpans(_ result: String) -> [HammerspoonCodeSpan] {
+        let placeholders = placeholderRanges(in: result)
+        guard !placeholders.isEmpty else { return codeSpans(result) }
+        return codeSpans(result).filter { span in
+            let range = NSRange(location: span.location, length: span.length)
+            return !placeholders.contains { NSIntersectionRange($0, range).length > 0 }
+        }
+    }
+
+    /// The `<…>` parts of a result, outside its quoted strings, as UTF-16 ranges.
+    private static func placeholderRanges(in result: String) -> [NSRange] {
+        let units = Array(result.utf16)
+        var ranges: [NSRange] = []
+        var quote: UInt16?
+        var start: Int?
+        var index = 0
+        while index < units.count {
+            let unit = units[index]
+            if let open = quote {
+                if unit == 0x5C { index += 1 } else if unit == open { quote = nil }   // backslash, or the closing quote
+            } else if let opened = start {
+                if unit == 0x3E {   // >
+                    ranges.append(NSRange(location: opened, length: index - opened + 1))
+                    start = nil
+                }
+            } else if unit == 0x27 || unit == 0x22 {   // ' or "
+                quote = unit
+            } else if unit == 0x3C {   // <
+                start = index
+            }
+            index += 1
+        }
+        return ranges
+    }
+
     /// Colors `text`, which sits at UTF-16 offset `offset` in `source`, by parsing `source`.
     private static func highlight(_ text: String, in source: String, at offset: Int, language codeLanguage: CodeLanguage, font: NSFont) -> NSAttributedString {
         let attributed = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
