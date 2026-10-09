@@ -1,0 +1,14 @@
+{
+  "//": "Compiler options shared by tsconfig.engine.json (Engine/engine.ts, Engine/require.ts) and tsconfig.enhancements.json (Modules/<mod>/hs.<mod>.ts). Both compile scripts for JavaScriptCore, which evaluates each output file as a classic script in one JSContext.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "sourceMap": true,
+    "inlineSources": true,
+    "newLine": "lf"
+  }
+}

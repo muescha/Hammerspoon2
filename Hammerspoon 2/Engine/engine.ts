@@ -1,88 +1,97 @@
 //
-//  engine.js
+//  engine.ts
 //  Hammerspoon 2
 //
 //  Created by Chris Jones on 21/10/2025.
 //
 
 // IMPORTANT NOTE: No code in this file can depend on any of the hs.foo modules, they have not been loaded when this code executes
+// (tsconfig.engine.json enforces this: it compiles this file without the Swift declarations, so a reference to hs fails to type-check)
 
 "use strict";
 console.log("engine.js loading...")
 
+/** @internal */
+type HSEventListener = (...args: any[]) => void;
+
 // MARK: - EventEmitter
-var EventEmitter = function () {
-    // Object.create(null), not {}: a plain object literal inherits Object.prototype, so an
-    // event/key name that collides with one of ITS properties (`__proto__`, `constructor`,
-    // `toString`, `hasOwnProperty`, ...) would read/write that inherited property instead of a
-    // listener array - breaking registration and leaving removeListener() with no way to find
-    // it again. hs.userdefaults keys are arbitrary user-chosen strings, so this is reachable in
-    // practice (e.g. watching a preference literally named "__proto__"), not just theoretical.
-    this.events = Object.create(null);
-};
+/** @internal */
+class EventEmitter {
+    declare events: Record<string, HSEventListener[]>;
 
-EventEmitter.prototype.on = function (event, listener) {
-    if (typeof listener !== 'function') {
-        throw new Error("EventEmitter.on(): listener must be a function");
+    constructor() {
+        // Object.create(null), not {}: a plain object literal inherits Object.prototype, so an
+        // event/key name that collides with one of ITS properties (`__proto__`, `constructor`,
+        // `toString`, `hasOwnProperty`, ...) would read/write that inherited property instead of a
+        // listener array - breaking registration and leaving removeListener() with no way to find
+        // it again. hs.userdefaults keys are arbitrary user-chosen strings, so this is reachable in
+        // practice (e.g. watching a preference literally named "__proto__"), not just theoretical.
+        this.events = Object.create(null);
     }
 
-    if (typeof this.events[event] !== 'object') {
-        this.events[event] = [];
+    on(event: string, listener: HSEventListener): void {
+        if (typeof listener !== 'function') {
+            throw new Error("EventEmitter.on(): listener must be a function");
+        }
+
+        if (typeof this.events[event] !== 'object') {
+            this.events[event] = [];
+        }
+
+        this.events[event].push(listener);
     }
 
-    this.events[event].push(listener);
-};
+    removeListener(event: string, listener: HSEventListener): void {
+        var idx;
 
-EventEmitter.prototype.removeListener = function (event, listener) {
-    var idx;
+        if (typeof this.events[event] === 'object') {
+            idx = this.events[event].indexOf(listener);
 
-    if (typeof this.events[event] === 'object') {
-        idx = this.events[event].indexOf(listener);
-
-        if (idx > -1) {
-            this.events[event].splice(idx, 1);
+            if (idx > -1) {
+                this.events[event].splice(idx, 1);
+            }
         }
     }
-};
 
-EventEmitter.prototype.emit = function (event) {
-    var i, listeners, length, args = [].slice.call(arguments, 1);
+    emit(event: string, ...args: Parameters<HSEventListener>): void {
+        var i, listeners, length;
 
-    if (typeof this.events[event] === 'object') {
-        listeners = this.events[event].slice();
-        length = listeners.length;
+        if (typeof this.events[event] === 'object') {
+            listeners = this.events[event].slice();
+            length = listeners.length;
 
-        for (i = 0; i < length; i++) {
-            listeners[i].apply(this, args);
+            for (i = 0; i < length; i++) {
+                listeners[i].apply(this, args);
+            }
         }
     }
-};
 
-// Node-style alias. Calls through `this.removeListener` (rather than being the same function
-// reference) so a subclass overriding removeListener - e.g. LazyWatcherEmitter below - is still
-// reached when callers use `off`.
-EventEmitter.prototype.off = function (event, listener) {
-    return this.removeListener(event, listener);
-};
+    // Node-style alias. Calls through `this.removeListener` (rather than being the same function
+    // reference) so a subclass overriding removeListener - e.g. LazyWatcherEmitter below - is still
+    // reached when callers use `off`.
+    off(event: string, listener: HSEventListener): void {
+        return this.removeListener(event, listener);
+    }
 
-// Calls through `this.on`/`this.removeListener` for the same reason as `off` above. Validates
-// `listener` itself here, before wrapping it: `this.on(event, wrapped)` below always passes a
-// real function (`wrapped`), so `on()`'s own type-check can never see - and therefore can never
-// reject - an invalid `listener` smuggled in through once(). Left unchecked, a bad listener would
-// register successfully and only throw when `wrapped` is invoked from inside `emit()`, aborting
-// delivery to every listener still left in that emit() call.
-EventEmitter.prototype.once = function (event, listener) {
-    if (typeof listener !== 'function') {
-        throw new Error("EventEmitter.once(): listener must be a function");
+    // Calls through `this.on`/`this.removeListener` for the same reason as `off` above. Validates
+    // `listener` itself here, before wrapping it: `this.on(event, wrapped)` below always passes a
+    // real function (`wrapped`), so `on()`'s own type-check can never see - and therefore can never
+    // reject - an invalid `listener` smuggled in through once(). Left unchecked, a bad listener would
+    // register successfully and only throw when `wrapped` is invoked from inside `emit()`, aborting
+    // delivery to every listener still left in that emit() call.
+    once(event: string, listener: HSEventListener): this {
+        if (typeof listener !== 'function') {
+            throw new Error("EventEmitter.once(): listener must be a function");
+        }
+        var emitter = this;
+        function wrapped(this: unknown, ...args: Parameters<HSEventListener>) {
+            emitter.removeListener(event, wrapped);
+            listener.apply(this, args);
+        }
+        this.on(event, wrapped);
+        return this;
     }
-    var emitter = this;
-    function wrapped() {
-        emitter.removeListener(event, wrapped);
-        listener.apply(this, arguments);
-    }
-    this.on(event, wrapped);
-    return this;
-};
+}
 
 // MARK: - LazyWatcherEmitter
 //
@@ -96,8 +105,18 @@ EventEmitter.prototype.once = function (event, listener) {
 // exception propagates straight out of `on()`/`once()`, and (precisely because nothing is
 // recorded until after `start` returns without throwing) a later call, even with the exact same
 // listener, retries `start` cleanly instead of silently never attempting it again.
+/**
+ * Starts one native watcher when the first listener for any event is added and stops it when
+ * the last listener across all events is removed. `start` throws if the watcher can't start.
+ * @internal
+ */
 class LazyWatcherEmitter extends EventEmitter {
-    constructor(label, start, stop) {
+    private declare _label: string;
+    private declare _start: () => void;
+    private declare _stop: () => void;
+    private declare _listenerCount: number;
+
+    constructor(label: string, start: () => void, stop: () => void) {
         super();
         this._label = label;
         this._start = start;
@@ -105,7 +124,7 @@ class LazyWatcherEmitter extends EventEmitter {
         this._listenerCount = 0;
     }
 
-    on(event, listener) {
+    on(event: string, listener: HSEventListener): this {
         if (typeof listener !== 'function') {
             throw new Error(this._label + ".on(): listener must be a function");
         }
@@ -125,7 +144,7 @@ class LazyWatcherEmitter extends EventEmitter {
         return this;
     }
 
-    removeListener(event, listener) {
+    removeListener(event: string, listener: HSEventListener): this {
         if (!Array.isArray(this.events[event]) || !this.events[event].includes(listener)) {
             return this;
         }
@@ -151,15 +170,24 @@ class LazyWatcherEmitter extends EventEmitter {
 // native registration failed, and the listener is not recorded (mirrors how a failed
 // registration must not leave a phantom bucket behind). `stop(event)` is called when that
 // event's listener count goes 1->0.
+/**
+ * Like LazyWatcherEmitter, but starts and stops a native watcher per event name. `start`
+ * returns false if the native registration failed.
+ * @internal
+ */
 class KeyedLazyWatcherEmitter extends EventEmitter {
-    constructor(label, start, stop) {
+    private declare _label: string;
+    private declare _start: (event: string) => boolean | void;
+    private declare _stop: (event: string) => void;
+
+    constructor(label: string, start: (event: string) => boolean | void, stop: (event: string) => void) {
         super();
         this._label = label;
         this._start = start;
         this._stop = stop;
     }
 
-    on(event, listener) {
+    on(event: string, listener: HSEventListener): this {
         if (typeof listener !== 'function') {
             throw new Error(this._label + ".on(): listener must be a function");
         }
@@ -178,7 +206,7 @@ class KeyedLazyWatcherEmitter extends EventEmitter {
         return this;
     }
 
-    removeListener(event, listener) {
+    removeListener(event: string, listener: HSEventListener): this {
         if (!Array.isArray(this.events[event]) || !this.events[event].includes(listener)) {
             return this;
         }
@@ -190,4 +218,3 @@ class KeyedLazyWatcherEmitter extends EventEmitter {
         return this;
     }
 }
-

@@ -1,0 +1,14 @@
+{
+  "//": "Compiles Engine/engine.ts and Engine/require.ts to the engine.js and require.js that JSEngine.swift evaluates before the hs object exists, and emits engine.d.ts, which tsconfig.enhancements.json type-checks the enhancements against (EventEmitter, LazyWatcherEmitter, KeyedLazyWatcherEmitter). Without the Swift declarations on purpose: only swift-globals.d.ts, the few globals Swift sets before these files run, so a reference to hs fails to type-check. Run via `npm run docs:generate:engine-js` (scripts/docs/generate.sh).",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "Hammerspoon 2/Engine",
+    "outDir": "build/generated/engine/js",
+    "declarationDir": "build/generated/engine/dts"
+  },
+  "files": [
+    "Hammerspoon 2/Engine/swift-globals.d.ts",
+    "Hammerspoon 2/Engine/engine.ts",
+    "Hammerspoon 2/Engine/require.ts"
+  ]
+}
