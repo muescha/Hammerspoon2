@@ -200,7 +200,7 @@ import Observation
         return "<\(typeName): \(Int(image.size.width))x\(Int(image.size.height))>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["name": name ?? NSNull(), "size": size, "template": template]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

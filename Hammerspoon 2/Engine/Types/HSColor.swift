@@ -60,7 +60,14 @@ import Observation
         return unsafe "<\(typeName): #\(String(format: "%02X%02X%02X", r, g, b))>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        // r, g, b, a in 0…1 like HSColor.rgb(r, g, b, a); hex as in toString()
+        let ns = NSColor(color).usingColorSpace(.sRGB) ?? NSColor(color)
+        let hex = unsafe String(format: "#%02X%02X%02X", Int(ns.redComponent * 255), Int(ns.greenComponent * 255),
+                                Int(ns.blueComponent * 255))
+        return hammerspoonJSON(["hex": hex, "r": Double(ns.redComponent), "g": Double(ns.greenComponent),
+                                "b": Double(ns.blueComponent), "a": Double(ns.alphaComponent)])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

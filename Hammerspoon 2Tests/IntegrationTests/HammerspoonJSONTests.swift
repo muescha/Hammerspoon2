@@ -100,4 +100,34 @@ struct HammerspoonJSONTests {
         try #require(keys != "none", "no frontmost application in the test host")
         #expect(keys == "__type,title,bundleID,pid,bundlePath,kind,isActive,isHidden,__description")
     }
+
+    // MARK: - Own fields: engine types
+
+    @Test("HSColor carries hex and r, g, b, a in 0…1, like HSColor.rgb")
+    func testColorJSON() {
+        let harness = JSTestHarness()
+        #expect(harness.evalString("JSON.stringify(HSColor.rgb(1, 0, 0, 0.5))")
+                == "{\"__type\":\"HSColor\",\"hex\":\"#FF0000\",\"r\":1,\"g\":0,\"b\":0,\"a\":0.5,\"__description\":\"<HSColor: #FF0000>\"}")
+    }
+
+    @Test("HSImage carries name, size and template")
+    func testImageJSON() throws {
+        let harness = JSTestHarness()
+        let keys = try #require(harness.evalString("""
+            (() => {
+                const image = HSImage.fromSymbol('star')
+                return image ? Object.keys(JSON.parse(JSON.stringify(image))).join(',') : 'none'
+            })()
+            """))
+        try #require(keys != "none", "no SF Symbol 'star'")
+        #expect(keys == "__type,name,size,template,__description")
+        #expect(harness.evalString("JSON.parse(JSON.stringify(HSImage.fromSymbol('star'))).size.__type") == "HSSize")
+    }
+
+    @Test("HSString carries its value")
+    func testStringJSON() {
+        let harness = JSTestHarness()
+        harness.context.setObject(HSString(value: "hi"), forKeyedSubscript: "v" as NSString)
+        #expect(harness.evalString("JSON.stringify(v)") == "{\"__type\":\"HSString\",\"value\":\"hi\",\"__description\":\"<HSString: 'hi'>\"}")
+    }
 }
