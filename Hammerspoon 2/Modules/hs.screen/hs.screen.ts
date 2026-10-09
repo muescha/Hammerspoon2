@@ -7,7 +7,7 @@
 
 namespace hs.screen {
     // Lazily starts the underlying display-configuration-change watcher on the first listener and
-    // stops it once the last listener is removed. See Engine/engine.js for LazyWatcherEmitter itself.
+    // stops it once the last listener is removed. See Engine/engine.ts for LazyWatcherEmitter itself.
     // hs.screen only ever emits one kind of event ("change"), but on/off/once still take an explicit
     // event name for consistency with every other hs.* module-level watcher.
     /** @internal */

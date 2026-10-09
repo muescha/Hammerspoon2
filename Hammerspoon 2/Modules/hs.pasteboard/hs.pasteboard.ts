@@ -5,7 +5,7 @@
 
 namespace hs.pasteboard {
     // Lazily starts the underlying polling timer on the first listener and stops it once the last
-    // listener is removed. See Engine/engine.js for LazyWatcherEmitter itself. The pasteboard only
+    // listener is removed. See Engine/engine.ts for LazyWatcherEmitter itself. The pasteboard only
     // ever emits one kind of event ("change"), but on/off/once still take an explicit event name
     // for consistency with every other hs.* module-level watcher.
     /** @internal */

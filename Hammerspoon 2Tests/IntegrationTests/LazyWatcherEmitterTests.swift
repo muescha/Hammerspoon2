@@ -3,7 +3,7 @@
 //  Hammerspoon 2Tests
 //
 //  Direct tests of the shared LazyWatcherEmitter/KeyedLazyWatcherEmitter classes in
-//  Engine/engine.js, independent of any specific hs.foo module or real hardware.
+//  Engine/engine.ts, independent of any specific hs.foo module or real hardware.
 //
 
 import Testing

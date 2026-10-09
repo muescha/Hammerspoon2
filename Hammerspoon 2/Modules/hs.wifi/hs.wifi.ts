@@ -8,7 +8,7 @@
 namespace hs.wifi {
     // Each of hs.wifi's 8 event types is an independent native CoreWLAN registration - a per-event
     // native resource, not one shared stream - so this uses KeyedLazyWatcherEmitter (see
-    // Engine/engine.js), the same shape as hs.userdefaults. _addWatcher returns false if CoreWLAN
+    // Engine/engine.ts), the same shape as hs.userdefaults. _addWatcher returns false if CoreWLAN
     // registration failed (e.g. no Wi-Fi hardware present), in which case the listener is not
     // recorded.
     /** @internal */

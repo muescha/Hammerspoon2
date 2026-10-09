@@ -10,7 +10,7 @@
 namespace hs.application {
     // Lazily starts the underlying NSWorkspace notification watcher on the first listener (for any
     // event) and stops it once the last listener (across all events) is removed. See
-    // Engine/engine.js for LazyWatcherEmitter itself.
+    // Engine/engine.ts for LazyWatcherEmitter itself.
     /** @internal */
     export const _watcherEmitter = new LazyWatcherEmitter("hs.application", function() {
         hs.application._addWatcher((event, appObject) => {

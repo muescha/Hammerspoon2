@@ -7,7 +7,7 @@ namespace hs.userdefaults {
     // Lazily starts a KVO observer for a given key on its first listener, and stops it once the
     // last listener for that key is removed. Unlike LazyWatcherEmitter (used by e.g. hs.usb), each
     // key's native watcher here is entirely independent of every other key's - see
-    // Engine/engine.js for KeyedLazyWatcherEmitter.
+    // Engine/engine.ts for KeyedLazyWatcherEmitter.
     /** @internal */
     export const _watcherEmitter = new KeyedLazyWatcherEmitter("hs.userdefaults", function(key) {
         hs.userdefaults._addWatcher(key, (k, newValue) => {

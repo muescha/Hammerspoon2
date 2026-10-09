@@ -3,7 +3,7 @@
 namespace hs.camera {
     // Lazily starts the underlying device connect/disconnect watcher on the first listener (for
     // either event) and stops it once the last listener (across both events) is removed. See
-    // Engine/engine.js for LazyWatcherEmitter itself.
+    // Engine/engine.ts for LazyWatcherEmitter itself.
     /** @internal */
     export const _watcherEmitter = new LazyWatcherEmitter("hs.camera", function() {
         hs.camera._addWatcher((event, camera) => {

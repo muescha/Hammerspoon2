@@ -277,7 +277,7 @@ private enum HSWifiError: LocalizedError {
 
     // NOTE: Private API consumed only by the hs.wifi enhancement (hs.wifi.ts). Each event type is an independent native
     // CoreWLAN registration, so this uses the keyed (per-event-name) private API shape - see
-    // KeyedLazyWatcherEmitter in Engine/engine.js, same as hs.userdefaults.
+    // KeyedLazyWatcherEmitter in Engine/engine.ts, same as hs.userdefaults.
     /// SKIP_DOCS
     @objc(_addWatcher::) func _addWatcher(_ event: String, _ listener: JSFunction) -> Bool
     /// SKIP_DOCS
@@ -436,7 +436,7 @@ private enum HSWifiError: LocalizedError {
 
     /// Starts native CoreWLAN monitoring for one event type and records the listener callback
     /// for it. Each event type is an entirely independent native registration - see
-    /// KeyedLazyWatcherEmitter in Engine/engine.js, which calls this only on a 0->1 listener
+    /// KeyedLazyWatcherEmitter in Engine/engine.ts, which calls this only on a 0->1 listener
     /// transition for `event`, so no ref-counting is needed here.
     @objc(_addWatcher::) func _addWatcher(_ event: String, _ listener: JSFunction) -> Bool {
         guard let type = wifiEventTypeMap[event] else {

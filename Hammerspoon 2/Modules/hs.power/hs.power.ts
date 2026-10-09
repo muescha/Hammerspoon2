@@ -7,7 +7,7 @@
 
 namespace hs.power {
     // hs.power has two independent native watcher families, so it gets two LazyWatcherEmitters (see
-    // Engine/engine.js): the "event" family shares ONE native notification stream across all 12
+    // Engine/engine.ts): the "event" family shares ONE native notification stream across all 12
     // named power/session events below, while "change" (battery state) is a second, completely
     // independent native IOPS watcher. on/off/once dispatch to whichever emitter owns the event name.
 
