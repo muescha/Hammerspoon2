@@ -136,7 +136,7 @@ struct Hammerspoon_2App: App {
                 openSettings()
             }
 
-            Button("Open Console") {
+            Button("Show Console") {
                 NSApplication.shared.activate(ignoringOtherApps: true)
                 openWindow(id: "console")
             }
@@ -176,7 +176,7 @@ struct Hammerspoon_2App: App {
                     try? ManagerManager.shared.reload()
                 }
 
-                Button("Open Console") {
+                Button("Show Console") {
                     NSApplication.shared.activate(ignoringOtherApps: true)
                     openWindow(id: "console")
                 }
