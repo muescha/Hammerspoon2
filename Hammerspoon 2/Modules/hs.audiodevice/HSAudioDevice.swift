@@ -490,7 +490,12 @@ private func caDataSourceName(_ objectID: AudioObjectID,
         return "<\(typeName): '\(name)'>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "id": id, "name": name, "uid": uid, "transportType": transportType, "isInput": isInput,
+            "isOutput": isOutput, "volume": volume ?? NSNull(), "muted": muted, "sampleRate": sampleRate ?? NSNull(),
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

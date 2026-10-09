@@ -219,7 +219,12 @@ import AXSwift
         return "<\(typeName): \(role ?? "unknown role")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "role": role ?? NSNull(), "subrole": subrole ?? NSNull(), "title": title ?? NSNull(), "pid": pid,
+            "frame": frame ?? NSNull(),
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

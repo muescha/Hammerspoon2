@@ -169,7 +169,12 @@ nonisolated private func hsMIDIMakeReceiveHandler(deviceRef: Unmanaged<HSMIDIDev
         return "<\(typeName): \(name)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "name": name, "displayName": displayName, "manufacturer": manufacturer, "model": model,
+            "isOnline": isOnline, "isVirtual": isVirtual,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

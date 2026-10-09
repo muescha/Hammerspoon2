@@ -130,4 +130,20 @@ struct HammerspoonJSONTests {
         harness.context.setObject(HSString(value: "hi"), forKeyedSubscript: "v" as NSString)
         #expect(harness.evalString("JSON.stringify(v)") == "{\"__type\":\"HSString\",\"value\":\"hi\",\"__description\":\"<HSString: 'hi'>\"}")
     }
+
+    // MARK: - Own fields: devices and services
+
+    @Test("An audio device carries its fields in order")
+    func testAudioDeviceJSON() throws {
+        let harness = JSTestHarness()
+        harness.loadModule(HSAudioDeviceModule.self, as: "audiodevice")
+        let keys = try #require(harness.evalString("""
+            (() => {
+                const device = hs.audiodevice.defaultOutputDevice()
+                return device ? Object.keys(JSON.parse(JSON.stringify(device))).join(',') : 'none'
+            })()
+            """))
+        try #require(keys != "none", "no default output device in the test host")
+        #expect(keys == "__type,id,name,uid,transportType,isInput,isOutput,volume,muted,sampleRate,__description")
+    }
 }

@@ -152,7 +152,12 @@ import Darwin
         return "<\(typeName): \(name) (\(type))>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "name": name, "type": type, "domain": domain, "hostname": hostname ?? NSNull(), "port": port,
+            "addresses": addresses,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

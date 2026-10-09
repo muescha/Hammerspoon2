@@ -261,7 +261,13 @@ nonisolated private func hsStreamDeckInputReportCallback(
         "<\(typeName): \(model.deckType)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "deckType": deckType, "serialNumber": serialNumber, "firmwareVersion": firmwareVersion,
+            "keyColumns": keyColumns, "keyRows": keyRows, "keyCount": keyCount, "encoderCount": encoderCount,
+            "imageSize": imageSize,
+        ])
+    }
 
     // NSObject's `description` requirement is nonisolated, but this class is @MainActor;
     // -description is only ever invoked from JS (main thread) or the console's REPL echo

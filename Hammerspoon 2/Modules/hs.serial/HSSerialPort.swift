@@ -212,7 +212,12 @@ private let ioctlIOSSIOSPEED: UInt = {
         return "<\(typeName): \(path), \(isOpen ? "open" : "closed")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "name": name, "path": path, "isOpen": isOpen, "baudRate": baudRate, "dataBits": dataBits,
+            "stopBits": stopBits, "parity": parity,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
