@@ -264,6 +264,7 @@ private let nameFlag     = flags.string("n", "name",       description: "Name of
 private let tailFlag     = flags.int("t", "tail", paramIdent: "N", description: "Show the last N log messages at or above the log level when connecting\n(default: 10 in a terminal, 0 when input is piped)")
 private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress the prompt and print only results (useful when piping input)")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
+private let greetingLogo = GreetingLogo(flags: flags)
 
 if let failure = flags.parsingFailure() {
     writeStderr("error: \(failure)\n")
@@ -343,17 +344,19 @@ if isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAt
     }
 }
 
-// A short greeting in a terminal; scripts piping into hs2 get only their results.
+// A short greeting in a terminal, beside a logo (Logos.swift); scripts piping into hs2 get only
+// their results.
+private let greeting = [
+    TextProperties(.blue, nil, .bold).apply(to: "Hammerspoon 2") + " · JavaScript for your Mac",
+    "Run " + TextProperties(.teal, nil).apply(to: "hs2 --help") + " for options.",
+    TextProperties(.grey, nil).apply(to: "Tab completes · ↑↓ history · exit, quit or Ctrl-C leaves"),
+]
+if greetingLogo.listRequested {
+    greetingLogo.showList(beside: greeting)
+    exit(0)
+}
 if isInteractive {
-    let logo = [" █ █ ▄▀▀ ▀▀▄", " █▀█ ▀▄  ▄▀ ", " ▀ ▀ ▄▄▀ ▀▀▀"]
-    let text = [
-        TextProperties(.blue, nil, .bold).apply(to: "Hammerspoon 2") + " · JavaScript for your Mac",
-        "Run " + TextProperties(.teal, nil).apply(to: "hs2 --help") + " for options.",
-        TextProperties(.grey, nil).apply(to: "Tab completes · ↑↓ history · exit, quit or Ctrl-C leaves"),
-    ]
-    for (art, line) in zip(logo, text) {
-        print(TextProperties(.blue, nil, .bold).apply(to: art) + "   " + line)
-    }
+    greetingLogo.show(beside: greeting)
     print()
 }
 
