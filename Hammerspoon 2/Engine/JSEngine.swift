@@ -8,6 +8,7 @@
 import Foundation
 import JavaScriptCore
 import JavaScriptCoreExtras
+import os
 
 // MARK: - JSContext lifetime diagnostics
 
@@ -367,6 +368,8 @@ extension JSEngine {
     private func evaluateUserCode(_ code: String, origin: ObjectIdentifier?, source: String?,
                                   echoesToOrigin: Bool) -> UserCodeRun {
         let log = HammerspoonLog.shared
+        // The system log gets the input and the result too, as the Console's AKInput/AKJavaScript did
+        Logger.Hammerspoon.info("Input: \(code)")
         log.log(.input, code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
         guard let context else {
             let message = "No JavaScript context"
@@ -382,12 +385,14 @@ extension JSEngine {
         if let exception = runCodeException {
             runCodeException = nil
             let message = Self.describeException(exception)
+            Logger.Hammerspoon.error("\(message)")
             log.log(.error, message, origin: origin, echoesToOrigin: echoesToOrigin)
             return UserCodeRun(value: nil, text: message, isError: true)
         }
 
         let text = value.map { NodeUtil.inspect($0, options: .runCode) } ?? "undefined"
         if text != "undefined" {
+            Logger.Hammerspoon.info("JavaScript: \(text)")
             log.log(.javaScript, text, origin: origin, isResult: true, echoesToOrigin: echoesToOrigin)
         }
         if let value, value.isInstanceOf(className: "Promise") {
