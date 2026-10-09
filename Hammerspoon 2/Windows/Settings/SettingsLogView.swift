@@ -25,7 +25,7 @@ struct SettingsLogView: View {
                                 .labelsHidden()
                                 .frame(width: 120)
                                 .fixedSize(horizontal: true, vertical: true)
-                            Text("All levels together; the Console shows them (Visible log lines in the Console tab), hs2 receives new ones.")
+                            Text("All levels together; the Console shows them (Visible log entries in the Console tab), hs2 receives new ones.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
