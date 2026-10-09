@@ -11,7 +11,7 @@ import Foundation
 /// Mock implementation of SettingsManagerProtocol for testing
 class MockSettingsManager: SettingsManagerProtocol {
     var configLocation: URL = URL(fileURLWithPath: "/mock/config/init.js")
-    var consoleHistoryLength: Int = 100
+    var logMemoryEntriesMaximum: Int = 100
     var relaunchOnReload: Bool = false
     var hasCompletedOnboarding: Bool = false
     var garbageLoggingEnabled: Bool = false
@@ -21,7 +21,7 @@ class MockSettingsManager: SettingsManagerProtocol {
     func resetToDefaults() {
         resetToDefaultsCalls += 1
         configLocation = URL(fileURLWithPath: "/mock/config/init.js")
-        consoleHistoryLength = 100
+        logMemoryEntriesMaximum = 100
         relaunchOnReload = false
         garbageLoggingEnabled = false
     }
@@ -30,7 +30,7 @@ class MockSettingsManager: SettingsManagerProtocol {
     func reset() {
         resetToDefaultsCalls = 0
         configLocation = URL(fileURLWithPath: "/mock/config/init.js")
-        consoleHistoryLength = 100
+        logMemoryEntriesMaximum = 100
         relaunchOnReload = false
         hasCompletedOnboarding = false
         garbageLoggingEnabled = false

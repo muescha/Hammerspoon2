@@ -21,7 +21,7 @@ struct SettingsLogView: View {
                         Text("Log entries in memory:")
                             .gridColumnAlignment(.trailing)
                         VStack(alignment: .leading, spacing: 1) {
-                            TextField("Log entries in memory", value: $settingsManager.consoleHistoryLength, formatter: NumberFormatter())
+                            TextField("Log entries in memory", value: $settingsManager.logMemoryEntriesMaximum, formatter: NumberFormatter())
                                 .labelsHidden()
                                 .frame(width: 120)
                                 .fixedSize(horizontal: true, vertical: true)
@@ -57,7 +57,7 @@ struct SettingsLogView: View {
                     GridRow {
                         Text("File log level:")
                             .gridColumnAlignment(.trailing)
-                        Picker("File log level", selection: $settingsManager.logFileMinimumLevel) {
+                        Picker("File log level", selection: $settingsManager.logFileLevelMinimum) {
                             ForEach(HammerspoonLogType.allCases) { item in
                                 Text(item.displayName)
                             }

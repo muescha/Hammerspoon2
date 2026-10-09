@@ -33,12 +33,12 @@ struct HammerspoonLogTests {
     // These tests log and read synchronously on the main actor, so no other suite's logging
     // (which arrives through Tasks) can land in between, even with a tiny limit.
 
-    @Test("The log keeps only the newest consoleHistoryLength entries, all levels together")
+    @Test("The log keeps only the newest logMemoryEntriesMaximum entries, all levels together")
     func testLimitAcrossLevels() {
         let tag = uniqueTag()
-        let originalLimit = SettingsManager.shared.consoleHistoryLength
-        defer { SettingsManager.shared.consoleHistoryLength = originalLimit }
-        SettingsManager.shared.consoleHistoryLength = 3
+        let originalLimit = SettingsManager.shared.logMemoryEntriesMaximum
+        defer { SettingsManager.shared.logMemoryEntriesMaximum = originalLimit }
+        SettingsManager.shared.logMemoryEntriesMaximum = 3
 
         for i in 0..<10 {
             HammerspoonLog.shared.log(.debug, "\(tag) debug \(i)")

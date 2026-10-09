@@ -158,7 +158,7 @@ struct ManagerManagerTests {
         let customFileSystem = MockFileSystem()
 
         customSettings.configLocation = URL(fileURLWithPath: "/custom/path.js")
-        customSettings.consoleHistoryLength = 200
+        customSettings.logMemoryEntriesMaximum = 200
 
         // Act
         let manager = ManagerManager(
@@ -169,7 +169,7 @@ struct ManagerManagerTests {
 
         // Assert
         #expect(manager.settings.configLocation.path == "/custom/path.js", "Custom settings should be used")
-        #expect(manager.settings.consoleHistoryLength == 200, "Custom settings values should be preserved")
+        #expect(manager.settings.logMemoryEntriesMaximum == 200, "Custom settings values should be preserved")
     }
 
     @Test("ManagerManager.shared uses default dependencies")

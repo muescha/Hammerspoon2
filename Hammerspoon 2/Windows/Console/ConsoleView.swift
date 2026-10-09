@@ -78,7 +78,7 @@ struct ConsoleView: View {
     @Environment(\.timeZone) var timeZone
     @Environment(\.calendar) var calendar
 
-    @AppStorage("minimumLogLevel") var minimumLogLevel: HammerspoonLogType = .debug
+    @AppStorage("consoleLogLevelMinimum") var consoleLogLevelMinimum: HammerspoonLogType = .debug
 
     // @State keeps this instance stable across body re-evaluations, which can otherwise
     // reconstruct ConsoleView (and a plain stored property along with it) while the
@@ -95,7 +95,7 @@ struct ConsoleView: View {
 
     /// The entries shown, plus whether older ones match too: one more is asked for to know.
     private var displayed: (entries: [HammerspoonLogEntry], hasOlder: Bool) {
-        let newest = logs.entries(minimumLevel: minimumLogLevel, searchString: searchString, limit: renderedEntries + 1)
+        let newest = logs.entries(minimumLevel: consoleLogLevelMinimum, searchString: searchString, limit: renderedEntries + 1)
         return (Array(newest.suffix(renderedEntries)), newest.count > renderedEntries)
     }
 
@@ -258,7 +258,7 @@ struct ConsoleView: View {
                     }
                 }
                 // A different filter, search or step starts again with the newest entries
-                .onChange(of: minimumLogLevel) { renderedEntries = renderedEntriesStep }
+                .onChange(of: consoleLogLevelMinimum) { renderedEntries = renderedEntriesStep }
                 .onChange(of: searchString) { renderedEntries = renderedEntriesStep }
                 .onChange(of: settingsManager.consoleLogVisibleEntries) { renderedEntries = renderedEntriesStep }
                 .frame(minHeight: ConsoleInputDivider.minimumLogHeight)
@@ -295,8 +295,8 @@ struct ConsoleView: View {
             viewModel.alpha = min(max(settingsManager.consoleAlpha, 0.2), 1.0)
         }
         .toolbar(id: "console-toolbar") {
-            ToolbarItem(id: "minimumLogLevel") {
-                Picker("Minimum log level", selection: $minimumLogLevel) {
+            ToolbarItem(id: "consoleLogLevelMinimum") {
+                Picker("Minimum log level", selection: $consoleLogLevelMinimum) {
                     ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete }){ item in
                         Text(item.displayName)
                     }
@@ -309,7 +309,7 @@ struct ConsoleView: View {
                     savePanel.nameFieldStringValue = "hammerspoon-console-\(Date().timeIntervalSince1970).txt"
                     savePanel.begin { response in
                         if response == .OK, let url = savePanel.url {
-                            let logText = logs.entries(minimumLevel: minimumLogLevel)
+                            let logText = logs.entries(minimumLevel: consoleLogLevelMinimum)
                                 .filter { $0.logType != .autocomplete }
                                 .map { logFormat.plainLine($0) }
                                 .joined(separator: "\n")
@@ -327,7 +327,7 @@ struct ConsoleView: View {
             ToolbarItem(id: "copyVisibleLogs") {
                 Button("Copy Logs") {
                     // Everything the filter and the search match, not just the rendered entries
-                    let logText = logs.entries(minimumLevel: minimumLogLevel, searchString: searchString)
+                    let logText = logs.entries(minimumLevel: consoleLogLevelMinimum, searchString: searchString)
                         .map { logFormat.plainLine($0) }
                         .joined(separator: "\n")
                     NSPasteboard.general.clearContents()

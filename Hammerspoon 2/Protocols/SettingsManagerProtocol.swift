@@ -14,7 +14,7 @@ protocol SettingsManagerProtocol: AnyObject {
     var configLocation: URL { get set }
 
     /// The maximum number of console history entries to retain
-    var consoleHistoryLength: Int { get set }
+    var logMemoryEntriesMaximum: Int { get set }
 
     /// Whether `hs.reload()` and the Reload Config menu item relaunch the app
     /// process rather than resetting only the JavaScript context

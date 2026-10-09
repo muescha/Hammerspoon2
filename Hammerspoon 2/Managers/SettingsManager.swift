@@ -116,14 +116,14 @@ final class SettingsManager {
 
     enum Keys: String, CaseIterable {
         case configLocation
-        case consoleHistoryLength
+        case logMemoryEntriesMaximum
         case consoleLogVisibleEntries
         case relaunchOnReload
         case dockMenuBehaviour
         case hasCompletedOnboarding
         case garbageLoggingEnabled
         case logFileEnabled
-        case logFileMinimumLevel
+        case logFileLevelMinimum
         case logFileRotationSize
         case consoleAlwaysOnTop
         case consoleAlpha
@@ -139,8 +139,8 @@ final class SettingsManager {
             switch(self) {
             case .configLocation:
                 return URL(filePath: NSString("~/.config/Hammerspoon2/init.js").expandingTildeInPath)
-            case .consoleHistoryLength:
-                return SettingsManager.defaultConsoleHistoryLength
+            case .logMemoryEntriesMaximum:
+                return SettingsManager.defaultLogMemoryEntriesMaximum
             case .consoleLogVisibleEntries:
                 return SettingsManager.defaultConsoleLogVisibleEntries
             case .relaunchOnReload:
@@ -153,7 +153,7 @@ final class SettingsManager {
                 return false
             case .logFileEnabled:
                 return false
-            case .logFileMinimumLevel:
+            case .logFileLevelMinimum:
                 return HammerspoonLogType.debug.rawValue
             case .logFileRotationSize:
                 return SettingsManager.defaultLogFileRotationSize
@@ -182,9 +182,9 @@ final class SettingsManager {
         }
     }
     /// How many log entries are kept in memory, all levels together.
-    var consoleHistoryLength: Int {
+    var logMemoryEntriesMaximum: Int {
         didSet {
-            UserDefaults.standard.set(consoleHistoryLength, forKey: Keys.consoleHistoryLength.rawValue)
+            UserDefaults.standard.set(logMemoryEntriesMaximum, forKey: Keys.logMemoryEntriesMaximum.rawValue)
             notifyDelegates()
         }
     }
@@ -229,9 +229,9 @@ final class SettingsManager {
         }
     }
     /// The lowest level written to the log file.
-    var logFileMinimumLevel: HammerspoonLogType {
+    var logFileLevelMinimum: HammerspoonLogType {
         didSet {
-            UserDefaults.standard.set(logFileMinimumLevel.rawValue, forKey: Keys.logFileMinimumLevel.rawValue)
+            UserDefaults.standard.set(logFileLevelMinimum.rawValue, forKey: Keys.logFileLevelMinimum.rawValue)
             notifyDelegates()
         }
     }
@@ -242,7 +242,7 @@ final class SettingsManager {
             notifyDelegates()
         }
     }
-    static let defaultConsoleHistoryLength = 10_000
+    static let defaultLogMemoryEntriesMaximum = 10_000
     static let defaultConsoleLogVisibleEntries = 500
     static let defaultLogFileRotationSize = 100
     var consoleAlwaysOnTop: Bool {
@@ -301,14 +301,14 @@ final class SettingsManager {
     init() {
         UserDefaults.standard.register(defaults: [
             Keys.configLocation.rawValue: Keys.configLocation.defaultValue,
-            Keys.consoleHistoryLength.rawValue: Keys.consoleHistoryLength.defaultValue,
+            Keys.logMemoryEntriesMaximum.rawValue: Keys.logMemoryEntriesMaximum.defaultValue,
             Keys.consoleLogVisibleEntries.rawValue: Keys.consoleLogVisibleEntries.defaultValue,
             Keys.relaunchOnReload.rawValue: Keys.relaunchOnReload.defaultValue,
             Keys.dockMenuBehaviour.rawValue: Keys.dockMenuBehaviour.defaultValue,
             Keys.hasCompletedOnboarding.rawValue: Keys.hasCompletedOnboarding.defaultValue,
             Keys.garbageLoggingEnabled.rawValue: Keys.garbageLoggingEnabled.defaultValue,
             Keys.logFileEnabled.rawValue: Keys.logFileEnabled.defaultValue,
-            Keys.logFileMinimumLevel.rawValue: Keys.logFileMinimumLevel.defaultValue,
+            Keys.logFileLevelMinimum.rawValue: Keys.logFileLevelMinimum.defaultValue,
             Keys.logFileRotationSize.rawValue: Keys.logFileRotationSize.defaultValue,
             Keys.consoleAlwaysOnTop.rawValue: Keys.consoleAlwaysOnTop.defaultValue,
             Keys.consoleAlpha.rawValue: Keys.consoleAlpha.defaultValue,
@@ -320,13 +320,13 @@ final class SettingsManager {
         ])
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
             ?? (Keys.configLocation.defaultValue as! URL)
-        consoleHistoryLength = UserDefaults.standard.integer(forKey: Keys.consoleHistoryLength.rawValue)
+        logMemoryEntriesMaximum = UserDefaults.standard.integer(forKey: Keys.logMemoryEntriesMaximum.rawValue)
         consoleLogVisibleEntries = UserDefaults.standard.integer(forKey: Keys.consoleLogVisibleEntries.rawValue)
         relaunchOnReload = UserDefaults.standard.bool(forKey: Keys.relaunchOnReload.rawValue)
         hasCompletedOnboarding = UserDefaults.standard.bool(forKey: Keys.hasCompletedOnboarding.rawValue)
         garbageLoggingEnabled = UserDefaults.standard.bool(forKey: Keys.garbageLoggingEnabled.rawValue)
         logFileEnabled = UserDefaults.standard.bool(forKey: Keys.logFileEnabled.rawValue)
-        logFileMinimumLevel = Self.storedLogFileMinimumLevel()
+        logFileLevelMinimum = Self.storedLogFileLevelMinimum()
         logFileRotationSize = UserDefaults.standard.integer(forKey: Keys.logFileRotationSize.rawValue)
         consoleAlwaysOnTop = UserDefaults.standard.bool(forKey: Keys.consoleAlwaysOnTop.rawValue)
         consoleAlpha = min(max(UserDefaults.standard.double(forKey: Keys.consoleAlpha.rawValue), 0.2), 1.0)
@@ -364,8 +364,8 @@ final class SettingsManager {
             ?? (Keys.configLocation.defaultValue as! URL)
         if newConfigLocation != configLocation { configLocation = newConfigLocation }
 
-        let newConsoleHistoryLength = UserDefaults.standard.integer(forKey: Keys.consoleHistoryLength.rawValue)
-        if newConsoleHistoryLength != consoleHistoryLength { consoleHistoryLength = newConsoleHistoryLength }
+        let newLogMemoryEntriesMaximum = UserDefaults.standard.integer(forKey: Keys.logMemoryEntriesMaximum.rawValue)
+        if newLogMemoryEntriesMaximum != logMemoryEntriesMaximum { logMemoryEntriesMaximum = newLogMemoryEntriesMaximum }
 
         let newConsoleLogVisibleEntries = UserDefaults.standard.integer(forKey: Keys.consoleLogVisibleEntries.rawValue)
         if newConsoleLogVisibleEntries != consoleLogVisibleEntries { consoleLogVisibleEntries = newConsoleLogVisibleEntries }
@@ -389,8 +389,8 @@ final class SettingsManager {
         let newLogFileEnabled = UserDefaults.standard.bool(forKey: Keys.logFileEnabled.rawValue)
         if newLogFileEnabled != logFileEnabled { logFileEnabled = newLogFileEnabled }
 
-        let newLogFileMinimumLevel = Self.storedLogFileMinimumLevel()
-        if newLogFileMinimumLevel != logFileMinimumLevel { logFileMinimumLevel = newLogFileMinimumLevel }
+        let newLogFileLevelMinimum = Self.storedLogFileLevelMinimum()
+        if newLogFileLevelMinimum != logFileLevelMinimum { logFileLevelMinimum = newLogFileLevelMinimum }
 
         let newLogFileRotationSize = UserDefaults.standard.integer(forKey: Keys.logFileRotationSize.rawValue)
         if newLogFileRotationSize != logFileRotationSize { logFileRotationSize = newLogFileRotationSize }
@@ -425,8 +425,8 @@ final class SettingsManager {
     }
 
     /// The stored input kind, falling back to the default if the value is unknown or not available yet.
-    private static func storedLogFileMinimumLevel() -> HammerspoonLogType {
-        HammerspoonLogType(rawValue: UserDefaults.standard.integer(forKey: Keys.logFileMinimumLevel.rawValue)) ?? .debug
+    private static func storedLogFileLevelMinimum() -> HammerspoonLogType {
+        HammerspoonLogType(rawValue: UserDefaults.standard.integer(forKey: Keys.logFileLevelMinimum.rawValue)) ?? .debug
     }
 
     private static func storedConsoleInputKind() -> ConsoleInputKind {
@@ -458,7 +458,7 @@ final class SettingsManager {
 extension SettingsManager: SettingsManagerProtocol {
     func resetToDefaults() {
         configLocation = Keys.configLocation.defaultValue as! URL
-        consoleHistoryLength = Keys.consoleHistoryLength.defaultValue as! Int
+        logMemoryEntriesMaximum = Keys.logMemoryEntriesMaximum.defaultValue as! Int
         relaunchOnReload = Keys.relaunchOnReload.defaultValue as! Bool
         garbageLoggingEnabled = Keys.garbageLoggingEnabled.defaultValue as! Bool
         consoleAlwaysOnTop = Keys.consoleAlwaysOnTop.defaultValue as! Bool

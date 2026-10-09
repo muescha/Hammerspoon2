@@ -16,7 +16,7 @@ import os
 final class HammerspoonLog: Sendable {
     static let shared = HammerspoonLog()
 
-    /// Every entry in logging order, all levels in one list. At most `consoleHistoryLength`
+    /// Every entry in logging order, all levels in one list. At most `logMemoryEntriesMaximum`
     /// (a setting) are kept; older entries are dropped, and the log file (if enabled) keeps
     /// everything.
     private var log: [HammerspoonLogEntry] = []
@@ -47,7 +47,7 @@ final class HammerspoonLog: Sendable {
         log.append(entry)
         HammerspoonLogFile.shared.write(entry)
 
-        let limit = SettingsManager.shared.consoleHistoryLength
+        let limit = SettingsManager.shared.logMemoryEntriesMaximum
         if log.count > limit + Self.trimBatchSize {
             log.removeFirst(log.count - limit)
         }
@@ -84,7 +84,7 @@ final class HammerspoonLog: Sendable {
 
     /// The entries within the limit; between batch trims a few older ones are still stored.
     private var kept: ArraySlice<HammerspoonLogEntry> {
-        log.suffix(SettingsManager.shared.consoleHistoryLength)
+        log.suffix(SettingsManager.shared.logMemoryEntriesMaximum)
     }
 
     private func matches(_ entry: HammerspoonLogEntry, minimumLevel: HammerspoonLogType, searchString: String) -> Bool {

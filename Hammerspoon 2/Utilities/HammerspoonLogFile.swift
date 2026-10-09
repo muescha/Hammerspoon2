@@ -55,7 +55,7 @@ final class HammerspoonLogFile {
     /// file's minimum level. Formats here, writes on a background queue.
     func write(_ entry: HammerspoonLogEntry) {
         let settings = SettingsManager.shared
-        guard settings.logFileEnabled, entry.logType.rawValue >= settings.logFileMinimumLevel.rawValue else { return }
+        guard settings.logFileEnabled, entry.logType.rawValue >= settings.logFileLevelMinimum.rawValue else { return }
         let record = Record(date: Self.dateFormat.format(entry.date), level: entry.logType.name, message: entry.msg,
                             source: entry.source, isResult: entry.isResult ? true : nil)
         guard let json = try? encoder.encode(record), let line = String(data: json, encoding: .utf8) else { return }
