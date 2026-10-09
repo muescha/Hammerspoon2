@@ -321,6 +321,21 @@ private let recentLineCount: Int = {
 
 // MARK: - Completion helpers
 
+// Remembers the live JS lookups of the line being edited: the menu that opens on `.` asks again
+// on every key typed into it. Cleared for each new line, as the objects may have changed by then.
+private nonisolated final class EvalCache: Sendable {
+    private let entries = Mutex<[String: String]>([:])
+
+    func value(for code: String, evaluate: (String) -> String?) -> String? {
+        if let cached = entries.withLock({ $0[code] }) { return cached }
+        let value = evaluate(code)
+        if let value { entries.withLock { $0[code] = value } }
+        return value
+    }
+
+    func removeAll() { entries.withLock { $0.removeAll() } }
+}
+
 // Passes a result from a Task.detached back to a DispatchSemaphore caller.
 // @unchecked Sendable is safe: the semaphore provides happens-before ordering between
 // the Task write and the outer-scope read — there is no concurrent access.
@@ -387,13 +402,16 @@ let completionTable = await completionLoad
 private let lineReader = isInteractive ? LineReader() : nil
 unsafe LogOutput.shared.lineReader = lineReader
 
+private let evalCache = EvalCache()
+
 if let lr = lineReader, let table = completionTable {
-    // Synchronous IPC round-trip for live JS reflection (tab-completion only).
+    // Synchronous IPC round-trip for live JS reflection (completion menu only).
     //
     // Task.detached dispatches the eval on the cooperative pool while DispatchSemaphore
     // holds the main OS thread. HSIPCClient is a plain actor (not @MainActor), so its
     // continuations resolve on the cooperative pool — the blocked main thread doesn't
-    // create a deadlock. Timeout: 300 ms (a local XPC call should never take this long).
+    // create a deadlock. Timeout: 1 s — the first use of a module loads it in Hammerspoon 2,
+    // which can take longer than the XPC round-trip itself.
     let syncEval: @Sendable (String) -> String? = { [client] code in
         let sem = DispatchSemaphore(value: 0)
         let box = ResultBox<String>()
@@ -402,12 +420,15 @@ if let lr = lineReader, let table = completionTable {
             if !isError { unsafe box.value = r }
             sem.signal()
         }
-        _ = sem.wait(timeout: .now() + 0.3)
+        _ = sem.wait(timeout: .now() + 1)
         return unsafe box.value
     }
 
+    // Like the Console: typing `.`, or choosing a module, opens the menu for the members by itself
+    lr.completionMenuTriggers = ["."]
+    let cachedEval: @Sendable (String) -> String? = { [evalCache] code in evalCache.value(for: code, evaluate: syncEval) }
     lr.setCompletionMenuCallback { buffer in
-        table.complete(input: buffer, ipcEval: syncEval).map {
+        table.complete(input: buffer, ipcEval: cachedEval).map {
             LineCompletion(text: $0.text, label: $0.label, detail: $0.detail)
         }
     }
@@ -436,6 +457,8 @@ while true {
     } else {
         rawLine = readLine(strippingNewline: true)
     }
+
+    evalCache.removeAll()
 
     guard let line = rawLine else {
         await client.disconnect()
