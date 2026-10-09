@@ -295,6 +295,17 @@ if helpFlag.wasSet {
       From the Hammerspoon 2 JavaScript console:
         hs.ipc.installBinary()              // installs to /usr/local/bin/hs2
         hs.ipc.installBinary("/opt/homebrew/bin")
+
+    SCRIPTS
+      With piped input (or --no-prompt, --json, --json-data), each complete statement is
+      evaluated in turn; code spanning several lines is sent as one piece.
+        stdout       only the results: a string as it is, anything else as the Console shows it
+        stderr       errors and log lines (console.log too), colored only on a terminal
+        exit status  1 if any statement threw an error, otherwise 0
+      Examples:
+        echo 'hs.application.frontmost().title' | hs2
+        echo 'hs.window.allWindows()' | hs2 --json | jq -r '.[].__description'
+        echo 'hs.application.runningApplications().map(a => ({ title: a.title, pid: a.pid }))' | hs2 --json-data
     """)
     exit(0)
 }
