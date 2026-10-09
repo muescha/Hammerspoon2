@@ -190,6 +190,8 @@ struct ConsoleView: View {
             }
         }
         evalString = ""
+        // Show the command and its result, even if the log was scrolled up
+        scrollToEndRequest += 1
     }
 
     /// At the top of the log: loads older entries on click (pulling down does the same), and
