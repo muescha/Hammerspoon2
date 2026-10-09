@@ -30,15 +30,26 @@ import JavaScriptCore
 /// Then in a terminal:
 /// ```bash
 /// hs2
-/// hs2> hs.reload()
-/// undefined
 /// hs2> 2 + 2
 /// 4
+/// hs2> hs.application.frontmost()
+/// <HSApplication: Finder (pid 674)>
 /// ```
+/// Results look the same as in the Console (`hs.inspect`); a statement without a result
+/// (`undefined`, e.g. `hs.reload()`) prints nothing.
 ///
 /// Run with live log output:
 /// ```bash
 /// hs2 --log-level info
+/// ```
+///
+/// In scripts, pipe code in. stdout then carries only the results, errors and log lines go to
+/// stderr, and the exit status is 1 if a statement threw. `--json` prints results as JSON, with
+/// `__type` and `__description` for Hammerspoon objects; `--json-data` leaves those out, like
+/// `hs.jsonData`:
+/// ```bash
+/// echo 'hs.application.frontmost().title' | hs2
+/// echo 'hs.window.allWindows()' | hs2 --json | jq -r '.[].__description'
 /// ```
 @objc protocol HSIPCModuleAPI: JSExport {
 
