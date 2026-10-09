@@ -42,13 +42,15 @@ private nonisolated struct Logo: Sendable {
     let art: Art
 
     static let defaultName = "icon"
+    /// Shown where the chosen logo can't be drawn.
+    static let fallbackName = "boxed"
 
     static let all: [Logo] = {
         let (g, b, two) = (SGR.gold, SGR.blue, SGR.blue + "2" + SGR.gold)
         let superTwo = SGR.blue + "²" + SGR.gold
         return [
-            Logo(name: "icon", summary: "the app icon where the terminal can draw images, else boxed",
-                 art: .appIcon(fallback: "boxed")),
+            Logo(name: "icon", summary: "the app icon where the terminal can draw images, else \(fallbackName)",
+                 art: .appIcon(fallback: fallbackName)),
             Logo(name: "hammer", summary: "a hammer at 45°, a bold blue 2",
                  art: .rows([g + "▄█▀▀ " + b + SGR.bold + "2" + g, g + "█ ▀▄", g + "    ▀▄"], width: 6)),
             Logo(name: "hs", summary: "HS in blocks, a blue 2",
@@ -61,10 +63,13 @@ private nonisolated struct Logo: Sendable {
                              g + SGR.notBold + "╰───────╯"], width: 9)),
             Logo(name: "heavy", summary: "⛏ hs² in a heavy frame",
                  art: .rows([g + "┏━━━━━━━┓", g + "┃ ⛏ hs" + superTwo + " ┃", g + "┗━━━━━━━┛"], width: 9)),
-            Logo(name: "tall", summary: "⛏ hs² in a double-height line (whole lines only)",
+            Logo(name: "tall", summary: "⛏ hs² in a double-height line, where the terminal can draw one",
                  art: .doubleHeight(g + "⛏ hs" + superTwo)),
         ]
     }()
+
+    var isDoubleHeight: Bool { if case .doubleHeight = art { true } else { false } }
+    var isAppIcon: Bool { if case .appIcon = art { true } else { false } }
 
     /// The logo with this name, or with this number in `--logo-list` (from 1).
     static func named(_ nameOrNumber: String) -> Logo? {
@@ -97,19 +102,28 @@ final class GreetingLogo {
             FileHandle.standardError.write(Data("hs2: unknown logo '\(name)', see --logo-list\n".utf8))
             return Logo.named(Logo.defaultName)!
         }()
-        let terminal = TerminalQuery.run(full: false)
+        let terminal = TerminalQuery.run(images: logo.isAppIcon, doubleSize: logo.isDoubleHeight, version: false)
+        if logo.isDoubleHeight && terminal.doubleSizeLines != true {
+            FileHandle.standardError.write(Data("hs2: this terminal can't draw double-height lines, showing the \(Logo.fallbackName) logo\n".utf8))
+            draw(Logo.named(Logo.fallbackName)!, beside: text, terminal: terminal)
+            return
+        }
         draw(logo, beside: text, terminal: terminal)
     }
 
     /// Prints what the terminal supports, then every logo beside `text`.
     func showList(beside text: [String]) {
-        let terminal = TerminalQuery.run(full: true)
+        let terminal = TerminalQuery.run(images: true, doubleSize: true, version: true)
         print(SGR.dim + "── Terminal ──" + SGR.reset)
         for (label, value) in terminal.report { print("  " + label.padding(toLength: 22, withPad: " ", startingAt: 0) + value) }
         for (number, logo) in zip(1..., Logo.all) {
             print()
             let isDefault = logo.name == Logo.defaultName ? " (default)" : ""
             print(SGR.dim + "── \(number)  \(logo.name)\(isDefault): \(logo.summary) ──" + SGR.reset)
+            if logo.isDoubleHeight && terminal.doubleSizeLines != true {
+                print("  not available: this terminal can't draw double-height lines")
+                continue
+            }
             draw(logo, beside: text, terminal: terminal)
         }
     }
@@ -200,6 +214,8 @@ private struct TerminalInfo {
     var xtversion: String?
     var kittyGraphics = false
     var deviceAttributes: [Int] = []
+    /// Whether lines can be drawn in double height (and width); nil if not asked.
+    var doubleSizeLines: Bool?
 
     /// iTerm2's image protocol can't be asked for: known terminals only.
     var iTerm2Images: Bool {
@@ -217,6 +233,7 @@ private struct TerminalInfo {
             ("Name and version", xtversion ?? "– (no answer)"),
             ("kitty graphics", kittyGraphics ? "\(yes), confirmed by a test query" : no),
             ("iTerm2 images", iTerm2Images ? "\(yes), known terminal" : "unknown, can't be asked"),
+            ("Double-height lines", doubleSizeLines == true ? "\(yes), a double-width line held half as many columns" : no),
             ("Device attributes", DeviceAttributes.describe(deviceAttributes)),
             ("Logo shown by default", imageFormat.map { "icon, the app icon (\($0 == .kitty ? "kitty" : "iTerm2") protocol)" } ?? "boxed"),
         ]
@@ -252,18 +269,26 @@ private enum DeviceAttributes {
 /// echo is off meanwhile, late replies are read away, and the line is cleared afterwards: a
 /// terminal that doesn't know a query may print it as text.
 private enum TerminalQuery {
-    static func run(full: Bool) -> TerminalInfo {
+    /// Asks only what's needed: `images` for the app icon, `doubleSize` for double-height lines,
+    /// `version` for the terminal's name.
+    static func run(images: Bool, doubleSize: Bool, version: Bool) -> TerminalInfo {
         let env = ProcessInfo.processInfo.environment
         var info = TerminalInfo(program: env["TERM_PROGRAM"], version: env["TERM_PROGRAM_VERSION"])
-        // Known to show iTerm2 images: no need to ask anything for the greeting
-        if !full && info.iTerm2Images { return info }
-        guard isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1, let tty = TTY() else { return info }
+        // Known to show iTerm2 images: no need to ask for kitty's
+        let askKitty = images && (version || !info.iTerm2Images)
+        guard askKitty || doubleSize || version,
+              isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1, let tty = TTY() else { return info }
         defer { tty.finish() }
 
-        let kitty = tty.ask("\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\")
-        info.kittyGraphics = kitty.contains("_Gi=31;OK")
-        info.deviceAttributes = parseDeviceAttributes(kitty)
-        if full {
+        if askKitty {
+            let kitty = tty.ask("\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\")
+            info.kittyGraphics = kitty.contains("_Gi=31;OK")
+            info.deviceAttributes = parseDeviceAttributes(kitty)
+        }
+        if doubleSize {
+            info.doubleSizeLines = tty.drawsDoubleWidthLines()
+        }
+        if version {
             let version = tty.ask("\u{1B}[>0q")
             if let start = version.range(of: "\u{1B}P>|"), let end = version.range(of: "\u{1B}\\", range: start.upperBound..<version.endIndex) {
                 info.xtversion = String(version[start.upperBound..<end.lowerBound])
@@ -307,6 +332,21 @@ private nonisolated final class TTY {
             reply += receive(timeout: deadline.timeIntervalSinceNow)
         }
         return reply
+    }
+
+    /// Whether the terminal draws double-width lines (and so double-height ones): it marks the
+    /// line double width, moves the cursor as far right as it goes and asks where it is. On such a
+    /// line it can't get past half the window's width.
+    func drawsDoubleWidthLines() -> Bool {
+        var size = winsize()
+        guard unsafe ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0, size.ws_col >= 4 else { return false }
+        let reply = ask("\u{1B}#6\u{1B}[999C\u{1B}[6n")
+        send("\u{1B}#5\r\u{1B}[2K")
+        // The cursor position report: ESC [ row ; column R
+        guard let end = reply.firstIndex(of: "R"),
+              let start = reply[..<end].range(of: ";", options: .backwards),
+              let column = Int(reply[start.upperBound..<end]) else { return false }
+        return column <= (Int(size.ws_col) + 1) / 2
     }
 
     /// Reads late replies away, clears the line and restores the terminal.
