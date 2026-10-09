@@ -109,6 +109,11 @@ struct ConsoleView: View {
     @State private var scrollToEndRequest = 0
     /// Space between the scroll-to-end button and the log's corner.
     private static let scrollToEndButtonPadding: CGFloat = 8
+    /// The log's vertical scroller lies inside its trailing edge, so the button keeps clear of it.
+    private static var scrollToEndButtonTrailingPadding: CGFloat {
+        scrollToEndButtonPadding
+            + NSScroller.scrollerWidth(for: .regular, scrollerStyle: NSScroller.preferredScrollerStyle)
+    }
 
     /// Shows older entries, if there are any, with a loading indicator meanwhile.
     private func showOlderEntries() {
@@ -236,7 +241,8 @@ struct ConsoleView: View {
                         }
                         .labelStyle(.iconOnly)
                         .help("Scroll to the newest log entries")
-                        .padding(Self.scrollToEndButtonPadding)
+                        .padding(.bottom, Self.scrollToEndButtonPadding)
+                        .padding(.trailing, Self.scrollToEndButtonTrailingPadding)
                     }
                 }
                 // A different filter, search or step starts again with the newest entries
