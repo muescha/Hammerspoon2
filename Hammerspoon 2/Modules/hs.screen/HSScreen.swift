@@ -346,7 +346,11 @@ private extension CGDisplayMode {
         return "<\(typeName): \(name)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "id": id, "name": name, "uuid": uuid, "frame": frame, "fullFrame": fullFrame, "rotation": rotation,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

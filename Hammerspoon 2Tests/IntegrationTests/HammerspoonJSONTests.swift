@@ -56,4 +56,48 @@ struct HammerspoonJSONTests {
     func testNoContext() {
         #expect(HSPoint(x: 0, y: 0).hammerspoonJSON(in: nil) == nil)
     }
+
+    // MARK: - toJSON() through JSON.stringify
+
+    @Test("Geometry types carry their fields between the meta keys", arguments: [
+        ("new HSPoint(1, 2)", "{\"__type\":\"HSPoint\",\"x\":1,\"y\":2,\"__description\":\"<HSPoint: (1.0, 2.0)>\"}"),
+        ("new HSSize(3, 4)", "{\"__type\":\"HSSize\",\"w\":3,\"h\":4,\"__description\":\"<HSSize: 3.0x4.0>\"}"),
+        ("new HSRect(1, 2, 3, 4)", "{\"__type\":\"HSRect\",\"x\":1,\"y\":2,\"w\":3,\"h\":4,\"__description\":\"<HSRect: (1.0, 2.0) 3.0x4.0>\"}"),
+    ])
+    func testGeometryJSON(code: String, expected: String) {
+        let harness = JSTestHarness()
+        #expect(harness.evalString("JSON.stringify(\(code))") == expected)
+    }
+
+    @Test("hs.jsonData keeps only the data of a Hammerspoon object")
+    func testJSONDataOfType() {
+        let harness = JSTestHarness()
+        harness.loadModuleRoot()
+        #expect(harness.evalString("hs.jsonData(new HSRect(1, 2, 3, 4))") == "{\"x\":1,\"y\":2,\"w\":3,\"h\":4}")
+    }
+
+    @Test("A module and hs itself carry the meta keys")
+    func testModuleAndRootJSON() {
+        let module = JSTestHarness()
+        module.loadModule(HSHashModule.self, as: "hash")
+        #expect(module.evalString("JSON.parse(JSON.stringify(hs.hash)).__type") == "hs.hash")
+
+        let root = JSTestHarness()
+        root.loadModuleRoot()
+        #expect(root.evalString("JSON.stringify(hs)") == "{\"__type\":\"hs\",\"__description\":\"<hs: 0 modules loaded>\"}")
+    }
+
+    @Test("An application carries its fields in order")
+    func testApplicationJSON() throws {
+        let harness = JSTestHarness()
+        harness.loadModule(HSApplicationModule.self, as: "application")
+        let keys = try #require(harness.evalString("""
+            (() => {
+                const app = hs.application.frontmost()
+                return app ? Object.keys(JSON.parse(JSON.stringify(app))).join(',') : 'none'
+            })()
+            """))
+        try #require(keys != "none", "no frontmost application in the test host")
+        #expect(keys == "__type,title,bundleID,pid,bundlePath,kind,isActive,isHidden,__description")
+    }
 }

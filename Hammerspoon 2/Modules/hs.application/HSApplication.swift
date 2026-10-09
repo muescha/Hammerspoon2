@@ -244,7 +244,12 @@ import AXSwift
         return "<\(typeName): \(title ?? "unknown") (pid \(pid))>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "title": title ?? NSNull(), "bundleID": bundleID ?? NSNull(), "pid": pid,
+            "bundlePath": bundlePath ?? NSNull(), "kind": kind, "isActive": isActive, "isHidden": isHidden,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

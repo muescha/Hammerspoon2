@@ -262,7 +262,12 @@ func captureWindowSnapshot(windowID: CGWindowID, keepTransparency: Bool) -> JSPr
         return "<\(typeName): \(title ?? "untitled")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "id": id, "title": title ?? NSNull(), "pid": pid, "frame": frame ?? NSNull(),
+            "isMinimized": isMinimized, "isFullscreen": isFullscreen, "isStandard": isStandard,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
