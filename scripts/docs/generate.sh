@@ -1,19 +1,20 @@
 #!/bin/bash
-# Generates the API documentation and compiles the JavaScript enhancements.
+# Generates the API documentation and compiles the engine and the JavaScript enhancements.
 #
 #   scripts/docs/generate.sh [<step>...]    (default: every step, in order)
 #
 # Each step reads what the earlier ones wrote, so running a single step only
 # makes sense once the steps before it have run (e.g. `html` while working on
 # the TypeDoc theme). npm runs this as docs:generate and docs:generate:<step>;
-# `npm run types` runs just the swift-dts step. Each step is named after what
+# `npm run types` runs just swift-dts and engine-js, which the enhancements are
+# type-checked against. Each step is named after what
 # it produces. The Xcode build phase
 # (generate-docs-if-needed.sh) runs all steps when the output is stale.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-STEPS=(swift-dts enhancements-js hammerspoon-dts html api-json)
+STEPS=(swift-dts engine-js enhancements-js hammerspoon-dts html api-json)
 # Run only when named: TypeDoc's default layout, for the docs migration's
 # HTML comparison (_wip/docs-migration). Goes away with that directory.
 EXTRA_STEPS=(html-plain)
@@ -37,6 +38,16 @@ step_swift_dts() {
         touch "$DTSGEN"
     fi
     "$DTSGEN" --repo . --out "$GENERATED/dts" --exports "$GENERATED/enhancement-exports.json"
+}
+
+# The engine (Engine/engine.ts, Engine/require.ts): engine.js and require.js for
+# the app bundle, which JSEngine.swift evaluates before the hs object exists
+# (runtime code, the build fails without them), and engine.d.ts, which the
+# enhancements below are type-checked against. Not part of the docs.
+step_engine_js() {
+    rm -rf "$GENERATED/engine"
+    "$BIN/tsc" -p tsconfig.engine.json
+    node scripts/docs/generate/inline-enhancement-source-maps.js "$GENERATED/engine/js"
 }
 
 # The enhancements (Modules/<mod>/hs.<mod>.ts): hs.<mod>.js for the app bundle

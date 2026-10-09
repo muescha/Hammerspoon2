@@ -3,7 +3,8 @@
 /**
  * Appends each compiled enhancement's source map to its hs.<mod>.js as a data
  * URL, so a debugger attached to the JSContext (Safari Web Inspector) shows
- * and stops in hs.<mod>.ts instead of the generated JavaScript.
+ * and stops in hs.<mod>.ts instead of the generated JavaScript. The same for
+ * the engine's engine.js and require.js (tsconfig.engine.json).
  *
  * tsc can inline the map itself (--inlineSourceMap), but that does not work
  * for a JSContext:
@@ -21,7 +22,7 @@
  * hs.<mod>.js, so the debugger shows hs.<mod>.ts next to it.
  *
  * Usage: node scripts/docs/generate/inline-enhancement-source-maps.js [<dir>]
- *        (default: build/generated/enhancements/js)
+ *        (default: build/generated/enhancements/js; build/generated/engine/js for the engine)
  */
 
 const fs = require('fs');
@@ -36,7 +37,7 @@ function* mapFiles(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const file = path.join(dir, entry.name);
         if (entry.isDirectory()) yield* mapFiles(file);
-        else if (/^hs\..*\.js\.map$/.test(entry.name)) yield file;
+        else if (entry.name.endsWith('.js.map')) yield file;
     }
 }
 
@@ -55,4 +56,4 @@ for (const mapFile of mapFiles(dir)) {
     fs.unlinkSync(mapFile);
     count++;
 }
-console.log(`Inlined ${count} enhancement source maps`);
+console.log(`Inlined ${count} source maps in ${path.relative(ROOT, dir)}`);

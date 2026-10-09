@@ -6,7 +6,8 @@
 # the generated docs that get bundled into the app never need to be committed
 # to git.
 #
-# The same scripts/docs/generate.sh also compiles the JavaScript enhancements
+# The same scripts/docs/generate.sh also compiles the engine (Engine/engine.ts,
+# Engine/require.ts -> engine.js, require.js) and the JavaScript enhancements
 # (Modules/<mod>/hs.<mod>.ts -> hs.<mod>.js). Unlike the docs these are runtime
 # code: the script copies them into the app bundle on every build, and a build
 # without them fails (Debug builds may reuse an earlier compilation).
@@ -33,6 +34,31 @@ GENERATED_PATHS=(docs/api.json docs/hammerspoon.d.ts docs/ts/html build/generate
 
 # tsc output for the JavaScript enhancements (see tsconfig.enhancements.json).
 ENHANCEMENTS_JS="build/generated/enhancements/js"
+
+# tsc output for the engine (see tsconfig.engine.json).
+ENGINE_JS="build/generated/engine/js"
+ENGINE_FILES=(engine.js require.js)
+
+# Copies engine.js and require.js to the root of the app bundle's resources,
+# where JSEngine.swift (and JSTestHarness in the tests) looks them up. They run
+# before anything else in every JSContext, so a missing one is an error.
+install_engine() {
+    local file
+    for file in "${ENGINE_FILES[@]}"; do
+        if [ ! -f "$ENGINE_JS/$file" ]; then
+            echo "${BASH_SOURCE[0]}:${LINENO}: error: $ENGINE_JS/$file is missing; it is built from Engine/${file%.js}.ts by scripts/docs/generate.sh (npm run docs:generate), which needs Node.js." >&2
+            exit 1
+        fi
+    done
+    if [ -n "${TARGET_BUILD_DIR:-}" ] && [ -n "${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" ]; then
+        local dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+        mkdir -p "$dest"
+        for file in "${ENGINE_FILES[@]}"; do
+            cp "$ENGINE_JS/$file" "$dest/"
+        done
+        echo "Installed ${ENGINE_FILES[*]} into $dest"
+    fi
+}
 
 # Copies the compiled enhancements to the root of the app bundle's resources,
 # where ModuleRoot.getOrCreate() looks up hs.<mod>.js. Outside Xcode (no
@@ -99,8 +125,9 @@ fail_or_use_placeholder() {
     [ -f docs/hammerspoon.d.ts ] || : > docs/hammerspoon.d.ts
     [ -f docs/ts/html/index.html ] || : > docs/ts/html/index.html
     : > "$PLACEHOLDER_MARKER"
-    # The enhancements are runtime code, not docs: reuse an earlier
-    # compilation if there is one, otherwise fail.
+    # The engine and the enhancements are runtime code, not docs: reuse an
+    # earlier compilation if there is one, otherwise fail.
+    install_engine
     install_enhancements
     install_typescript_service
     exit 0
@@ -125,10 +152,10 @@ NEEDS_GENERATE=0
 # staleness check below and regenerates unconditionally.
 if [ "${CONFIGURATION:-}" = "Release" ]; then
     NEEDS_GENERATE=1
-elif [ ! -f "$STAMP" ] || [ ! -d docs/ts/html ] || [ ! -d "$ENHANCEMENTS_JS" ] || [ -f "$PLACEHOLDER_MARKER" ]; then
+elif [ ! -f "$STAMP" ] || [ ! -d docs/ts/html ] || [ ! -d "$ENHANCEMENTS_JS" ] || [ ! -d "$ENGINE_JS" ] || [ -f "$PLACEHOLDER_MARKER" ]; then
     NEEDS_GENERATE=1
 elif find "Hammerspoon 2" scripts tools/dtsgen/Sources tools/dtsgen/Package.swift docs/*.md \
-          docs/tsconfig.docs.json docs/typedoc-theme tsconfig.enhancements.json package.json \
+          docs/tsconfig.docs.json docs/typedoc-theme tsconfig.base.json tsconfig.engine.json tsconfig.enhancements.json package.json \
         \( -name "*.swift" -o -name "*.js" -o -name "*.mjs" -o -name "*.ts" -o -name "*.md" -o -name "*.css" -o -name "*.sh" \
            -o -name "package.json" -o -name "tsconfig.*.json" -o -name "Package.swift" \) \
         -newer "$STAMP" -print -quit | grep -q .; then
@@ -155,5 +182,6 @@ else
     echo "Documentation is up to date, skipping generation."
 fi
 
+install_engine
 install_enhancements
 install_typescript_service

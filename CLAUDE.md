@@ -54,6 +54,8 @@ Every module follows this structure:
 
 Use the `/HSModule` skill when creating or reviewing modules.
 
+**Engine scripts** — `Engine/engine.ts` (`EventEmitter`, `LazyWatcherEmitter`, `KeyedLazyWatcherEmitter`) and `Engine/require.ts` (the CommonJS `require()`) are TypeScript too, compiled by the same pipeline with `tsconfig.engine.json` to the `engine.js`/`require.js` that `JSEngine.swift` evaluates before `hs` exists. They must not use `hs.*`; that project has no Swift declarations, only `Engine/swift-globals.d.ts`, so such a reference fails to type-check. Its emitted `engine.d.ts` is what the enhancements are type-checked against.
+
 ### Reactive Types (`Engine/Types/`)
 
 `HSString`, `HSColor`, and `HSImage` are shared observable containers for use with `hs.ui`. They use `@Observable` (requires macOS 14+; project targets 26.0):
