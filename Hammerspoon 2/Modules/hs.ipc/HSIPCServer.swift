@@ -325,7 +325,11 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             // (piped hs2, completion); an interactive session already shows the log line. A piped
             // session gets a promise's value once it settles, as it never sees the log line for it.
             let seesLog = echoes && (server?.receivesOwnLines(origin) ?? false)
-            let output: RunCodeOutput = format == HSIPCResultFormat.json ? .json : seesLog ? .none : .plain
+            let output: RunCodeOutput = switch format {
+            case HSIPCResultFormat.json: .json
+            case HSIPCResultFormat.jsonData: .jsonData
+            default: seesLog ? .none : .plain
+            }
             let (text, isError) = await JSEngine.shared.runCodeAndWait(code, origin: origin, source: name,
                                                                        echoesToOrigin: echoes, output: output)
             box.call(text, isError)

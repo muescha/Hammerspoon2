@@ -29,6 +29,8 @@ enum HSIPCResultFormat {
     nonisolated static let display = "display"
     /// `JSON.stringify` of the result (`hs2 --json`)
     nonisolated static let json = "json"
+    /// Like `json`, without the `__type`/`__description` meta keys (`hs2 --json-data`)
+    nonisolated static let jsonData = "jsonData"
 }
 
 /// Request ids for `HSIPCServerProtocol.evaluate(id:code:format:withReply:)` with a meaning.

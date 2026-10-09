@@ -217,7 +217,7 @@ struct RunCodeTests {
         ("({ a: 1, list: [true, null] })", "{\n  \"a\": 1,\n  \"list\": [\n    true,\n    null\n  ]\n}"),
         ("'Finder'", "\"Finder\""),
         ("42", "42"),
-        ("[new HSPoint(1, 2)]", "[\n  {\n    \"type\": \"HSPoint\",\n    \"description\": \"<HSPoint: (1.0, 2.0)>\"\n  }\n]"),
+        ("[new HSPoint(1, 2)]", "[\n  {\n    \"__type\": \"HSPoint\",\n    \"__description\": \"<HSPoint: (1.0, 2.0)>\"\n  }\n]"),
         ("({ toJSON() { return 'own' } })", "\"own\""),
     ])
     func testJSONOutput(code: String, expected: String) {
@@ -243,5 +243,16 @@ struct RunCodeTests {
                                                                    output: .json)
         #expect(!isError)
         #expect(text == "{\n  \"ok\": true\n}")
+    }
+
+    @Test(".jsonData leaves out the __ meta keys at every level", arguments: [
+        ("({ a: 1, __x: 2, inner: { __y: 3, b: [4] } })", "{\n  \"a\": 1,\n  \"inner\": {\n    \"b\": [\n      4\n    ]\n  }\n}"),
+        ("[new HSPoint(1, 2)]", "[\n  {}\n]"),
+        ("'Finder'", "\"Finder\""),
+    ])
+    func testJSONDataOutput(code: String, expected: String) {
+        let (text, isError, _) = run(code, output: .jsonData)
+        #expect(!isError)
+        #expect(text == expected)
     }
 }

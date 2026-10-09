@@ -273,7 +273,8 @@ private let logLevelFlag = flags.string("l", "log-level", description: "Show log
 private let nameFlag     = flags.string("n", "name",       description: "Name of this session, shown in its prompt and in the log (default: hs2)")
 private let tailFlag     = flags.int("t", "tail", paramIdent: "N", description: "Show the last N log messages at or above the log level when connecting\n(default: 10 in a terminal, 0 when input is piped)")
 private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress the prompt and print only results (useful when piping input)")
-private let jsonFlag     = flags.option(nil, "json",        description: "Print results as JSON (JSON.stringify), e.g. for jq; implies --no-prompt.\nHammerspoon objects without toJSON() become {\"type\", \"description\"}")
+private let jsonFlag     = flags.option(nil, "json",        description: "Print results as JSON (JSON.stringify), e.g. for jq; implies --no-prompt.\nHammerspoon objects carry __type and __description")
+private let jsonDataFlag = flags.option(nil, "json-data",   description: "Like --json, without the __type and __description meta keys (like hs.jsonData)")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
 private let greetingLogo = GreetingLogo(flags: flags)
 
@@ -298,7 +299,7 @@ if helpFlag.wasSet {
     exit(0)
 }
 
-private let showPrompt = !noPromptFlag.wasSet && !jsonFlag.wasSet
+private let showPrompt = !noPromptFlag.wasSet && !jsonFlag.wasSet && !jsonDataFlag.wasSet
 
 /// Interactive: LineReader reads from a terminal, and typed code and results come back from the
 /// log, like in the Console. Otherwise results are printed directly, for scripts.
@@ -424,7 +425,8 @@ private let pipedInput = lineReader == nil ? PipedInputBuffer() : nil
 /// Without a prompt: results go to stdout, errors to stderr (red if it's a terminal), and an
 /// error makes hs2 exit with status 1, so scripts can tell.
 private var hadError = false
-private let resultFormat = jsonFlag.wasSet ? HSIPCResultFormat.json : HSIPCResultFormat.display
+private let resultFormat = jsonDataFlag.wasSet ? HSIPCResultFormat.jsonData
+    : jsonFlag.wasSet ? HSIPCResultFormat.json : HSIPCResultFormat.display
 
 private func evaluateAndPrint(_ code: String) async {
     let (result, isError) = await client.eval(code: code, format: resultFormat)

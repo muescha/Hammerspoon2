@@ -64,6 +64,22 @@ import JavaScriptCoreExtras
     /// ```
     @objc func inspect(_ value: JSValue, _ options: [String: Any]?) -> String
 
+    /// Turn a value into JSON for data: like `JSON.stringify`, but without the meta keys that
+    /// Hammerspoon objects add (`__type`, `__description`), so only their data remains. Keys
+    /// starting with `__` are left out at every level.
+    ///
+    /// `JSON.stringify` keeps the meta keys, which help to see what an object is (as `hs2 --json`
+    /// shows it); use `hs.jsonData` for data you send somewhere, e.g. as an HTTP body.
+    /// - Parameter value: {any} The value to serialize
+    /// - Parameter indent?: Spaces to indent nested levels with, like `JSON.stringify`'s third argument; 0 or none gives one line
+    /// - Returns: {string | undefined} The JSON text, or undefined for a value JSON has no form for (`undefined`, a function), as `JSON.stringify` does. Throws like `JSON.stringify` for what it can't serialize (a cycle, a BigInt).
+    /// - Example:
+    /// ```js
+    /// hs.jsonData({ app: "Finder", __internal: 1 })   // '{"app":"Finder"}'
+    /// hs.http.post(url, hs.jsonData(payload), { "Content-Type": "application/json" })
+    /// ```
+    @objc func jsonData(_ value: JSValue, _ indent: Int) -> String?
+
     // Drives String(hs), console.log(hs) and hs.inspect(hs): `<hs: 3 modules loaded>`
     /// SKIP_DOCS
     @objc func toString() -> String
@@ -238,6 +254,30 @@ import JavaScriptCoreExtras
     @objc func inspect(_ value: JSValue, _ options: [String: Any]?) -> String {
         NodeUtil.inspect(value, options: InspectOptions(options, defaults: .standard))
     }
+
+    @objc func jsonData(_ value: JSValue, _ indent: Int) -> String? {
+        guard let context = JSContext.current() else { return nil }
+        // In JavaScript, so an error from JSON.stringify comes back here instead of only being logged
+        let result = context.evaluateScript(Self.jsonDataScript)?.call(withArguments: [value, indent])
+        if let error = result?.objectForKeyedSubscript("error"), !error.isUndefined {
+            context.exception = error
+            return nil
+        }
+        guard let json = result?.objectForKeyedSubscript("json"), json.isString else { return nil }
+        return json.toString()
+    }
+
+    private static let jsonDataScript = """
+        (function (value, indent) {
+            try {
+                return { json: JSON.stringify(value, function (key, member) {
+                    return key.startsWith('__') ? undefined : member
+                }, indent) }
+            } catch (error) {
+                return { error: error }
+            }
+        })
+        """
 
     @objc func toString() -> String {
         // Modules are created on first access, so only the ones used so far are counted

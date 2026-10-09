@@ -155,7 +155,7 @@ for what changed within it.
 | `hs.ipc` | Present | XPC-based now, must be started explicitly |
 | `hs.itunes` | Gone | drive via `hs.osascript` instead |
 | `hs.javascript` | → `hs.osascript` | [details](#hsosascript) |
-| `hs.json` | Gone | native `JSON.parse`/`JSON.stringify` |
+| `hs.json` | Gone | native `JSON.parse`/`JSON.stringify`; `hs.jsonData` leaves out the `__type`/`__description` meta keys of Hammerspoon objects |
 | `hs.keycodes` | Present | watcher folded in |
 | `hs.layout` | Gone | see [Window management](#window-management) |
 | `hs.location` (+`.geocoder`) | Present | geocoding folded in as methods |
