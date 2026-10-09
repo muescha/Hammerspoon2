@@ -96,7 +96,7 @@ import JavaScriptCoreExtras
     /// regardless of the single declared Swift parameter above.
     private static func formattedArguments() -> String {
         let arguments = (JSContext.currentArguments() as? [JSValue]) ?? []
-        return arguments.map { NodeUtil.inspect($0) }.joined(separator: " ")
+        return arguments.map { NodeUtil.inspect($0, options: .consoleLog) }.joined(separator: " ")
     }
 }
 

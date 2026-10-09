@@ -49,6 +49,25 @@ import JavaScriptCoreExtras
     /// ```
     @objc func clearConsole()
 
+    /// Turn any value into readable text, the way the Console shows results: nested objects and
+    /// arrays are expanded, strings are quoted, functions show as `[Function: name]`, and
+    /// Hammerspoon objects show their own description (`<HSApplication: Finder (pid 674)>`).
+    ///
+    /// For display only; the text is not JSON. To serialize data, use `JSON.stringify()`.
+    /// - Parameter value: {any} The value to describe
+    /// - Parameter options?: {{depth?: number, multilineAtItemCount?: number, maxArrayLength?: number, quoteTopLevelStrings?: boolean}} `depth` (default 2): how many levels of nested objects and arrays are expanded before they collapse to `[Object]`/`[Array]`; `Infinity` expands everything. `multilineAtItemCount` (default 10): when an array, object, `Map` or `Set` has at least this many items, each item goes on its own line. `maxArrayLength` (default 1000): how many items of an array, typed array, `Map` or `Set` are shown; the rest is summarized as `... 900 more items`, and `Infinity` shows all. `quoteTopLevelStrings` (default true): whether a string value itself is shown in quotes.
+    /// - Returns: The description of the value
+    /// - Example:
+    /// ```js
+    /// console.log(hs.inspect(hs.application.frontmost()))
+    /// console.log(hs.inspect({ apps: hs.application.runningApplications() }, { depth: 4 }))
+    /// ```
+    @objc func inspect(_ value: JSValue, _ options: [String: Any]?) -> String
+
+    // Drives String(hs), console.log(hs) and hs.inspect(hs): `<hs: 3 modules loaded>`
+    /// SKIP_DOCS
+    @objc func toString() -> String
+
     /// Load a Spoon - a packaged, reusable piece of configuration - by name, from the
     /// `Spoons` directory inside your config directory. A Spoon must contain a well-formed
     /// `spoon.json` (with non-empty `name`, `author`, `version`, and `description` fields)
@@ -214,6 +233,15 @@ import JavaScriptCoreExtras
         Task { @MainActor in
             HammerspoonLog.shared.clearLog()
         }
+    }
+
+    @objc func inspect(_ value: JSValue, _ options: [String: Any]?) -> String {
+        NodeUtil.inspect(value, options: InspectOptions(options, defaults: .standard))
+    }
+
+    @objc func toString() -> String {
+        // Modules are created on first access, so only the ones used so far are counted
+        "<hs: \(modules.count) modules loaded>"
     }
 
     // MARK: - Spoons

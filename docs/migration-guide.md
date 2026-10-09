@@ -22,8 +22,7 @@ diving into specifics:
   files evaluated by a bundled Lua runtime. Several v1 modules existed purely to compensate
   for gaps in Lua's standard library and simply aren't needed any more: `JSON.parse`/
   `JSON.stringify` replace `hs.json`, `Math` replaces `hs.math`, native Unicode-aware strings
-  replace `hs.utf8`, `console.log`/`JSON.stringify(x, null, 2)` replace `hs.inspect`, and
-  array methods (`.map`/`.filter`/`.reduce`/...) replace `hs.fnutils`.
+  replace `hs.utf8`, and array methods (`.map`/`.filter`/`.reduce`/...) replace `hs.fnutils`.
 - **`hs.ui` replaces the entire drawing/canvas/webview/dialog family.** `hs.drawing`,
   `hs.canvas`, `hs.webview`, `hs.dialog`, `hs.alert`, and `hs.styledtext` are all gone,
   replaced by one SwiftUI-backed declarative UI module. This is the single biggest
@@ -152,7 +151,7 @@ for what changed within it.
 | `hs.httpserver` | Present | bare server; see `hsminweb` note below |
 | `hs.httpserver.hsminweb` (+`.cgilua*`) | Gone | no CGI/templating framework |
 | `hs.image` | → `HSImage` type | see [hs.ui](#rebuilding-ui-with-hsui) |
-| `hs.inspect` | Gone | `console.log`/`JSON.stringify` |
+| `hs.inspect` | Present | display only, not JSON; options `depth`, `multilineAtItemCount`, `maxArrayLength`, `quoteTopLevelStrings`. `JSON.stringify` serializes data but shows Hammerspoon objects as `{}` |
 | `hs.ipc` | Present | XPC-based now, must be started explicitly |
 | `hs.itunes` | Gone | drive via `hs.osascript` instead |
 | `hs.javascript` | → `hs.osascript` | [details](#hsosascript) |
