@@ -159,7 +159,7 @@ import JavaScriptCore
         return "<\(moduleName): \(isListening ? "listening" : "not listening")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["isListening": isListening]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

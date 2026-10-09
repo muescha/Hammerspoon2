@@ -188,4 +188,21 @@ struct HammerspoonJSONTests {
         try #require(keys != "none", "no key event could be made")
         #expect(keys == "__type,type,keyCode,flags,characters,buttonNumber,__description")
     }
+
+    // MARK: - Own fields: modules with state
+
+    @Test("Modules with state carry their fields", arguments: [
+        ("appinfo", "__type,appName,version,build,bundleIdentifier,osVersion,pid,configPath,__description"),
+        ("power", "__type,percentage,isCharging,powerSource,isLowPowerMode,thermalState,__description"),
+        ("pasteboard", "__type,changeCount,__description"),
+    ])
+    func testModuleFields(module: String, keys: String) {
+        let harness = JSTestHarness()
+        switch module {
+        case "appinfo": harness.loadModule(HSAppInfoModule.self, as: module)
+        case "power": harness.loadModule(HSPowerModule.self, as: module)
+        default: harness.loadModule(HSPasteboardModule.self, as: module)
+        }
+        #expect(harness.evalString("Object.keys(JSON.parse(JSON.stringify(hs.\(module)))).join(',')") == keys)
+    }
 }

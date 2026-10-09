@@ -222,7 +222,12 @@ struct HSAppInfoData {
         return "<\(moduleName): \(_appName) v\(_version) (\(_build))>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "appName": appName, "version": version, "build": build, "bundleIdentifier": bundleIdentifier,
+            "osVersion": osVersion, "pid": pid, "configPath": configPath,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

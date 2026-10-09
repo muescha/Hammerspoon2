@@ -354,7 +354,7 @@ import AppKit
         return "<\(moduleName): change count \(NSPasteboard.general.changeCount)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["changeCount": changeCount]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

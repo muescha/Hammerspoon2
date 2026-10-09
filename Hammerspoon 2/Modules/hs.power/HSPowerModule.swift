@@ -297,7 +297,12 @@ import IOKit.pwr_mgt
         return "<\(moduleName): \(n) sleep assertion\(n == 1 ? "" : "s")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "percentage": percentage, "isCharging": isCharging, "powerSource": powerSource,
+            "isLowPowerMode": isLowPowerMode, "thermalState": thermalState,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
