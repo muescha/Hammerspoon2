@@ -462,7 +462,7 @@ final class UIWebViewToolbarEntry: Identifiable {
         return "<\(typeName): \(url ?? "about:blank")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["url": url ?? NSNull(), "title": title, "isLoading": isLoading]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

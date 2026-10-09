@@ -59,7 +59,7 @@ import JavaScriptCore
         return "<\(typeName): \(sourceLanguage) -> \(targetLanguage)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["sourceLanguage": sourceLanguage, "targetLanguage": targetLanguage]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

@@ -268,7 +268,7 @@ import JavaScriptCore
         return "<\(typeName): \(isRunning ? "running" : "stopped"), \(count) result\(count == 1 ? "" : "s")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["count": count, "isRunning": isRunning, "isGathering": isGathering]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

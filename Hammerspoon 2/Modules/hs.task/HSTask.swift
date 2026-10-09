@@ -154,7 +154,12 @@ import JavaScriptCoreExtras
         return "<\(typeName): \(launchPath)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "pid": pid, "isRunning": isRunning, "workingDirectory": workingDirectory ?? NSNull(),
+            "terminationStatus": terminationStatus ?? NSNull(), "terminationReason": terminationReason ?? NSNull(),
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

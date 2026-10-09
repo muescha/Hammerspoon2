@@ -89,7 +89,7 @@ import JavaScriptCore
         return "<\(typeName): '\(snippet)'>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["text": text, "confidence": confidence, "bounds": bounds]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

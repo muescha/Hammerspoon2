@@ -75,7 +75,7 @@ import JavaScriptCore
         return "<\(typeName): \(observations.count) observation\(observations.count == 1 ? "" : "s")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["text": text, "observations": observations]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

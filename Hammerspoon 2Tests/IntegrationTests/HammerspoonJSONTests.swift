@@ -146,4 +146,46 @@ struct HammerspoonJSONTests {
         try #require(keys != "none", "no default output device in the test host")
         #expect(keys == "__type,id,name,uid,transportType,isInput,isOutput,volume,muted,sampleRate,__description")
     }
+
+    // MARK: - Own fields: running objects
+
+    @Test("A timer carries interval, repeats, running and nextTrigger")
+    func testTimerJSON() {
+        let harness = JSTestHarness()
+        harness.loadModule(HSTimerModule.self, as: "timer")
+        #expect(harness.evalString("""
+            (() => {
+                const timer = hs.timer.create(5, () => {})
+                const json = JSON.parse(JSON.stringify(timer))
+                timer.stop()
+                return Object.keys(json).join(',') + ' ' + json.interval + ' ' + json.running
+            })()
+            """) == "__type,interval,repeats,running,nextTrigger,__description 5 false")
+    }
+
+    @Test("A task that hasn't started carries its fields with no termination yet")
+    func testTaskJSON() {
+        let harness = JSTestHarness()
+        harness.loadModule(HSTaskModule.self, as: "task")
+        #expect(harness.evalString("""
+            (() => {
+                const json = JSON.parse(JSON.stringify(hs.task.create('/bin/echo', ['hi'])))
+                return Object.keys(json).join(',') + ' ' + json.isRunning + ' ' + json.terminationStatus
+            })()
+            """) == "__type,pid,isRunning,workingDirectory,terminationStatus,terminationReason,__description false null")
+    }
+
+    @Test("A key event carries type, keyCode, flags, characters and buttonNumber")
+    func testEventJSON() throws {
+        let harness = JSTestHarness()
+        harness.loadModule(HSEventTapModule.self, as: "eventtap")
+        let keys = try #require(harness.evalString("""
+            (() => {
+                const event = hs.eventtap.makeKeyEvent('a', true)
+                return event ? Object.keys(JSON.parse(JSON.stringify(event))).join(',') : 'none'
+            })()
+            """))
+        try #require(keys != "none", "no key event could be made")
+        #expect(keys == "__type,type,keyCode,flags,characters,buttonNumber,__description")
+    }
 }

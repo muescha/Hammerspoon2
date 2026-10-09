@@ -122,7 +122,7 @@ import JavaScriptCore
         return "<\(typeName): \(_title ?? "untitled")>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["title": title ?? NSNull()]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

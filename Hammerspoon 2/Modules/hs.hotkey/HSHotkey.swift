@@ -110,7 +110,7 @@ import Carbon
         return "<\(typeName): keyCode \(keyCode), modifiers \(modifiers)>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["mods": mods, "key": key, "message": message ?? NSNull()]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

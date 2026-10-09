@@ -150,7 +150,12 @@ import AppKit
         return unsafe "<\(typeName): \(_name ?? "unnamed"), \(String(format: "%.1f", duration))s>"
     }
 
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSON([
+            "name": name ?? NSNull(), "duration": duration, "currentTime": currentTime, "volume": volume,
+            "loops": loops, "isPlaying": isPlaying,
+        ])
+    }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
