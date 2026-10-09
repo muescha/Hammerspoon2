@@ -272,6 +272,7 @@ struct ParsedHTTPRequest {
         return "<\(typeName): port \(_port), \(isRunning ? "running" : "stopped")>"
     }
 
+    // Only the meta keys: a server handle (port, name and interface could be added)
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

@@ -108,6 +108,7 @@ import CoreServices
         return "<\(typeName): \(watchedPath)>"
     }
 
+    // Only the meta keys: a watcher handle; its API exposes no paths or state
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

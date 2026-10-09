@@ -131,6 +131,7 @@ import JavaScriptCore
         return "<\(typeName): \(serviceTable.count) discovered service\(serviceTable.count == 1 ? "" : "s")>"
     }
 
+    // Only the meta keys: a search handle
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

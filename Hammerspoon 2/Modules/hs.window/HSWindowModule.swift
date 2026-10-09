@@ -163,6 +163,7 @@ import AXSwift
         return "<\(moduleName): focused '\(focusedWindow()?.title ?? "none")'>"
     }
 
+    // Only the meta keys: its state is a setting (allWindowsIgnore), not data
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

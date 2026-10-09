@@ -178,6 +178,7 @@ import Carbon
         return "<\(moduleName): \(n) bound hotkey\(n == 1 ? "" : "s")>"
     }
 
+    // Only the meta keys: its state is a setting (alertDuration), not data
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

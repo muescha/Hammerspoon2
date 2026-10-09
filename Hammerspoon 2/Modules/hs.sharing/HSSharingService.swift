@@ -129,6 +129,7 @@ import AppKit
         return "<\(typeName): \(title)>"
     }
 
+    // Only the meta keys: its recipients, subject, message body and attachments are private
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

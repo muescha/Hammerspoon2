@@ -139,6 +139,7 @@ import UniformTypeIdentifiers
         return "<\(typeName): \(message ?? "Choose a file")>"
     }
 
+    // Only the meta keys: a UI control without readable state
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

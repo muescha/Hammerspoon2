@@ -60,6 +60,7 @@ import JavaScriptCore
         return "<\(typeName): \(content.title)>"
     }
 
+    // Only the meta keys: a handle for a delivered notification
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

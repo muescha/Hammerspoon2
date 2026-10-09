@@ -70,6 +70,7 @@ struct ParsedWebSocketFrame {
         return "<\(typeName): \(isClosed ? "closed" : "open")>"
     }
 
+    // Only the meta keys: a connection handle without readable state
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

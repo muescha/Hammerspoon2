@@ -414,6 +414,7 @@ import SwiftUI
         return "<\(typeName): \(windowTitleText.isEmpty ? "untitled" : windowTitleText)>"
     }
 
+    // Only the meta keys: a UI control without readable state
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

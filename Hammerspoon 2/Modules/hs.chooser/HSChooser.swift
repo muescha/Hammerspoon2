@@ -351,6 +351,7 @@ import SwiftUI
         return "<\(typeName): query '\(query)'>"
     }
 
+    // Only the meta keys: a UI control; its state is layout and colors, not data
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

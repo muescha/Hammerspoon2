@@ -110,6 +110,7 @@ private nonisolated func scConfigWatcherCallback(
         return "<\(typeName): \(_isWatching ? "watching" : "idle")>"
     }
 
+    // Only the meta keys: the configuration store it watches holds private data (VPN hosts, account names)
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

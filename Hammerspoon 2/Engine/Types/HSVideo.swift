@@ -113,6 +113,7 @@ import AVFoundation
         return "<\(typeName): \(items.count) item\(items.count == 1 ? "" : "s")>"
     }
 
+    // Only the meta keys: a media handle; its content isn't data
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

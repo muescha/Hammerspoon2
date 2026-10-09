@@ -240,6 +240,7 @@ import AppKit
         return "<\(moduleName): \(map.count) key mapping\(map.count == 1 ? "" : "s")>"
     }
 
+    // Only the meta keys: its only state, map, is large (every key code)
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

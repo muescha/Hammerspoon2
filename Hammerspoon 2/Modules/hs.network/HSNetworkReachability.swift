@@ -151,6 +151,7 @@ private func pathToString(_ path: NWPath) -> String {
         return "<\(typeName): \(statusString())>"
     }
 
+    // Only the meta keys: a watcher handle (status and statusString could be added)
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

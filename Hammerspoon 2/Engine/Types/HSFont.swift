@@ -82,6 +82,7 @@ import SwiftUI
         return "<\(typeName): \(String(describing: font))>"
     }
 
+    // Only the meta keys: wraps a SwiftUI Font, whose name and size can't be read back
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

@@ -461,6 +461,7 @@ import AppKit
         return "<\(moduleName): \(taps.count) active tap\(taps.count == 1 ? "" : "s")>"
     }
 
+    // Only the meta keys: its state is settings (consume, emit), not data
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {

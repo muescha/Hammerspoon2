@@ -57,6 +57,7 @@ import JavaScriptCore
         return "<\(typeName): \(displayName)>"
     }
 
+    // Only the meta keys: its attributes are dynamic and differ per file
     @objc func toJSON() -> JSValue? { hammerspoonJSON() }
 
     nonisolated override var description: String {
