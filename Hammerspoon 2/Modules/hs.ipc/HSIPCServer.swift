@@ -338,11 +338,15 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
 
     @MainActor
     private static func evalJS(_ code: String) -> (String, Bool) {
-        JSEngine.shared["__hs_ipc_eval"] = code
+        // The code goes in as a string literal (JSON is valid JavaScript), not through a global,
+        // which would log two lines per evaluation and leave a name in the context
+        guard let literalData = try? JSONSerialization.data(withJSONObject: code, options: .fragmentsAllowed) else {
+            return ("Cannot pass the code to JavaScript", true)
+        }
+        let literal = String(decoding: literalData, as: UTF8.self)
         let wrapper = """
         (function() {
-            var __code = __hs_ipc_eval;
-            __hs_ipc_eval = undefined;
+            var __code = \(literal);
             try {
                 var result = (0, eval)(__code);
                 var str;
@@ -363,7 +367,6 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             }
         })()
         """
-        defer { JSEngine.shared["__hs_ipc_eval"] = nil }
         guard let raw = JSEngine.shared.eval(wrapper) as? String,
               let data = raw.data(using: .utf8),
               let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
