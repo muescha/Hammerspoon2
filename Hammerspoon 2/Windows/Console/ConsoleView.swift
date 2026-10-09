@@ -21,8 +21,11 @@ class ConsoleViewModel: WindowAccessorDelegate {
     var alpha: CGFloat = 1.0 {
         didSet { applyAlpha() }
     }
+    /// Called when the window closes. SwiftUI keeps the Console's view and its state while the
+    /// window is closed, so whatever should start fresh on the next open is reset here.
+    var onClose: () -> Void = {}
 
-    private var frameObservers: [NSObjectProtocol] = []
+    private var windowObservers: [NSObjectProtocol] = []
 
     private func applyAlpha() {
         window?.alphaValue = alpha
@@ -30,14 +33,14 @@ class ConsoleViewModel: WindowAccessorDelegate {
 
     /// Restores the saved frame once the window attaches, then saves every move and resize.
     private func trackFrame() {
-        frameObservers.forEach(NotificationCenter.default.removeObserver)
-        frameObservers = []
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
+        windowObservers = []
         guard let window else { return }
 
         ConsoleWindowFrame.restore(window)
 
         let names: [Notification.Name] = [NSWindow.didMoveNotification, NSWindow.didResizeNotification]
-        frameObservers = names.map { name in
+        windowObservers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak window] _ in
                 MainActor.assumeIsolated {
                     guard let window else { return }
@@ -45,6 +48,13 @@ class ConsoleViewModel: WindowAccessorDelegate {
                 }
             }
         }
+        windowObservers.append(NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.onClose()
+            }
+        })
     }
 }
 
@@ -271,6 +281,13 @@ struct ConsoleView: View {
                 onHistoryUp: { handleUpArrow() },
                 onHistoryDown: { handleDownArrow() }
             )
+        }
+        .onAppear {
+            // Reopened after closing: start again with the newest entries, like the first open
+            viewModel.onClose = {
+                renderedEntries = renderedEntriesStep
+                scrollToEndRequest += 1
+            }
         }
         .onChange(of: settingsManager.consoleAlpha, initial: true) {
             // viewModel.alpha applies itself once the window attaches, so this is safe
