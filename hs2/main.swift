@@ -404,6 +404,19 @@ unsafe LogOutput.shared.lineReader = lineReader
 
 private let evalCache = EvalCache()
 
+/// Piped input and --no-prompt: collects lines until they form complete JavaScript.
+private let pipedInput = lineReader == nil ? PipedInputBuffer() : nil
+
+/// Without a prompt the result is printed directly (errors in red), for scripts.
+private func evaluateAndPrint(_ code: String) async {
+    let (result, isError) = await client.eval(code: code)
+    if isError {
+        print(TextProperties(.red, nil).apply(to: result))
+    } else if result != "undefined" {
+        print(result)
+    }
+}
+
 if let lr = lineReader, let table = completionTable {
     // Synchronous IPC round-trip for live JS reflection (completion menu only).
     //
@@ -461,11 +474,17 @@ while true {
     evalCache.removeAll()
 
     guard let line = rawLine else {
+        // Piped code that never became complete is still sent, so the app reports its error
+        if let rest = pipedInput?.flush() { await evaluateAndPrint(rest) }
         await client.disconnect()
         break
     }
 
-    let code = line.trimmingCharacters(in: .whitespacesAndNewlines)
+    var code = line.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let pipedInput {
+        guard let complete = pipedInput.append(line) else { continue }
+        code = complete.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     guard !code.isEmpty else { continue }
 
     // Typed at the prompt, these end the session instead of being looked up as JavaScript
@@ -484,11 +503,5 @@ while true {
         continue
     }
 
-    let (result, isError) = await client.eval(code: code)
-
-    if isError {
-        print(TextProperties(.red, nil).apply(to: result))
-    } else if result != "undefined" {
-        print(result)
-    }
+    await evaluateAndPrint(code)
 }
