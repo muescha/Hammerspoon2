@@ -36,8 +36,8 @@ For the case of a module that we intend to be accessible in JS as "hs.foo", the 
    * A protocol definition of the form "@objc protocol HSFooModuleAPI: JSExport" - this is where we define the API that will be exported to JavaScript
    * A class implementation of "HSFooModuleAPI" of the form: "@objc class HSFooModule: NSObject, HSModuleAPI, HSFooModuleAPI"
    * The class must be annotated with `@MainActor` (all JS-facing code runs on the main thread)
-   * Conformance to HSModuleAPI requires four things:
-      * `var name: String` set to `"hs.foo"`
+   * Conformance to HSModuleAPI requires six things:
+      * `var moduleName: String` set to `"hs.foo"`
       * `let engineID: UUID` — stored property identifying which engine instance owns this module
       * An init in the form:
         ```swift
@@ -45,12 +45,14 @@ For the case of a module that we intend to be accessible in JS as "hs.foo", the 
             self.engineID = engineID
             // ... any pre-super initialisation ...
             super.init()
-            AKGarbage("Init of \(name): \(engineID)")
+            AKGarbage("Init of \(moduleName): \(engineID)")
         }
         ```
       * A `shutdown()` method called by the core engine when tearing down the JS environment
+      * `@objc func toString() -> String`, e.g. `"<\(moduleName): 3 watchers>"`: what `String(hs.foo)`, `console.log(hs.foo)` and `hs.inspect(hs.foo)` show
+      * `@objc func toJSON() -> JSValue? { hammerspoonJSON() }`: what `JSON.stringify(hs.foo)` serializes, `{"__type": "hs.foo", "__description": …}`; pass cheap, flat fields if the module has state worth showing (`hammerspoonJSON(["count": count])`)
  * The HSFooModule class should be annotated with: `@_documentation(visibility: private)`
- * HSFooModule should always have an `isolated deinit` that calls `AKGarbage("Deinit of \(name): \(engineID)")`.
+ * HSFooModule should always have an `isolated deinit` that calls `AKGarbage("Deinit of \(moduleName): \(engineID)")`.
  * If the module allocates/retains any data (e.g. watchers, instance children, etc) then it should store weak references to them and be sure to clean them up in its shutdown() method.
  * Any instance child classes should always have an "isolated deinit" method that uses `AKGarbage()` to announce their deinitialisation.
  * NEVER choose method names that start with "new", "alloc" or "copy" since these can fall foul of ObjC's implicit ARC rules and the objects those methods create will have one un-balanced retains.

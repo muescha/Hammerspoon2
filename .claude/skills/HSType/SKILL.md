@@ -52,6 +52,13 @@ import JavaScriptCore
 @objc class HSFoo: NSObject, HSFooAPI {
     @objc var typeName = "HSFoo"    // REQUIRED — satisfies HSTypeAPI
 
+    // REQUIRED by HSTypeAPI: String(x), console.log(x) and hs.inspect(x) show this
+    @objc func toString() -> String { "<\(typeName): \(x)>" }
+
+    // REQUIRED by HSTypeAPI: what JSON.stringify(x) serializes. hammerspoonJSON(_:) puts the
+    // fields between the meta keys: {"__type": "HSFoo", "x": 1, "__description": "<HSFoo: 1>"}
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["x": x]) }
+
     // Internal storage (the wrapped native type)
     var nativeThing: NativeFoo
 
@@ -216,6 +223,9 @@ import JavaScriptCore
     @objc var typeName = "HSFoo"        // REQUIRED — satisfies HSTypeAPI
     @objc let identifier = UUID().uuidString   // if applicable
 
+    @objc func toString() -> String { "<\(typeName): \(identifier)>" }   // REQUIRED — HSTypeAPI
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }                // REQUIRED — HSTypeAPI
+
     // Internal state — not exposed to JS
     private let wrapped: NativeFooObject
 
@@ -300,6 +310,12 @@ conversions can live in the module file.
 - [ ] `@objc var typeName = "HSFoo"` on the class — satisfies `HSTypeAPI`. It must be exactly the
       class name, which is also the protocol name without `API`: the Console's completion types
       runtime objects by `typeName`, and `dtsgen` fails the docs build when they differ
+- [ ] `@objc func toString() -> String` — required by `HSTypeAPI`; `String(x)`, `console.log(x)` and
+      `hs.inspect(x)` show it, e.g. `<HSFoo: 1>`
+- [ ] `@objc func toJSON() -> JSValue?` — required by `HSTypeAPI`; return `hammerspoonJSON()`, or
+      `hammerspoonJSON(["field": value, …])` with the type's cheap, flat data (no lists that recurse,
+      `NSNull()` for a missing value). The meta keys `__type`/`__description` come automatically;
+      `hs.jsonData` and `hs2 --json-data` leave them out
 - [ ] Protocol has docstrings with `- Example:` on every member
 - [ ] `super.init()` called at the end of every `init`
 - [ ] `@objc` on every property and method in the protocol

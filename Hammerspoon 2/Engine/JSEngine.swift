@@ -30,7 +30,7 @@ enum RunCodeOutput {
     /// A string result as it is, anything else as it was logged (piped hs2, hs2's completion)
     case plain
     /// `JSON.stringify` of the result, two-space indented (`hs2 --json`). Hammerspoon objects
-    /// without `toJSON()` become `{ "__type": …, "__description": … }` instead of `{}`.
+    /// bring `__type` and `__description` through their `toJSON()`.
     case json
     /// Like ``json``, without the `__` meta keys (`hs2 --json-data`, like `hs.jsonData`)
     case jsonData
@@ -426,19 +426,15 @@ extension JSEngine {
 
     /// `JSON.stringify(value, replacer, 2)`. Values JSON has no form for (`undefined`, a function)
     /// give nil; what it can't serialize (a cycle, a BigInt) gives the error.
-    /// - Parameter withMeta: Keep the `__` meta keys (`__type`, `__description`); without them it
-    ///   gives the same as `hs.jsonData`.
+    /// - Parameter withMeta: Keep the `__` meta keys (`__type`, `__description`) that Hammerspoon
+    ///   objects' `toJSON()` adds; without them it gives the same as `hs.jsonData`.
     private func json(of value: JSValue, withMeta: Bool) -> (text: String?, isError: Bool) {
         guard let context = value.context else { return (nil, false) }
         let replacer: @convention(block) (JSValue, JSValue) -> JSValue = { key, member in
             if !withMeta, key.isString, key.toString().hasPrefix("__") {
                 return JSValue(undefinedIn: member.context)
             }
-            guard let description = NodeUtil.hammerspoonDescription(member),
-                  let object = JSValue(newObjectIn: member.context) else { return member }
-            object.setValue(NodeUtil.hammerspoonTypeName(member), forProperty: "__type")
-            object.setValue(description, forProperty: "__description")
-            return object
+            return member
         }
         isRunningCode = true
         runCodeException = nil

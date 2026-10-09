@@ -106,15 +106,6 @@ enum NodeUtil {
         return value.invokeMethod("toString", withArguments: [])?.toString()
     }
 
-    /// `HSApplication` for a Hammerspoon type, `hs.application` for a module, `hs` for `hs` itself.
-    static func hammerspoonTypeName(_ value: JSValue) -> String {
-        switch value.toObject() {
-        case let type as HSTypeAPI: return type.typeName
-        case let module as HSModuleAPI: return module.moduleName
-        default: return "hs"
-        }
-    }
-
     static func inspect(_ value: JSValue, options: InspectOptions) -> String {
         if value.isString, !options.quoteTopLevelStrings { return value.toString() ?? "" }
         return Formatter(options: options).format(value, depth: options.depth, indent: "")
