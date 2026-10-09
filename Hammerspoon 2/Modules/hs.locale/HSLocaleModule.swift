@@ -238,6 +238,8 @@ private func localeDetails(_ locale: Locale) -> [String: Any] {
         return "<\(moduleName): \(current())>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

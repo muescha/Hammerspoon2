@@ -70,6 +70,8 @@ struct ParsedWebSocketFrame {
         return "<\(typeName): \(isClosed ? "closed" : "open")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

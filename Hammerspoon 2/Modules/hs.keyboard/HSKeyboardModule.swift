@@ -271,6 +271,8 @@ private func writeLEDState(_ usage: Int, _ state: Bool, on device: IOHIDDevice) 
         return "<\(moduleName): capsLock \(capsLockState() ? "on" : "off")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

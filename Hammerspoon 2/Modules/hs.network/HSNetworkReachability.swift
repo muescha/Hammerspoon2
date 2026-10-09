@@ -151,6 +151,8 @@ private func pathToString(_ path: NWPath) -> String {
         return "<\(typeName): \(statusString())>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

@@ -272,6 +272,8 @@ struct ParsedHTTPRequest {
         return "<\(typeName): port \(_port), \(isRunning ? "running" : "stopped")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

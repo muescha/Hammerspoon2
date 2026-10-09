@@ -141,6 +141,8 @@ private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDeleg
         return "<\(typeName): \(url.absoluteString), state \(readyState)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

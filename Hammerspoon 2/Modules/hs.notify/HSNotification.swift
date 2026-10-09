@@ -60,6 +60,8 @@ import JavaScriptCore
         return "<\(typeName): \(content.title)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

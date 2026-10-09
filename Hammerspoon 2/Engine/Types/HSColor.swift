@@ -60,6 +60,8 @@ import Observation
         return unsafe "<\(typeName): #\(String(format: "%02X%02X%02X", r, g, b))>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

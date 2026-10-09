@@ -165,6 +165,8 @@ import CoreGraphics
         return "<\(typeName): (\(x), \(y)) \(w)x\(h)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

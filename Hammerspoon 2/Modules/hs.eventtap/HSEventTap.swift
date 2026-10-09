@@ -97,6 +97,8 @@ import CoreGraphics
         return "<\(typeName): \(running ? "running" : "stopped")\(listenOnly ? ", listen-only" : "")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

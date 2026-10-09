@@ -154,6 +154,8 @@ private struct RawObservation: Sendable {
         return "<\(moduleName): text recognition>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

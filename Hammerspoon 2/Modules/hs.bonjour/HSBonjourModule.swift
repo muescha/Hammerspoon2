@@ -201,6 +201,8 @@ import dnssd
         return "<\(moduleName): \(s) search\(s == 1 ? "" : "es"), \(a) advertised service\(a == 1 ? "" : "s")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

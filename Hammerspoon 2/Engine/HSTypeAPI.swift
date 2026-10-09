@@ -16,4 +16,8 @@ import JavaScriptCore
     // toString() just yields "[object ClassName]", so every conformer must provide its
     // own human-readable rendering.
     @objc func toString() -> String
+
+    // Drives JSON.stringify(): `__type`, the conformer's own fields, `__description`
+    // (hammerspoonJSON(_:)). Without it every Hammerspoon object would serialize as {}.
+    @objc func toJSON() -> JSValue?
 }

@@ -132,6 +132,8 @@ private func drainUSBIterator(_ iterator: io_iterator_t) -> [[String: Any]] {
         return "<\(moduleName): \(n) attached device\(n == 1 ? "" : "s")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

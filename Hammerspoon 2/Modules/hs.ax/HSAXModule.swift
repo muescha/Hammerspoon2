@@ -364,6 +364,8 @@ import AXSwift
         return "<\(moduleName): \(n) watcher\(n == 1 ? "" : "s")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

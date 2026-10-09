@@ -84,6 +84,10 @@ import JavaScriptCoreExtras
     /// SKIP_DOCS
     @objc func toString() -> String
 
+    // Drives JSON.stringify(hs): `{ "__type": "hs", "__description": "<hs: 3 modules loaded>" }`
+    /// SKIP_DOCS
+    @objc func toJSON() -> JSValue?
+
     /// Load a Spoon - a packaged, reusable piece of configuration - by name, from the
     /// `Spoons` directory inside your config directory. A Spoon must contain a well-formed
     /// `spoon.json` (with non-empty `name`, `author`, `version`, and `description` fields)
@@ -282,6 +286,10 @@ import JavaScriptCoreExtras
     @objc func toString() -> String {
         // Modules are created on first access, so only the ones used so far are counted
         "<hs: \(modules.count) modules loaded>"
+    }
+
+    @objc func toJSON() -> JSValue? {
+        hammerspoonJSONObject(type: "hs", description: toString(), fields: [:], in: JSContext.current())
     }
 
     // MARK: - Spoons

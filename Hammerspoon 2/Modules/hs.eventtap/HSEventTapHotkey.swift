@@ -76,6 +76,8 @@ protocol EventTapHotkeyCoordinator: AnyObject {
         return "<\(typeName): keyCode \(keyCode), \(_isEnabled ? "enabled" : "disabled")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

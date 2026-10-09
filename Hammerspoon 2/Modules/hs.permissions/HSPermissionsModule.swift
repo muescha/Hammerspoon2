@@ -161,6 +161,8 @@ import AVFoundation
         return "<\(moduleName): accessibility \(checkAccessibility() ? "granted" : "not granted")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

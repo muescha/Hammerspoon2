@@ -115,6 +115,8 @@ import JavaScriptCore
         return "<hs.plist: property list serialization>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

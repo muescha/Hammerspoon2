@@ -175,6 +175,8 @@ private class CameraCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         return "<\(typeName): \(name)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

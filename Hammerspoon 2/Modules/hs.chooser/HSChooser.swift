@@ -351,6 +351,8 @@ import SwiftUI
         return "<\(typeName): query '\(query)'>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

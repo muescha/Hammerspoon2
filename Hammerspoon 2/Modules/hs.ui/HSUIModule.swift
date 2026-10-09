@@ -447,6 +447,8 @@ import SwiftUI
         return "<\(moduleName): \(activeWindows.count) window(s), \(activeAlerts.count) alert(s), \(activeDialogs.count) dialog(s)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

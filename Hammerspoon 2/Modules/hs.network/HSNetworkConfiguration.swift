@@ -110,6 +110,8 @@ private nonisolated func scConfigWatcherCallback(
         return "<\(typeName): \(_isWatching ? "watching" : "idle")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

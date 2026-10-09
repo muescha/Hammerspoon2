@@ -163,6 +163,8 @@ import AXSwift
         return "<\(moduleName): focused '\(focusedWindow()?.title ?? "none")'>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

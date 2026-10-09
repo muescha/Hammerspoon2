@@ -89,6 +89,8 @@ import JavaScriptCore
         return "<\(typeName): \(interval)s\(repeats ? ", repeating" : "")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

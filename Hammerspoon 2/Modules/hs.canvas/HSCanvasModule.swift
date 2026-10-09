@@ -164,6 +164,8 @@ import AppKit
         "<\(moduleName): \(activeCanvases.count) canvas(es)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

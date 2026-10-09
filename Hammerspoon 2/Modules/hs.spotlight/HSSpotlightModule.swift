@@ -207,6 +207,8 @@ import JavaScriptCore
         return "<\(moduleName): \(n) active quer\(n == 1 ? "y" : "ies")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

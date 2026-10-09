@@ -143,6 +143,8 @@ import AVFoundation
         return "<\(moduleName): \(n) \(n == 1 ? "camera" : "cameras")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

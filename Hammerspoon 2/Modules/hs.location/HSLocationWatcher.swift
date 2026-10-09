@@ -98,6 +98,8 @@ import CoreLocation
         return "<\(typeName): \(_lastLocation != nil ? "has location" : "no location yet")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

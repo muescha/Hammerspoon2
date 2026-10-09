@@ -260,6 +260,8 @@ private func readICMPReply(fd: Int32, family: Int32,
         return "<\(typeName): \(server), \(sent) sent>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

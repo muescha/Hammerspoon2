@@ -254,6 +254,8 @@ private func openHIDEventDriver() -> io_connect_t {
         return "<\(moduleName): (\(Int(pos["x"] ?? 0)), \(Int(pos["y"] ?? 0)))>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

@@ -85,6 +85,8 @@ import AppKit
         return "<\(typeName): \(message)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

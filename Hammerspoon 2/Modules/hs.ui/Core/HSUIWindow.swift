@@ -414,6 +414,8 @@ import SwiftUI
         return "<\(typeName): \(windowTitleText.isEmpty ? "untitled" : windowTitleText)>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }

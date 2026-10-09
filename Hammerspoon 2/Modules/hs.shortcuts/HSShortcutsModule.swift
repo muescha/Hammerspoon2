@@ -123,6 +123,8 @@ extension SBApplication: ShortcutsBridgeApp {}
         return "<\(moduleName): \(n) running process\(n == 1 ? "" : "es")>"
     }
 
+    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
     }
