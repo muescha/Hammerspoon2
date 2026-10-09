@@ -201,6 +201,18 @@ struct RunCodeTests {
         }
     }
 
+    @Test("What follows a placeholder is colored like the rest", arguments: [
+        ("[ 1, <1 empty item>, 3 ]", "3"),
+        ("[ <HSPoint: (1.0, 2.0)>, 'after' ]", "'after'"),
+        ("{ app: <HSApplication: Finder (pid 674)>, n: 42 }", "42"),
+    ])
+    func testColoredAfterPlaceholder(result: String, after: String) {
+        let target = (result as NSString).range(of: after, options: .backwards)
+        let spans = ConsoleSignatureHighlighter.resultSpans(result)
+        #expect(spans.contains { NSIntersectionRange(NSRange(location: $0.location, length: $0.length), target).length > 0 },
+                "\(after) isn't colored")
+    }
+
     @Test("Without placeholders, a result is colored like code")
     func testResultWithoutPlaceholders() {
         #expect(ConsoleSignatureHighlighter.resultSpans("[ 1, 'x' ]") == ConsoleSignatureHighlighter.codeSpans("[ 1, 'x' ]"))

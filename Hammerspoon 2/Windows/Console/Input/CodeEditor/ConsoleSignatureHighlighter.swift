@@ -75,14 +75,17 @@ enum ConsoleSignatureHighlighter {
 
     /// Like ``codeSpans(_:)``, for a result as `inspect` writes it: its placeholders in angle
     /// brackets (`<HSApplication: Finder (pid 674)>`, `<unknown>`, `<2 empty items>`) are
-    /// descriptions, not code, so nothing inside them is colored.
+    /// descriptions, not code, so nothing inside them is colored. They are blanked out before
+    /// parsing, so the parser sees valid JavaScript and colors what follows them too; the
+    /// replacement has the same UTF-16 length, so the spans fit the original text.
     static func resultSpans(_ result: String) -> [HammerspoonCodeSpan] {
         let placeholders = placeholderRanges(in: result)
         guard !placeholders.isEmpty else { return codeSpans(result) }
-        return codeSpans(result).filter { span in
-            let range = NSRange(location: span.location, length: span.length)
-            return !placeholders.contains { NSIntersectionRange($0, range).length > 0 }
+        var units = Array(result.utf16)
+        for range in placeholders {
+            for index in range.location..<NSMaxRange(range) { units[index] = 0x20 }   // space
         }
+        return codeSpans(String(decoding: units, as: UTF16.self))
     }
 
     /// The `<…>` parts of a result, outside its quoted strings, as UTF-16 ranges.
