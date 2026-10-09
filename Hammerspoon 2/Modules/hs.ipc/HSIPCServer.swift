@@ -313,7 +313,7 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         }
     }
 
-    func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void) {
+    func evaluate(id: String, code: String, format: String, withReply reply: @escaping (String?, Bool) -> Void) {
         let box = ReplyBox(reply)
         let origin = connectionID
         // The session's background evaluations (completion) aren't echoed back to it
@@ -325,10 +325,10 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             // (piped hs2, completion); an interactive session already shows the log line. A piped
             // session gets a promise's value once it settles, as it never sees the log line for it.
             let seesLog = echoes && (server?.receivesOwnLines(origin) ?? false)
+            let output: RunCodeOutput = format == HSIPCResultFormat.json ? .json : seesLog ? .none : .plain
             let (text, isError) = await JSEngine.shared.runCodeAndWait(code, origin: origin, source: name,
-                                                                       echoesToOrigin: echoes,
-                                                                       output: seesLog ? .none : .plain)
-            box.call(text ?? "", isError)
+                                                                       echoesToOrigin: echoes, output: output)
+            box.call(text, isError)
         }
     }
 

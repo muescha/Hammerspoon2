@@ -28,8 +28,11 @@ import Foundation
     ///
     /// - Parameter id: Opaque request identifier echoed back in the reply.
     /// - Parameter code: JavaScript source to evaluate.
-    /// - Parameter reply: Called with `(resultString, isError)`.
-    nonisolated func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void)
+    /// - Parameter format: How the result comes back as text (`HSIPCResultFormat`).
+    /// - Parameter reply: Called with `(text, isError)`. The text is nil when there is no result
+    ///   (`undefined`), or when the session sees the result through the log anyway (interactive).
+    nonisolated func evaluate(id: String, code: String, format: String,
+                              withReply reply: @escaping (String?, Bool) -> Void)
 
     /// End the session before closing the connection, so the app doesn't take it as lost.
     ///
@@ -49,7 +52,15 @@ import Foundation
     nonisolated func logEntry(level: String, message: String, date: Date, source: String, isResult: Bool, highlights: String)
 }
 
-/// Request ids for `HSIPCServerProtocol.evaluate(id:code:withReply:)` with a meaning.
+/// Values for the `format` of `HSIPCServerProtocol.evaluate(id:code:format:withReply:)`.
+enum HSIPCResultFormat {
+    /// As the log shows it (`inspect`), a string result as it is
+    nonisolated static let display = "display"
+    /// `JSON.stringify` of the result (`hs2 --json`)
+    nonisolated static let json = "json"
+}
+
+/// Request ids for `HSIPCServerProtocol.evaluate(id:code:format:withReply:)` with a meaning.
 enum HSIPCRequestID {
     /// An evaluation the user didn't type (e.g. `hs2`'s completion): logged, but not sent back
     /// to the session as its own lines.

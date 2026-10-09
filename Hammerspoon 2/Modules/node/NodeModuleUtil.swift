@@ -95,6 +95,26 @@ enum NodeUtil {
     ///   - value: The value to format.
     ///   - options: Depth, line breaks and quoting of a top-level string.
     /// - Returns: A formatted string.
+    /// A Hammerspoon type's, module's or `hs`'s own `toString()` (`<HSApplication: Finder (pid 674)>`),
+    /// or nil for any other value. The `in` checks come first: they run no getters and spare plain
+    /// objects the `toObject()` conversion.
+    static func hammerspoonDescription(_ value: JSValue) -> String? {
+        guard value.isObject, !value.isFunction,
+              value.hasProperty("typeName") || value.hasProperty("moduleName") || value.hasProperty("inspect"),
+              let object = value.toObject(),
+              object is HSTypeAPI || object is HSModuleAPI || object is ModuleRoot else { return nil }
+        return value.invokeMethod("toString", withArguments: [])?.toString()
+    }
+
+    /// `HSApplication` for a Hammerspoon type, `hs.application` for a module, `hs` for `hs` itself.
+    static func hammerspoonTypeName(_ value: JSValue) -> String {
+        switch value.toObject() {
+        case let type as HSTypeAPI: return type.typeName
+        case let module as HSModuleAPI: return module.moduleName
+        default: return "hs"
+        }
+    }
+
     static func inspect(_ value: JSValue, options: InspectOptions) -> String {
         if value.isString, !options.quoteTopLevelStrings { return value.toString() ?? "" }
         return Formatter(options: options).format(value, depth: options.depth, indent: "")
@@ -134,7 +154,8 @@ enum NodeUtil {
             if value.isSet { return nested(value) { formatSet(value, depth: depth, indent: indent) } }
             if value.isInstanceOf(className: "Map") { return nested(value) { formatMap(value, depth: depth, indent: indent) } }
             if value.isArray { return nested(value) { formatArray(value, depth: depth, indent: indent) } }
-            if let description = hammerspoonDescription(value) { return description }
+            // Hammerspoon objects have no own properties; without this they'd show as {}
+            if let description = NodeUtil.hammerspoonDescription(value) { return description }
             if value.isObject { return nested(value) { formatObject(value, depth: depth, indent: indent) } }
             return value.toString() ?? "undefined"
         }
@@ -149,17 +170,6 @@ enum NodeUtil {
             ancestors.append(value)
             defer { ancestors.removeLast() }
             return body()
-        }
-
-        /// Hammerspoon types, modules and the `hs` object itself must render themselves through
-        /// `toString()` (`HSTypeAPI`/`HSModuleAPI`). They have no own properties, so without this
-        /// they'd show as `{}`. The `in` checks come first: they run no getters and spare plain
-        /// objects the `toObject()` conversion.
-        private func hammerspoonDescription(_ value: JSValue) -> String? {
-            guard value.hasProperty("typeName") || value.hasProperty("moduleName") || value.hasProperty("inspect"),
-                  let object = value.toObject(),
-                  object is HSTypeAPI || object is HSModuleAPI || object is ModuleRoot else { return nil }
-            return value.invokeMethod("toString", withArguments: [])?.toString()
         }
 
         private func formatNumber(_ value: JSValue) -> String {

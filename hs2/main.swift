@@ -86,15 +86,23 @@ private nonisolated func writeStderr(_ s: String) {
 // the prompt and redraws the prompt and the input below them.
 // @unchecked Sendable is safe: `lineReader` is set once, before the first line is read, and
 // `LineReader.printAbove` may be called from any thread.
+// Without a prompt (piped input, --no-prompt, --json) stdout carries only the results, so log
+// lines go to stderr, colored only if stderr is a terminal.
+// @unchecked Sendable is safe: `lineReader` and `isPiped` are set once, before the session connects
+// or before the first line is read, and `LineReader.printAbove` may be called from any thread.
 private nonisolated final class LogOutput: @unchecked Sendable {
     static let shared = LogOutput()
     nonisolated(unsafe) var lineReader: LineReader?
+    nonisolated(unsafe) var isPiped = false
+    let stderrIsTerminal = isatty(STDERR_FILENO) == 1
 
-    func print(_ text: String) {
+    func print(_ line: HammerspoonLogLine) {
         if let lineReader = unsafe lineReader {
-            lineReader.printAbove(text)
+            lineReader.printAbove(line.ansiText)
+        } else if unsafe isPiped {
+            writeStderr((stderrIsTerminal ? line.ansiText : line.plainText) + "\n")
         } else {
-            Swift.print(text)
+            Swift.print(line.ansiText)
         }
     }
 }
@@ -106,7 +114,7 @@ private nonisolated final class HSIPCLogDelegate: NSObject, HSIPCClientProtocol 
         let line = HammerspoonLogLine(level: logLevel, message: message, date: date,
                                       source: source.isEmpty ? nil : source, isResult: isResult,
                                       highlights: HammerspoonCodeSpan.decode(highlights))
-        LogOutput.shared.print(line.ansiText)
+        LogOutput.shared.print(line)
     }
 }
 
@@ -182,10 +190,12 @@ private actor HSIPCClient {
         }
     }
 
-    // Evaluate JS and return (result, isError). `id` is `HSIPCRequestID.background` for
-    // evaluations the user didn't type.
-    func eval(code: String, id: String = UUID().uuidString) async -> (String, Bool) {
-        await withCheckedContinuation { (continuation: CheckedContinuation<(String, Bool), Never>) in
+    // Evaluate JS and return (text, isError); the text is nil when there is no result. `id` is
+    // `HSIPCRequestID.background` for evaluations the user didn't type; `format` is a
+    // `HSIPCResultFormat` value.
+    func eval(code: String, id: String = UUID().uuidString,
+              format: String = HSIPCResultFormat.display) async -> (String?, Bool) {
+        await withCheckedContinuation { (continuation: CheckedContinuation<(String?, Bool), Never>) in
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 continuation.resume(returning: ("XPC error: \(error.localizedDescription)", true))
             } as? HSIPCServerProtocol
@@ -193,7 +203,7 @@ private actor HSIPCClient {
                 continuation.resume(returning: ("XPC proxy unavailable", true))
                 return
             }
-            proxy.evaluate(id: id, code: code) { result, isError in
+            proxy.evaluate(id: id, code: code, format: format) { result, isError in
                 continuation.resume(returning: (result, isError))
             }
         }
@@ -263,6 +273,7 @@ private let logLevelFlag = flags.string("l", "log-level", description: "Show log
 private let nameFlag     = flags.string("n", "name",       description: "Name of this session, shown in its prompt and in the log (default: hs2)")
 private let tailFlag     = flags.int("t", "tail", paramIdent: "N", description: "Show the last N log messages at or above the log level when connecting\n(default: 10 in a terminal, 0 when input is piped)")
 private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress the prompt and print only results (useful when piping input)")
+private let jsonFlag     = flags.option(nil, "json",        description: "Print results as JSON (JSON.stringify), e.g. for jq; implies --no-prompt.\nHammerspoon objects without toJSON() become {\"type\", \"description\"}")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
 private let greetingLogo = GreetingLogo(flags: flags)
 
@@ -287,7 +298,7 @@ if helpFlag.wasSet {
     exit(0)
 }
 
-private let showPrompt = !noPromptFlag.wasSet
+private let showPrompt = !noPromptFlag.wasSet && !jsonFlag.wasSet
 
 /// Interactive: LineReader reads from a terminal, and typed code and results come back from the
 /// log, like in the Console. Otherwise results are printed directly, for scripts.
@@ -381,6 +392,9 @@ private let client = HSIPCClient()
 // by the time the first prompt appears.
 async let completionLoad = loadCompletions()
 
+// Without a prompt, recent and live log lines go to stderr from the start
+unsafe LogOutput.shared.isPiped = !isInteractive
+
 private let helloReply: String
 do {
     helloReply = try await client.connect(minLogLevel: minLogLevel, name: sessionName, receivesOwnLines: isInteractive,
@@ -407,12 +421,18 @@ private let evalCache = EvalCache()
 /// Piped input and --no-prompt: collects lines until they form complete JavaScript.
 private let pipedInput = lineReader == nil ? PipedInputBuffer() : nil
 
-/// Without a prompt the result is printed directly (errors in red), for scripts.
+/// Without a prompt: results go to stdout, errors to stderr (red if it's a terminal), and an
+/// error makes hs2 exit with status 1, so scripts can tell.
+private var hadError = false
+private let resultFormat = jsonFlag.wasSet ? HSIPCResultFormat.json : HSIPCResultFormat.display
+
 private func evaluateAndPrint(_ code: String) async {
-    let (result, isError) = await client.eval(code: code)
+    let (result, isError) = await client.eval(code: code, format: resultFormat)
     if isError {
-        print(TextProperties(.red, nil).apply(to: result))
-    } else if result != "undefined" {
+        hadError = true
+        let message = result ?? "Error"
+        writeStderr((LogOutput.shared.stderrIsTerminal ? TextProperties(.red, nil).apply(to: message) : message) + "\n")
+    } else if let result {
         print(result)
     }
 }
@@ -430,7 +450,7 @@ if let lr = lineReader, let table = completionTable {
         let box = ResultBox<String>()
         Task.detached {
             let (r, isError) = await client.eval(code: code, id: HSIPCRequestID.background)
-            if !isError { unsafe box.value = r }
+            if !isError, let r { unsafe box.value = r }
             sem.signal()
         }
         _ = sem.wait(timeout: .now() + 1)
@@ -505,3 +525,5 @@ while true {
 
     await evaluateAndPrint(code)
 }
+
+if hadError { exit(1) }

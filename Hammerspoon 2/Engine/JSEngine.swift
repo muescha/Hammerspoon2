@@ -28,6 +28,9 @@ enum RunCodeOutput {
     case none
     /// A string result as it is, anything else as it was logged (piped hs2, hs2's completion)
     case plain
+    /// `JSON.stringify` of the result, two-space indented (`hs2 --json`). Hammerspoon objects
+    /// without `toJSON()` become `{ "type": …, "description": … }` instead of `{}`.
+    case json
 }
 
 @_documentation(visibility: private)
@@ -315,7 +318,7 @@ extension JSEngine {
     func runCode(_ code: String, origin: ObjectIdentifier? = nil, source: String? = nil,
                  echoesToOrigin: Bool = true, output: RunCodeOutput = .none) -> (text: String?, isError: Bool) {
         let run = evaluateUserCode(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
-        return (outputText(run, output: output), run.isError)
+        return outputText(run, output: output)
     }
 
     /// Like ``runCode(_:origin:source:echoesToOrigin:output:)``, but when the result is a promise
@@ -326,13 +329,13 @@ extension JSEngine {
         let run = evaluateUserCode(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
         guard output != .none, !run.isError, let promise = run.value,
               promise.isInstanceOf(className: "Promise") else {
-            return (outputText(run, output: output), run.isError)
+            return outputText(run, output: output)
         }
         return await withCheckedContinuation { continuation in
             let waiter = PromiseWaiter(continuation)
             promiseWaiters.append(waiter)
             let onFulfilled: @convention(block) (JSValue) -> Void = { [weak self] value in
-                waiter.resume((Self.text(of: value, output: output), false))
+                waiter.resume(self?.text(of: value, output: output) ?? (nil, false))
                 self?.promiseWaiters.removeAll { $0 === waiter }
             }
             let onRejected: @convention(block) (JSValue) -> Void = { [weak self] reason in
@@ -391,19 +394,49 @@ extension JSEngine {
         return UserCodeRun(value: value, text: text, isError: false)
     }
 
-    private func outputText(_ run: UserCodeRun, output: RunCodeOutput) -> String? {
+    private func outputText(_ run: UserCodeRun, output: RunCodeOutput) -> (text: String?, isError: Bool) {
+        guard output != .none else { return (nil, run.isError) }
+        if run.isError { return (run.text, true) }
+        guard let value = run.value else { return (nil, false) }
+        return text(of: value, output: output)
+    }
+
+    /// The text a caller without the log gets; nil when there is no result (`undefined`), so that
+    /// it can't be mistaken for the string "undefined".
+    private func text(of value: JSValue, output: RunCodeOutput) -> (text: String?, isError: Bool) {
         switch output {
-        case .none: return nil
-        case .plain: return run.isError ? run.text : (run.value.map { Self.text(of: $0, output: output) } ?? run.text)
+        case .none:
+            return (nil, false)
+        case .plain:
+            if value.isUndefined { return (nil, false) }
+            return (value.isString ? value.toString() : NodeUtil.inspect(value, options: .runCode), false)
+        case .json:
+            return json(of: value)
         }
     }
 
-    /// The text a caller without the log gets: a string as it is, anything else as `inspect` shows it.
-    private static func text(of value: JSValue, output: RunCodeOutput) -> String? {
-        switch output {
-        case .none: return nil
-        case .plain: return value.isString ? value.toString() : NodeUtil.inspect(value, options: .runCode)
+    /// `JSON.stringify(value, replacer, 2)`. Values JSON has no form for (`undefined`, a function)
+    /// give nil; what it can't serialize (a cycle, a BigInt) gives the error.
+    private func json(of value: JSValue) -> (text: String?, isError: Bool) {
+        guard let context = value.context else { return (nil, false) }
+        let replacer: @convention(block) (JSValue, JSValue) -> JSValue = { _, member in
+            guard let description = NodeUtil.hammerspoonDescription(member),
+                  let object = JSValue(newObjectIn: member.context) else { return member }
+            object.setValue(NodeUtil.hammerspoonTypeName(member), forProperty: "type")
+            object.setValue(description, forProperty: "description")
+            return object
         }
+        isRunningCode = true
+        runCodeException = nil
+        let json = context.objectForKeyedSubscript("JSON")?
+            .invokeMethod("stringify", withArguments: [value, JSValue(object: replacer, in: context) as Any, 2])
+        isRunningCode = false
+        if let exception = runCodeException {
+            runCodeException = nil
+            return (Self.describeException(exception), true)
+        }
+        guard let json, json.isString else { return (nil, false) }
+        return (json.toString(), false)
     }
 
     /// `ReferenceError: Can't find variable: x` for an error, without its stack: for typed code

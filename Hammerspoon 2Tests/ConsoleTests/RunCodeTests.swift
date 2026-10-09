@@ -62,7 +62,7 @@ struct RunCodeTests {
         ("'Finder'", "Finder"),
         ("42", "42"),
         ("[1, 'a']", "[ 1, 'a' ]"),
-        ("undefined", "undefined"),
+        ("'undefined'", "undefined"),
     ])
     func testPlainOutput(code: String, expected: String) {
         #expect(run(code, output: .plain).text == expected)
@@ -205,5 +205,43 @@ struct RunCodeTests {
     func testResultWithoutPlaceholders() {
         #expect(ConsoleSignatureHighlighter.resultSpans("[ 1, 'x' ]") == ConsoleSignatureHighlighter.codeSpans("[ 1, 'x' ]"))
         #expect(!ConsoleSignatureHighlighter.codeSpans("Promise { <unknown> }").isEmpty)
+    }
+
+    @Test(".plain gives no text for undefined, so it can't be mistaken for the string 'undefined'")
+    func testPlainUndefined() {
+        #expect(run("void 0", output: .plain).text == nil)
+        #expect(run("typeof runCodeNotThere\(suffix)", output: .plain).text == "undefined")
+    }
+
+    @Test(".json gives JSON.stringify of the result", arguments: [
+        ("({ a: 1, list: [true, null] })", "{\n  \"a\": 1,\n  \"list\": [\n    true,\n    null\n  ]\n}"),
+        ("'Finder'", "\"Finder\""),
+        ("42", "42"),
+        ("[new HSPoint(1, 2)]", "[\n  {\n    \"type\": \"HSPoint\",\n    \"description\": \"<HSPoint: (1.0, 2.0)>\"\n  }\n]"),
+        ("({ toJSON() { return 'own' } })", "\"own\""),
+    ])
+    func testJSONOutput(code: String, expected: String) {
+        let (text, isError, _) = run(code, output: .json)
+        #expect(!isError)
+        #expect(text == expected)
+    }
+
+    @Test(".json gives no text for what JSON can't represent, and the error for what it can't serialize")
+    func testJSONEdgeCases() {
+        #expect(run("undefined", output: .json).text == nil)
+        #expect(run("(() => 1)", output: .json).text == nil)
+        let cycle = run("(() => { const a = {}; a.self = a; return a })()", output: .json)
+        #expect(cycle.isError)
+        #expect(cycle.text?.hasPrefix("TypeError") == true)
+        // The log still shows the result through inspect
+        #expect(cycle.entries.last?.msg == "{ self: [Circular] }")
+    }
+
+    @Test(".json waits for a promise like .plain")
+    func testJSONPromise() async {
+        let (text, isError) = await JSEngine.shared.runCodeAndWait("Promise.resolve({ ok: true })", origin: origin,
+                                                                   output: .json)
+        #expect(!isError)
+        #expect(text == "{\n  \"ok\": true\n}")
     }
 }

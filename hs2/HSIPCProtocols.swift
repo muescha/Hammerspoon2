@@ -13,7 +13,8 @@ import Foundation
 @objc protocol HSIPCServerProtocol: NSObjectProtocol {
     nonisolated func hello(minLogLevel: Int, name: String, receivesOwnLines: Bool, recentLineCount: Int,
                            withReply reply: @escaping (String) -> Void)
-    nonisolated func evaluate(id: String, code: String, withReply reply: @escaping (String, Bool) -> Void)
+    nonisolated func evaluate(id: String, code: String, format: String,
+                              withReply reply: @escaping (String?, Bool) -> Void)
     nonisolated func goodbye(withReply reply: @escaping () -> Void)
 }
 
@@ -22,7 +23,15 @@ import Foundation
     nonisolated func logEntry(level: String, message: String, date: Date, source: String, isResult: Bool, highlights: String)
 }
 
-/// Request ids for `HSIPCServerProtocol.evaluate(id:code:withReply:)` with a meaning.
+/// Values for the `format` of `HSIPCServerProtocol.evaluate(id:code:format:withReply:)`.
+enum HSIPCResultFormat {
+    /// As the log shows it (`inspect`), a string result as it is
+    nonisolated static let display = "display"
+    /// `JSON.stringify` of the result (`hs2 --json`)
+    nonisolated static let json = "json"
+}
+
+/// Request ids for `HSIPCServerProtocol.evaluate(id:code:format:withReply:)` with a meaning.
 enum HSIPCRequestID {
     /// An evaluation the user didn't type (e.g. `hs2`'s completion): logged, but not sent back
     /// to the session as its own lines.
