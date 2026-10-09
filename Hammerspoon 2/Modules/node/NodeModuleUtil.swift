@@ -32,6 +32,11 @@ struct InspectOptions {
     static let consoleLog = InspectOptions(depth: 2, multilineAtItemCount: 10, maxArrayLength: 1000,
                                            quoteTopLevelStrings: false)
 
+    /// Results of code typed in the Console or sent from hs2: two levels deeper than
+    /// ``standard``, since a result is looked at on purpose
+    static let runCode = InspectOptions(depth: 4, multilineAtItemCount: 10, maxArrayLength: 1000,
+                                        quoteTopLevelStrings: true)
+
     /// Reads the options object JS passes to `hs.inspect()`/`util.inspect()`; a missing or
     /// unusable key keeps the value from `defaults`.
     /// - Parameters:

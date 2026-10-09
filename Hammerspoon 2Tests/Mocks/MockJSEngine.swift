@@ -35,7 +35,7 @@ class MockJSEngine: JSEngineProtocol {
         }
     }
 
-    @discardableResult func eval(_ script: String) -> Any? {
+    @discardableResult func evalSilently(_ script: String) -> Any? {
         if shouldThrowOnEval {
             return nil
         }

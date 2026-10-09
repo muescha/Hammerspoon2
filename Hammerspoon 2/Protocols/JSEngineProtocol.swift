@@ -13,10 +13,10 @@ protocol JSEngineProtocol {
     /// Subscript access to JavaScript context objects
     subscript(key: String) -> Any? { get set }
 
-    /// Evaluates a JavaScript string and returns the result
+    /// Evaluates a JavaScript string silently (nothing is logged) and returns the result
     /// - Parameter script: The JavaScript code to evaluate
     /// - Returns: The result of the evaluation, or nil if evaluation fails
-    @discardableResult func eval(_ script: String) -> Any?
+    @discardableResult func evalSilently(_ script: String) -> Any?
 
     /// Evaluates JavaScript from a file URL
     /// - Parameters:

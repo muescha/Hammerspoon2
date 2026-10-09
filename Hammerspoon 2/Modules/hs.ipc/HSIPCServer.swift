@@ -168,6 +168,11 @@ final class HSIPCServer: NSObject {
         HammerspoonLog.shared.log(.info, message, origin: origin, echoesToOrigin: false)
     }
 
+    /// Whether the session on `connectionID` gets its own Input lines and results through the log.
+    fileprivate func receivesOwnLines(_ connectionID: ObjectIdentifier) -> Bool {
+        connections[connectionID]?.receivesOwnLines ?? false
+    }
+
     /// The name of the session on `connectionID`, for its Input log lines.
     fileprivate func name(of connectionID: ObjectIdentifier) -> String {
         connections[connectionID]?.name ?? "hs2"
@@ -316,14 +321,12 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         unsafe Task { @MainActor [weak server] in
             // Shown in the Console and in other hs2 sessions, like the Console's own input
             let name = server?.name(of: origin) ?? "hs2"
-            HammerspoonLog.shared.log(.input, code, origin: origin, source: name, echoesToOrigin: echoes)
-            let (result, isError) = HSIPCConnectionHandler.evalJS(code)
-            if isError {
-                HammerspoonLog.shared.log(.error, result, origin: origin, echoesToOrigin: echoes)
-            } else if result != "undefined" {
-                HammerspoonLog.shared.log(.javaScript, result, origin: origin, isResult: true, echoesToOrigin: echoes)
-            }
-            box.call(result, isError)
+            // The result goes back as text only when the session doesn't get it through the log
+            // (piped hs2, completion); an interactive session already shows the log line
+            let seesLog = echoes && (server?.receivesOwnLines(origin) ?? false)
+            let (text, isError) = JSEngine.shared.runCode(code, origin: origin, source: name, echoesToOrigin: echoes,
+                                                          output: seesLog ? .none : .plain)
+            box.call(text ?? "", isError)
         }
     }
 
@@ -334,47 +337,5 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             server?.goodbye(connectionID: id)
             box.call()
         }
-    }
-
-    @MainActor
-    private static func evalJS(_ code: String) -> (String, Bool) {
-        // The code goes in as a string literal (JSON is valid JavaScript), not through a global,
-        // which would log two lines per evaluation and leave a name in the context
-        guard let literalData = try? JSONSerialization.data(withJSONObject: code, options: .fragmentsAllowed) else {
-            return ("Cannot pass the code to JavaScript", true)
-        }
-        let literal = String(decoding: literalData, as: UTF8.self)
-        let wrapper = """
-        (function() {
-            var __code = \(literal);
-            try {
-                var result = (0, eval)(__code);
-                var str;
-                if (result === undefined) {
-                    str = "undefined";
-                } else if (result === null) {
-                    str = "null";
-                } else if (typeof result === 'string') {
-                    str = result;
-                } else if (typeof result === 'function') {
-                    str = result.toString();
-                } else {
-                    try { str = JSON.stringify(result, null, 2); } catch(_e) { str = String(result); }
-                }
-                return JSON.stringify([false, str]);
-            } catch(err) {
-                return JSON.stringify([true, err.toString()]);
-            }
-        })()
-        """
-        guard let raw = JSEngine.shared.eval(wrapper) as? String,
-              let data = raw.data(using: .utf8),
-              let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
-              arr.count == 2,
-              let isError = arr[0] as? Bool,
-              let resultStr = arr[1] as? String else {
-            return ("undefined", false)
-        }
-        return (resultStr, isError)
     }
 }

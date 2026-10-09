@@ -178,27 +178,14 @@ struct ConsoleView: View {
     }
 
     fileprivate func handleSubmit() {
-        // Echo the command
-        AKInput(evalString)
-
         evalHistory.append(evalString)
         evalIndex = -1
-        let exceptionsBefore = JSEngine.shared.exceptionCount
-        let result = JSEngine.shared.eval(evalString)
+        // Logs the command and its result (or error), formatted like hs2's
+        let (_, isError) = JSEngine.shared.runCode(evalString)
         // Only code that ran without an exception defines variables the completion should know.
-        if JSEngine.shared.exceptionCount == exceptionsBefore {
+        if !isError {
             ConsoleSession.shared.record(evalString)
-        }
-        if let result {
-            // FIXME: This is a disgusting hack, there must be a better way to detect if result is a Bool type of NSNumber?
-            let typeString = "\(type(of: result))"
-            if typeString == "__NSCFBoolean" {
-                let boolResult = result as! NSNumber
-                AKJavaScript("\(boolResult.boolValue)", isResult: true)
-            } else {
-                AKJavaScript(String(describing: result), isResult: true)
-            }
-        }
+    }
         evalString = ""
         // Show the command and its result, even if the log was scrolled up
         scrollToEndRequest += 1

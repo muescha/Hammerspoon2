@@ -287,7 +287,7 @@ struct APIReflectionCompletionEngineIntegrationTests {
 
     @Test("reflection offers no index properties for strings")
     func reflectionSkipsStringIndices() {
-        JSEngine.shared.eval("var __completionTestString = 'abc'")
+        JSEngine.shared.evalSilently("var __completionTestString = 'abc'")
         guard let result = APIReflectionCompletionEngine.shared.complete(input: "__completionTestString.") else { return }
         let names = result.candidates.map(\.name)
         #expect(!names.contains("0"))
@@ -304,7 +304,7 @@ struct APIReflectionCompletionEngineIntegrationTests {
 
     @Test("the reflection engine alone completes what exists at runtime")
     func reflectionEngineAlone() {
-        JSEngine.shared.eval("var reflectionOnlyTest = { alpha: 1, beta: function() {} }")
+        JSEngine.shared.evalSilently("var reflectionOnlyTest = { alpha: 1, beta: function() {} }")
         let result = ReflectionCompletionEngine.shared.complete(input: "reflectionOnlyTest.")
         #expect(result?.candidates.map(\.name).contains("alpha") == true)
         #expect(result?.candidates.first { $0.name == "beta" }?.completion == "beta()")
@@ -322,8 +322,8 @@ struct APIReflectionCompletionEngineIntegrationTests {
     func runtimeGlobals() {
         // Hammerspoon objects expose `typeName` (HSTypeAPI); a plain object stands in for one,
         // since the test host's context has no `hs`.
-        JSEngine.shared.eval("var runtimeGlobalTestTimer = { typeName: 'HSTimer' }")
-        JSEngine.shared.eval("var runtimeGlobalTestNumber = 42")
+        JSEngine.shared.evalSilently("var runtimeGlobalTestTimer = { typeName: 'HSTimer' }")
+        JSEngine.shared.evalSilently("var runtimeGlobalTestNumber = 42")
         let globals = ReflectionCompletionEngine.shared.runtimeGlobals()
         #expect(globals.first { $0.name == "runtimeGlobalTestTimer" }?.typeName == "HSTimer")
         #expect(globals.first { $0.name == "runtimeGlobalTestNumber" }?.typeOf == "number")

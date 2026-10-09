@@ -92,7 +92,7 @@ import JavaScriptCore
             }
         })()
         """
-        guard let raw = JSEngine.shared.eval(js),
+        guard let raw = JSEngine.shared.evalSilently(js),
               let array = raw as? [Any],
               let first = array.first else { return nil }
         return first as? String
@@ -116,7 +116,7 @@ import JavaScriptCore
             } catch(e) { return []; }
         })()
         """
-        guard let raw = JSEngine.shared.eval(js),
+        guard let raw = JSEngine.shared.evalSilently(js),
               let array = raw as? [Any] else { return nil }
         let names = array.compactMap { $0 as? String }
         return names.isEmpty ? nil : names
@@ -154,7 +154,7 @@ import JavaScriptCore
             return out;
         })()
         """
-        guard let array = JSEngine.shared.eval(js) as? [Any] else { return [] }
+        guard let array = JSEngine.shared.evalSilently(js) as? [Any] else { return [] }
         let declared = Set(ConsoleSession.shared.declaredNames)
         return array.compactMap { item -> TypeScriptRuntimeGlobal? in
             guard let fields = item as? [String], fields.count == 3,
@@ -207,7 +207,7 @@ import JavaScriptCore
             }
         })()
         """
-        guard let raw = JSEngine.shared.eval(js),
+        guard let raw = JSEngine.shared.evalSilently(js),
               let array = raw as? [Any] else { return nil }
         let names = array.compactMap { item -> (name: String, kind: String)? in
             guard let pair = item as? [Any], let name = pair.first as? String, let kind = pair.last as? String else { return nil }

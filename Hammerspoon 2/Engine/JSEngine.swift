@@ -21,6 +21,15 @@ private final class ContextLifetimeTracker {
 
 // MARK: -
 
+/// Which text ``JSEngine/runCode(_:origin:source:echoesToOrigin:output:)`` returns besides logging.
+@_documentation(visibility: private)
+enum RunCodeOutput {
+    /// None: the caller sees the result through the log (the Console, interactive hs2)
+    case none
+    /// A string result as it is, anything else as it was logged (piped hs2, hs2's completion)
+    case plain
+}
+
 @_documentation(visibility: private)
 class JSEngine {
     static let shared = JSEngine()
@@ -29,6 +38,11 @@ class JSEngine {
     /// Counts JavaScript exceptions reported by the context, so callers can tell whether an
     /// evaluation failed (the exception handler only logs them).
     private(set) var exceptionCount = 0
+    /// While ``runCode(_:origin:source:echoesToOrigin:output:)`` evaluates, its uncaught exception
+    /// is kept here instead of being logged by the exception handler, so `runCode` reports it once,
+    /// as coming from the session that sent the code.
+    private var isRunningCode = false
+    private var runCodeException: JSValue?
     private var vm: JSVirtualMachine?
     private var context: JSContext?
 
@@ -55,7 +69,12 @@ class JSEngine {
 
         // Set up exception handler to catch JavaScript errors
         context.exceptionHandler = { [weak self] context, exception in
-            self?.exceptionCount += 1
+            guard let self else { return }
+            self.exceptionCount += 1
+            if self.isRunningCode, self.runCodeException == nil {
+                self.runCodeException = exception
+                return
+            }
             if let exception = exception {
                 AKError("JavaScript Exception: \(exception.toString() ?? "unknown")")
                 if let stack = exception.objectForKeyedSubscript("stack") {
@@ -139,7 +158,10 @@ extension JSEngine: JSEngineProtocol {
         }
     }
 
-    @discardableResult func eval(_ script: String) -> Any? {
+    /// Evaluates code silently: nothing is logged and the raw result is returned.
+    /// For the app's own queries (e.g. completion). Code a user sends from the Console
+    /// or hs2 goes through ``runCode(_:origin:source:echoesToOrigin:output:)`` instead.
+    @discardableResult func evalSilently(_ script: String) -> Any? {
         return context?.evaluateScript(script)?.toObject()
     }
 
@@ -253,3 +275,80 @@ struct RequireInstaller: JSContextInstallable {
     }
 }
 
+// MARK: - Code a user sends
+
+extension JSEngine {
+    /// Runs code a user sent from the Console or hs2: logs the input, evaluates it, and logs the
+    /// result or the error, formatted by `inspect`. Both places show the same text that way.
+    ///
+    /// The code runs in the global scope (no `eval` wrapper), so its `let`/`const` stay defined for
+    /// the next input. A promise's state can't be read synchronously: it is logged as
+    /// `Promise { <unknown> }`, and its outcome follows once it settles.
+    /// - Parameters:
+    ///   - code: The JavaScript to run
+    ///   - origin: The hs2 session that sent it; nil for the Console
+    ///   - source: The session's name, shown in its Input line
+    ///   - echoesToOrigin: Whether the session gets its own lines back through the log
+    ///   - output: Which text to return, for callers that don't see the log
+    /// - Returns: The text for `output` (nil for `.none`), and whether the code threw
+    @discardableResult
+    func runCode(_ code: String, origin: ObjectIdentifier? = nil, source: String? = nil,
+                 echoesToOrigin: Bool = true, output: RunCodeOutput = .none) -> (text: String?, isError: Bool) {
+        let log = HammerspoonLog.shared
+        log.log(.input, code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+        guard let context else {
+            let message = "No JavaScript context"
+            log.log(.error, message, origin: origin, echoesToOrigin: echoesToOrigin)
+            return (output == .none ? nil : message, true)
+        }
+
+        isRunningCode = true
+        runCodeException = nil
+        let value = context.evaluateScript(code)
+        isRunningCode = false
+
+        if let exception = runCodeException {
+            runCodeException = nil
+            let message = Self.describeException(exception)
+            log.log(.error, message, origin: origin, echoesToOrigin: echoesToOrigin)
+            return (output == .none ? nil : message, true)
+        }
+
+        let text = value.map { NodeUtil.inspect($0, options: .runCode) } ?? "undefined"
+        if text != "undefined" {
+            log.log(.javaScript, text, origin: origin, isResult: true, echoesToOrigin: echoesToOrigin)
+        }
+        if let value, value.isInstanceOf(className: "Promise") {
+            logSettlement(of: value, in: context, origin: origin, echoesToOrigin: echoesToOrigin)
+        }
+
+        switch output {
+        case .none: return (nil, false)
+        case .plain: return (value?.isString == true ? value?.toString() : text, false)
+        }
+    }
+
+    /// `ReferenceError: Can't find variable: x` for an error, without its stack: for typed code
+    /// the frames only point into the input itself. Anything else that was thrown is shown as it is.
+    private static func describeException(_ exception: JSValue) -> String {
+        if exception.isInstanceOf(className: "Error") {
+            return exception.toString() ?? "Error"
+        }
+        return NodeUtil.inspect(exception, options: .runCode)
+    }
+
+    /// Logs a promise's value or rejection once it settles, as coming from the same session.
+    private func logSettlement(of promise: JSValue, in context: JSContext, origin: ObjectIdentifier?,
+                               echoesToOrigin: Bool) {
+        let onFulfilled: @convention(block) (JSValue) -> Void = { value in
+            HammerspoonLog.shared.log(.javaScript, "Promise resolved: " + NodeUtil.inspect(value, options: .runCode),
+                                      origin: origin, isResult: true, echoesToOrigin: echoesToOrigin)
+        }
+        let onRejected: @convention(block) (JSValue) -> Void = { reason in
+            HammerspoonLog.shared.log(.error, "Promise rejected: " + Self.describeException(reason),
+                                      origin: origin, echoesToOrigin: echoesToOrigin)
+        }
+        promise.invokeMethod("then", withArguments: [JSValue(object: onFulfilled, in: context) as Any,
+                                                     JSValue(object: onRejected, in: context) as Any])
+    }
+}
