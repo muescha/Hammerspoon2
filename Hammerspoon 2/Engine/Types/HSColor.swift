@@ -14,6 +14,49 @@ import Observation
 // MARK: - Bridge Class (JavaScript Interface)
 // ---------------------------------------------------------------
 
+/// The name of one of SwiftUI's named colors, for `HSColor.named()`. Each has a method of its own
+/// as well: `HSColor.named("red")` is `HSColor.red()`. `grey` is another spelling of `gray`.
+enum HSColorName: String, CaseIterable {
+    case black, white, gray, red, orange, yellow
+    case green, mint, teal, cyan, blue, indigo
+    case purple, pink, brown, clear
+    case primary, secondary, accentColor
+    case grey
+
+    var color: Color {
+        switch self {
+        case .black: .black
+        case .white: .white
+        case .gray: .gray
+        case .red: .red
+        case .orange: .orange
+        case .yellow: .yellow
+        case .green: .green
+        case .mint: .mint
+        case .teal: .teal
+        case .cyan: .cyan
+        case .blue: .blue
+        case .indigo: .indigo
+        case .purple: .purple
+        case .pink: .pink
+        case .brown: .brown
+        case .clear: .clear
+        case .primary: .primary
+        case .secondary: .secondary
+        case .accentColor: .accentColor
+        case .grey: .gray
+        }
+    }
+
+    /// The name for `text`, whatever its case (`"AccentColor"`, `"GREY"`)
+    init?(ignoringCase text: String) {
+        guard let name = Self.allCases.first(where: { $0.rawValue.caseInsensitiveCompare(text) == .orderedSame }) else {
+            return nil
+        }
+        self = name
+    }
+}
+
 /// Bridge type for working with colors in JavaScript
 @objc protocol HSColorAPI: HSTypeAPI, JSExport {
     /// Create a color from RGB values
@@ -33,7 +76,7 @@ import Observation
     /// Create a color from its name, e.g. one read from a configuration file. Each name has a
     /// method of its own as well: `HSColor.named("red")` is `HSColor.red()`. Upper and lower case
     /// don't matter.
-    /// - Parameter name: {"black" | "white" | "gray" | "red" | "orange" | "yellow" | "green" | "mint" | "teal" | "cyan" | "blue" | "indigo" | "purple" | "pink" | "brown" | "clear" | "primary" | "secondary" | "accentColor" | "grey"} The color's name. An unknown name logs an error and gives black.
+    /// - Parameter name: {HSColorName} The color's name. An unknown name logs an error and gives black.
     /// - Returns: An HSColor object
     /// - Example:
     /// ```js
@@ -276,57 +319,33 @@ import Observation
         return Color(.sRGB, red: r, green: g, blue: b, opacity: a).toBridge()
     }
 
-    /// The named colors: SwiftUI's own, by lowercased name. Each also has a method (`HSColor.red()`).
-    private static let namedColors: [String: Color] = [
-        "black": .black,
-        "white": .white,
-        "gray": .gray,
-        "red": .red,
-        "orange": .orange,
-        "yellow": .yellow,
-        "green": .green,
-        "mint": .mint,
-        "teal": .teal,
-        "cyan": .cyan,
-        "blue": .blue,
-        "indigo": .indigo,
-        "purple": .purple,
-        "pink": .pink,
-        "brown": .brown,
-        "clear": .clear,
-        "primary": .primary,
-        "secondary": .secondary,
-        "accentcolor": .accentColor,
-        "grey": .gray,
-    ]
-
     @objc static func named(_ name: String) -> HSColor {
-        guard let color = namedColors[name.lowercased()] else {
+        guard let colorName = HSColorName(ignoringCase: name) else {
             AKError("hs.ui: Unknown color name: \(name), using black")
             return Color.black.toBridge()
         }
-        return color.toBridge()
+        return colorName.color.toBridge()
     }
 
-    @objc static func black() -> HSColor { Color.black.toBridge() }
-    @objc static func white() -> HSColor { Color.white.toBridge() }
-    @objc static func gray() -> HSColor { Color.gray.toBridge() }
-    @objc static func red() -> HSColor { Color.red.toBridge() }
-    @objc static func orange() -> HSColor { Color.orange.toBridge() }
-    @objc static func yellow() -> HSColor { Color.yellow.toBridge() }
-    @objc static func green() -> HSColor { Color.green.toBridge() }
-    @objc static func mint() -> HSColor { Color.mint.toBridge() }
-    @objc static func teal() -> HSColor { Color.teal.toBridge() }
-    @objc static func cyan() -> HSColor { Color.cyan.toBridge() }
-    @objc static func blue() -> HSColor { Color.blue.toBridge() }
-    @objc static func indigo() -> HSColor { Color.indigo.toBridge() }
-    @objc static func purple() -> HSColor { Color.purple.toBridge() }
-    @objc static func pink() -> HSColor { Color.pink.toBridge() }
-    @objc static func brown() -> HSColor { Color.brown.toBridge() }
-    @objc static func clear() -> HSColor { Color.clear.toBridge() }
-    @objc static func primary() -> HSColor { Color.primary.toBridge() }
-    @objc static func secondary() -> HSColor { Color.secondary.toBridge() }
-    @objc static func accentColor() -> HSColor { Color.accentColor.toBridge() }
+    @objc static func black() -> HSColor { HSColorName.black.color.toBridge() }
+    @objc static func white() -> HSColor { HSColorName.white.color.toBridge() }
+    @objc static func gray() -> HSColor { HSColorName.gray.color.toBridge() }
+    @objc static func red() -> HSColor { HSColorName.red.color.toBridge() }
+    @objc static func orange() -> HSColor { HSColorName.orange.color.toBridge() }
+    @objc static func yellow() -> HSColor { HSColorName.yellow.color.toBridge() }
+    @objc static func green() -> HSColor { HSColorName.green.color.toBridge() }
+    @objc static func mint() -> HSColor { HSColorName.mint.color.toBridge() }
+    @objc static func teal() -> HSColor { HSColorName.teal.color.toBridge() }
+    @objc static func cyan() -> HSColor { HSColorName.cyan.color.toBridge() }
+    @objc static func blue() -> HSColor { HSColorName.blue.color.toBridge() }
+    @objc static func indigo() -> HSColor { HSColorName.indigo.color.toBridge() }
+    @objc static func purple() -> HSColor { HSColorName.purple.color.toBridge() }
+    @objc static func pink() -> HSColor { HSColorName.pink.color.toBridge() }
+    @objc static func brown() -> HSColor { HSColorName.brown.color.toBridge() }
+    @objc static func clear() -> HSColor { HSColorName.clear.color.toBridge() }
+    @objc static func primary() -> HSColor { HSColorName.primary.color.toBridge() }
+    @objc static func secondary() -> HSColor { HSColorName.secondary.color.toBridge() }
+    @objc static func accentColor() -> HSColor { HSColorName.accentColor.color.toBridge() }
 
     // MARK: - Reactive Mutation
 
