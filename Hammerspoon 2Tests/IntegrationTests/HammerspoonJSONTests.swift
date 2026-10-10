@@ -205,4 +205,21 @@ struct HammerspoonJSONTests {
         }
         #expect(harness.evalString("Object.keys(JSON.parse(JSON.stringify(hs.\(module)))).join(',')") == keys)
     }
+
+    // MARK: - Own fields: handles with readable state
+
+    @Test("Handles with readable state carry it", arguments: [
+        ("httpserver", "hs.httpserver.create()", "__type,port,name,interface,__description"),
+        ("network", "hs.network.reachabilityInternet()", "__type,status,statusString,__description"),
+        ("canvas", "hs.canvas.create({ x: 0, y: 0, w: 10, h: 10 })", "__type,isShowing,elementCount,__description"),
+    ])
+    func testHandleFields(module: String, expression: String, keys: String) {
+        let harness = JSTestHarness()
+        switch module {
+        case "httpserver": harness.loadModule(HSHTTPServerModule.self, as: module)
+        case "network": harness.loadModule(HSNetworkModule.self, as: module)
+        default: harness.loadModule(HSCanvasModule.self, as: module)
+        }
+        #expect(harness.evalString("Object.keys(JSON.parse(JSON.stringify(\(expression)))).join(',')") == keys)
+    }
 }

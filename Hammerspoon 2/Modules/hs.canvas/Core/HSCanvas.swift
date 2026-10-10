@@ -370,8 +370,7 @@ import SwiftUI
         return "<\(typeName): \(elementStore.elements.count) element(s)>"
     }
 
-    // Only the meta keys: a UI control; its elements are drawing commands
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["isShowing": isShowing(), "elementCount": elementCount()]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }

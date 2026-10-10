@@ -97,8 +97,7 @@ import CoreGraphics
         return "<\(typeName): \(running ? "running" : "stopped")\(listenOnly ? ", listen-only" : "")>"
     }
 
-    // Only the meta keys: a watcher handle (listenOnly and isEnabled could be added)
-    @objc func toJSON() -> JSValue? { hammerspoonJSON() }
+    @objc func toJSON() -> JSValue? { hammerspoonJSON(["listenOnly": listenOnly, "isEnabled": isEnabled()]) }
 
     nonisolated override var description: String {
         MainActor.assumeIsolated { toString() }
