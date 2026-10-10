@@ -144,7 +144,8 @@ func run() throws {
     let emitter = Emitter(sourceBaseURL: options.sourceURL, enhancementExports: exports)
     let out = URL(fileURLWithPath: options.out, relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-    try emitter.publicDeclarations(types: types, namespaces: namespaces)
+    let stringEnums = sources.keys.sorted().flatMap { Extractor.stringEnums(in: sources[$0]!) }
+    try emitter.publicDeclarations(types: types, namespaces: namespaces, stringEnums: stringEnums)
         .write(to: out.appendingPathComponent("swift.d.ts"), atomically: true, encoding: .utf8)
     try emitter.internalDeclarations(namespaces: namespaces, internalMembers: internalMembers)
         .write(to: out.appendingPathComponent("swift.internal.d.ts"), atomically: true, encoding: .utf8)

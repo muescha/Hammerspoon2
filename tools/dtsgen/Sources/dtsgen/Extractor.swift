@@ -147,6 +147,35 @@ enum Extractor {
         return ParsedFile(protocols: protocols, moduleDoc: moduleDoc.flatMap { $0.isEmpty ? nil : $0 })
     }
 
+    /// The `enum X: String` declarations at the top level of a file, with their raw values.
+    /// Enums nested in a type (coding keys, settings keys) are never part of the JS API.
+    static func stringEnums(in file: Source) -> [StringEnum] {
+        let converter = SourceLocationConverter(fileName: file.relativePath, tree: file.tree)
+        let topLevelEnums = file.tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+
+        return topLevelEnums.compactMap { decl in
+            let inherited = decl.inheritanceClause?.inheritedTypes.map(\.type.trimmedDescription) ?? []
+            guard inherited.contains("String") else { return nil }
+            var cases: [String] = []
+            for member in decl.memberBlock.members {
+                guard let caseDecl = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+                for element in caseDecl.elements {
+                    // `case grey = "gray"` has an explicit raw value; `case red` is "red"
+                    let literal = element.rawValue?.value.as(StringLiteralExprSyntax.self)
+                    cases.append(literal?.representedLiteralValue ?? element.name.text)
+                }
+            }
+            guard !cases.isEmpty else { return nil }
+            return StringEnum(
+                name: decl.name.text,
+                cases: cases,
+                doc: docComment(of: decl, until: decl.enumKeyword),
+                file: file.relativePath,
+                line: converter.location(for: decl.enumKeyword.positionAfterSkippingLeadingTrivia).line
+            )
+        }
+    }
+
     private static func objcAttribute(of decl: ProtocolDeclSyntax) -> AttributeSyntax? {
         for element in decl.attributes {
             if let attr = element.as(AttributeSyntax.self), attr.attributeName.trimmedDescription == "objc" {

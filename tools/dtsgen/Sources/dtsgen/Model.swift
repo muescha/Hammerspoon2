@@ -45,6 +45,18 @@ struct ProtocolInfo {
     }
 }
 
+/// A Swift `enum X: String`: the names a string parameter may have. Emitted as
+/// `type X = "a" | "b"` when a `{X}` type annotation names it, so the list is written
+/// once, in Swift, and the signatures stay short.
+struct StringEnum {
+    var name: String
+    /// The raw values, in declaration order
+    var cases: [String]
+    var doc: DocComment
+    var file: String
+    var line: Int
+}
+
 /// Everything generated under one JavaScript namespace.
 struct Namespace {
     var name: String
