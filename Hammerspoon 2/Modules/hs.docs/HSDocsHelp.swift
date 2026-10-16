@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Writes documentation into the log, for `hs.docs.help()`.
+/// Writes documentation into the log, for `hs.docs.help()` and `?name` in the Console and `hs2`.
 ///
 /// The log entry has the level `help`, above every other level, so every filter shows it, and
 /// like every log entry it reaches the Console, every `hs2` session and the log file. Its
@@ -31,7 +31,7 @@ enum HSDocsHelp {
         }
         // In the log the documentation starts below the time and level after a blank line, and a
         // blank line follows it. A caller without the log gets the blank line above it too, which
-        // separates one reply from the one before it.
+        // separates one `?name` reply from the one before it.
         let shifted = spans.map { HammerspoonCodeSpan(location: $0.location + 2, length: $0.length, color: $0.color) }
         HammerspoonLog.shared.log(.help, "\n\n" + text + "\n", origin: origin, echoesToOrigin: echoesToOrigin,
                                   highlights: shifted)

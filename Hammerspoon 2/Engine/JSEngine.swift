@@ -310,6 +310,9 @@ extension JSEngine {
     /// the next input; top-level `let`, `const` and `class` may be declared again
     /// (``RedeclarableDeclarations``). A promise's state can't be read synchronously: it is logged
     /// as `Promise { <unknown> }`, and its outcome follows once it settles.
+    ///
+    /// A line starting with `?` isn't code: `?hs.camera.all` logs that documentation, as
+    /// `hs.docs.help("hs.camera.all")` does, once it was looked up.
     /// - Parameters:
     ///   - code: The JavaScript to run
     ///   - origin: The hs2 session that sent it; nil for the Console
@@ -320,6 +323,11 @@ extension JSEngine {
     @discardableResult
     func runCode(_ code: String, origin: ObjectIdentifier? = nil, source: String? = nil,
                  echoesToOrigin: Bool = true, output: RunCodeOutput = .none) -> (text: String?, isError: Bool) {
+        if let identifier = Self.helpIdentifier(in: code) {
+            logInput(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+            Task { await HSDocsHelp.log(identifier, origin: origin, echoesToOrigin: echoesToOrigin) }
+            return (nil, false)
+        }
         let run = evaluateUserCode(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
         return outputText(run, output: output)
     }
@@ -329,6 +337,19 @@ extension JSEngine {
     /// as `node -p` with `await` would. For piped hs2, which sees only the reply.
     func runCodeAndWait(_ code: String, origin: ObjectIdentifier? = nil, source: String? = nil,
                         echoesToOrigin: Bool = true, output: RunCodeOutput) async -> (text: String?, isError: Bool) {
+        if let identifier = Self.helpIdentifier(in: code) {
+            logInput(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+            let text = await HSDocsHelp.log(identifier, origin: origin, echoesToOrigin: echoesToOrigin)
+            switch output {
+            case .none:
+                return (nil, false)
+            case .plain:
+                return (text, false)
+            case .json, .jsonData:
+                let data = try? JSONSerialization.data(withJSONObject: text, options: .fragmentsAllowed)
+                return (data.map { String(decoding: $0, as: UTF8.self) }, false)
+            }
+        }
         let run = evaluateUserCode(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
         guard output != .none, !run.isError, let promise = run.value,
               promise.isInstanceOf(className: "Promise") else {
@@ -365,12 +386,23 @@ extension JSEngine {
         var isError: Bool
     }
 
+    /// The name after a `?` at the very start of the input, which asks for its documentation;
+    /// `nil` for code.
+    nonisolated static func helpIdentifier(in code: String) -> String? {
+        guard code.first == "?" else { return nil }
+        return String(code.dropFirst())
+    }
+
+    private func logInput(_ code: String, origin: ObjectIdentifier?, source: String?, echoesToOrigin: Bool) {
+        // The system log gets the input and the result too, as the Console's AKInput/AKJavaScript did
+        Logger.Hammerspoon.info("Input: \(code)")
+        HammerspoonLog.shared.log(.input, code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+    }
+
     private func evaluateUserCode(_ code: String, origin: ObjectIdentifier?, source: String?,
                                   echoesToOrigin: Bool) -> UserCodeRun {
         let log = HammerspoonLog.shared
-        // The system log gets the input and the result too, as the Console's AKInput/AKJavaScript did
-        Logger.Hammerspoon.info("Input: \(code)")
-        log.log(.input, code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
+        logInput(code, origin: origin, source: source, echoesToOrigin: echoesToOrigin)
         guard let context else {
             let message = "No JavaScript context"
             log.log(.error, message, origin: origin, echoesToOrigin: echoesToOrigin)

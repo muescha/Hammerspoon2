@@ -62,7 +62,9 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     /// The errors in `text` worth showing while typing (see
     /// `TypeScriptLanguageService.shownDiagnosticCodes`), also against earlier Console lines:
     /// e.g. `const win` a second time, which JavaScriptCore would reject on Return.
+    /// A `?name` line asks for documentation and isn't code, so it has none.
     func diagnostics(in text: String) async -> [TypeScriptDiagnostic] {
+        guard JSEngine.helpIdentifier(in: text) == nil else { return [] }
         await syncSession()
         return await TypeScriptLanguageService.shared.diagnostics(in: text, includingUnknownNames: knowsRuntimeGlobals)
     }

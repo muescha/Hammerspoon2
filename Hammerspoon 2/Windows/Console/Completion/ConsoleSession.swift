@@ -37,6 +37,8 @@ final class ConsoleSession {
     func record(_ code: String) {
         resetIfContextChanged()
         guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        // `?name` asks for documentation; it isn't code and would break the session for TypeScript
+        guard JSEngine.helpIdentifier(in: code) == nil else { return }
         entries.append(code)
         if entries.count > maxEntries {
             entries.removeFirst(entries.count - maxEntries)

@@ -16,7 +16,7 @@ import JavaScriptCore
 ///
 /// `hs.docs.show()` opens an `hs.ui.webview` window with the bundled API reference.
 /// `hs.docs.help()` writes the documentation of a module or member into the Console, also in
-/// `hs2`. `hs.docs.get()` returns it as Markdown.
+/// `hs2`; typing `?hs.camera.all` there does the same. `hs.docs.get()` returns it as Markdown.
 /// Both read the bundled `hammerspoon.d.ts`, as the Console's completion does.
 @objc protocol HSDocsModuleAPI: JSExport {
     /// Open the Hammerspoon 2 API documentation in a window
@@ -35,8 +35,9 @@ import JavaScriptCore
     /// Write the documentation of a module, function, property or class member into the log
     ///
     /// The documentation shows in the Console, in every `hs2` session and in the log file, at the
-    /// log level `help`, which every filter shows. It is written once it was looked up: the first
-    /// lookup can take about a second.
+    /// log level `help`, which every filter shows. Typing `?hs.camera.all` in the Console or in
+    /// `hs2` does the same. It is written once it was looked up: the first lookup can take about
+    /// a second.
     /// - Parameter identifier?: Dot-separated path such as `"hs.camera"`, `"hs.camera.all"` or `"HSCamera.name"`. Omit for `hs`.
     /// - Example:
     /// ```js

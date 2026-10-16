@@ -51,8 +51,13 @@ enum ConsoleCompletionSource: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The engine behind this source, shared by the Console's inputs and `hs2` (via `hs.ipc`).
+    /// The engine behind this source, shared by the Console's inputs and `hs2` (via `hs.ipc`),
+    /// which also completes the name in a `?name` line (`ConsoleHelpLineCompletion`).
     var engine: any ConsoleCompletionProviding {
+        ConsoleHelpLineCompletion(base: baseEngine)
+    }
+
+    private var baseEngine: any ConsoleCompletionProviding {
         switch self {
         case .api:
             return APICompletionEngine.shared
