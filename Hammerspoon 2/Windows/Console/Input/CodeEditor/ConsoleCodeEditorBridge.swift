@@ -209,7 +209,11 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         suggestionWindowCloseObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: suggestionWindow, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.docPanel.hide() }
+            MainActor.assumeIsolated {
+                self?.docPanel.hide()
+                // The name at the cursor waited while the list offered to complete it
+                self?.checkDiagnostics()
+            }
         }
     }
 
@@ -485,9 +489,13 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         clearDiagnostics()
         let textView = controller.textView!
         let length = (controller.text as NSString).length
+        // While the suggestion list offers to complete the name at the cursor, it is still being
+        // typed: no error there yet (checked again when the list closes)
+        let completingAt = suggestionWindow?.isVisible == true ? controller.cursorPositions.first?.range.location : nil
         for issue in issues {
             let range = NSRange(location: issue.location, length: issue.length)
             guard range.length > 0, NSMaxRange(range) <= length else { continue }
+            if let completingAt, completingAt >= range.location, completingAt <= NSMaxRange(range) { continue }
             let rects = textView.layoutManager.rectsFor(range: range)
             guard let first = rects.first else { continue }
             let rect = rects.dropFirst().reduce(first) { $0.union($1) }
