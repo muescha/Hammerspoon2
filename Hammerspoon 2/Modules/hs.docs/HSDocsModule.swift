@@ -21,11 +21,12 @@ import JavaScriptCore
     ///
     /// The docs open in one window: a later call shows the requested page in it and brings it
     /// to the front, also after it was closed.
-    /// - Parameter moduleName?: Optional module to navigate to directly (e.g. `"hs.application"`). Omit to open the index page.
+    /// - Parameter moduleName?: Optional module or member to navigate to directly (e.g. `"hs.application"` or `"hs.camera.all"`). Omit to open the index page.
     /// - Example:
     /// ```js
     /// hs.docs.show()
     /// hs.docs.show("hs.application")
+    /// hs.docs.show("hs.camera.all")
     /// ```
     @objc func show(_ moduleName: String?)
 
@@ -99,13 +100,11 @@ import JavaScriptCore
             AKWarning("hs.docs.show: documentation not bundled")
             return
         }
-        // TypeDoc puts namespace pages under modules/. Unknown names open the index.
-        let moduleFile = moduleName.flatMap { ["undefined", "null", ""].contains($0) ? nil : "modules/\($0).html" }
-        let htmlFile = moduleFile.flatMap { FileManager.default.fileExists(atPath: "\(basePath)/\($0)") ? $0 : nil } ?? "index.html"
+        let (htmlFile, anchor) = docsPage(for: moduleName, basePath: basePath)
         // Percent-encode the filename to handle any special characters in moduleName,
         // then pass via a JS variable to avoid string-literal injection entirely.
         let encodedFile = htmlFile.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "index.html"
-        let fileURL = "file://\(basePath)/\(encodedFile)"
+        let fileURL = "file://\(basePath)/\(encodedFile)" + (anchor.map { "#\($0)" } ?? "")
         context.setObject(fileURL, forKeyedSubscript: "__hsDsUrl" as NSString)
         // One docs window: a later call loads its page into the same window and brings it to
         // the front (also after it was closed), instead of opening another.
@@ -159,6 +158,28 @@ import JavaScriptCore
     }
 
     // MARK: - Private helpers
+
+    /// The docs page (relative to `basePath`) and anchor for a module or member path.
+    ///
+    /// TypeDoc puts namespace pages under modules/ and renders members inline, anchored by
+    /// their lowercased name. Walks longest-prefix-first like `get()`, so "hs.camera.all"
+    /// opens modules/hs.camera.html#all. Unknown names open the index.
+    private func docsPage(for identifier: String?, basePath: String) -> (file: String, anchor: String?) {
+        guard let identifier, !["undefined", "null", ""].contains(identifier) else { return ("index.html", nil) }
+        let parts = identifier.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        for splitAt in stride(from: parts.count, through: 1, by: -1) {
+            let file = "modules/\(parts[0..<splitAt].joined(separator: ".")).html"
+            let path = "\(basePath)/\(file)"
+            guard FileManager.default.fileExists(atPath: path) else { continue }
+            guard splitAt < parts.count else { return (file, nil) }
+            // Only the first member segment can be an anchor on this page; skip it if the
+            // page has no such member, so the page still opens at the top.
+            let anchor = parts[splitAt].lowercased()
+            let html = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+            return (file, html.contains("id=\"\(anchor)\"") ? anchor : nil)
+        }
+        return ("index.html", nil)
+    }
 
     private func parsedModules() -> [[String: Any]]? {
         if let cached = cachedModules { return cached }
