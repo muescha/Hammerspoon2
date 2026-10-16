@@ -37,8 +37,9 @@ import AXSwift
 ///
 /// // Watch a specific element (e.g. a text field found via findByRole) for value changes.
 /// // Watching a specific element scopes the notification to just that element, rather
-/// // than the whole application's hierarchy.
-/// const field = hs.ax.findByRole(hs.ax.roles.textField, app.axElement())[0];
+/// // than the whole application's hierarchy. The search starts at the focused window:
+/// // started at the application, it would also walk the whole menu bar.
+/// const field = hs.ax.findByRole(hs.ax.roles.textField, app.focusedWindow.axElement())[0];
 /// hs.ax.on(field, hs.ax.notificationTypes.valueChanged, (notification, element) => {
 ///     console.log("Field changed:", element.value);
 /// });
@@ -156,24 +157,24 @@ import AXSwift
     /// Find AX elements matching a given role
     /// - Parameters:
     ///   - role: The role name to search for (e.g. "AXButton", or hs.ax.roles.button)
-    ///   - parent: An HSAXElement to search within
+    ///   - parent: An HSAXElement to search within. Its whole subtree is walked, so an application's element includes its menu bar; start at a window to search only what it shows.
     /// - Returns: An array of matching HSAXElement objects
     /// - Example:
     /// ```js
     /// const app = hs.application.frontmost()
-    /// const buttons = hs.ax.findByRole(hs.ax.roles.button, app.axElement())
+    /// const buttons = hs.ax.findByRole(hs.ax.roles.button, app.focusedWindow.axElement())
     /// ```
     @objc func findByRole(_ role: String, _ parent: HSAXElement) -> [HSAXElement]
 
     /// Find AX elements whose title contains a given string
     /// - Parameters:
     ///   - title: The string to search for within element titles
-    ///   - parent: An HSAXElement to search within
+    ///   - parent: An HSAXElement to search within. Its whole subtree is walked, so an application's element includes its menu bar; start at a window to search only what it shows.
     /// - Returns: An array of matching HSAXElement objects
     /// - Example:
     /// ```js
     /// const app = hs.application.frontmost()
-    /// const matches = hs.ax.findByTitle("OK", app.axElement())
+    /// const matches = hs.ax.findByTitle("OK", app.focusedWindow.axElement())
     /// ```
     @objc func findByTitle(_ title: String, _ parent: HSAXElement) -> [HSAXElement]
 
