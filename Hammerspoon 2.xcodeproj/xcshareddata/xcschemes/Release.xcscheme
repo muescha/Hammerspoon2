@@ -6,6 +6,25 @@
       parallelizeBuildables = "YES"
       buildImplicitDependencies = "YES"
       buildArchitectures = "Automatic">
+      <PreActions>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "SwiftLintPlugin Output dir workaround"
+               scriptText = "# Creates the Output dirs that lukepistrol/SwiftLintPlugin forgets to create.&#10;# Without it Xcode 27 reports &quot;Running SwiftLint for CodeEditTextView/CodeEditSourceEditor&quot; as failed.&#10;# Details: scripts/swiftlintplugin-output-dir-workaround.sh&#10;&quot;$SRCROOT/scripts/swiftlintplugin-output-dir-workaround.sh&quot;&#10;"
+               shellToInvoke = "/bin/bash">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "4F5641822E8333830099EB4C"
+                     BuildableName = "Hammerspoon 2.app"
+                     BlueprintName = "Hammerspoon 2"
+                     ReferencedContainer = "container:Hammerspoon 2.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PreActions>
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"
