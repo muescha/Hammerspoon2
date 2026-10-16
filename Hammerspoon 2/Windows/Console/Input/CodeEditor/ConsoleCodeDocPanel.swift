@@ -60,20 +60,27 @@ final class ConsoleCodeDocPanel {
         editorFrame: NSRect,
         parent: NSWindow
     ) {
-        let size = setContent(Self.docText(signature: signature, documentation: documentation))
-        // Takes the scroll wheel; clicks would go to a window that must not become key.
-        panel?.ignoresMouseEvents = false
+        let text = Self.docText(signature: signature, documentation: documentation)
         let screen = (suggestionWindow.screen ?? parent.screen)?.visibleFrame ?? .infinite
 
         var origin: NSPoint
+        let size: NSSize
         switch placement {
         case .besideList:
+            // Always right of the list: with too little room there the panel gets narrower
+            // rather than moving left (where, clamped to the screen, it ended up over the list).
+            // Only when even the narrowest panel doesn't fit does it go left of the list.
             let list = suggestionWindow.frame
-            origin = NSPoint(x: list.maxX + Self.gap, y: list.maxY - size.height)
-            if origin.x + size.width > screen.maxX {
-                origin.x = list.minX - Self.gap - size.width
+            let roomRight = screen.maxX - (list.maxX + Self.gap)
+            if roomRight >= Self.widthRange.lowerBound || roomRight >= list.minX - Self.gap - screen.minX {
+                size = setContent(text, maxWidth: roomRight)
+                origin = NSPoint(x: list.maxX + Self.gap, y: list.maxY - size.height)
+            } else {
+                size = setContent(text, maxWidth: list.minX - Self.gap - screen.minX)
+                origin = NSPoint(x: list.minX - Self.gap - size.width, y: list.maxY - size.height)
             }
         case .aboveInput:
+            size = setContent(text)
             origin = NSPoint(x: editorFrame.minX, y: editorFrame.maxY + Self.gap)
             if suggestionWindow.frame.minY >= editorFrame.maxY - 1 {
                 // The list opened above the input (no room below): put the docs below instead.
@@ -83,6 +90,8 @@ final class ConsoleCodeDocPanel {
             hide()
             return
         }
+        // Takes the scroll wheel; clicks would go to a window that must not become key.
+        panel?.ignoresMouseEvents = false
         present(at: origin, size: size, screen: screen, level: suggestionWindow.level, parent: parent)
     }
 
@@ -106,20 +115,25 @@ final class ConsoleCodeDocPanel {
         panel.orderOut(nil)
     }
 
-    /// Puts `text` into the text view, scrolled to the top, and returns the panel size it needs.
-    private func setContent(_ text: NSAttributedString) -> NSSize {
+    /// Puts `text` into the text view, scrolled to the top, and returns the panel size it needs:
+    /// the chosen width, but no wider than `maxWidth` (and never below the narrowest width).
+    private func setContent(_ text: NSAttributedString, maxWidth: CGFloat = .greatestFiniteMagnitude) -> NSSize {
         if panel == nil { makePanel() }
-        if let shownText, shownText.isEqual(to: text) { return shownSize }
+        let panelWidth = max(min(width, maxWidth), Self.widthRange.lowerBound)
+        if let shownText, shownText.isEqual(to: text) {
+            if shownSize.width != panelWidth { shownSize = measuredSize(width: panelWidth) }
+            return shownSize
+        }
         textView.textStorage?.setAttributedString(text)
         textView.resetCopied()
         textView.scroll(.zero)
         shownText = text
-        shownSize = measuredSize()
+        shownSize = measuredSize(width: panelWidth)
         return shownSize
     }
 
-    /// The panel size the text needs at the current width, at most `maxHeight` high.
-    private func measuredSize() -> NSSize {
+    /// The panel size the text needs at `width`, at most `maxHeight` high.
+    private func measuredSize(width: CGFloat) -> NSSize {
         textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
         var textHeight: CGFloat = 0
         if let layoutManager = textView.layoutManager, let container = textView.textContainer {
@@ -136,7 +150,7 @@ final class ConsoleCodeDocPanel {
         let newWidth = min(max(frame.width + (leftEdge ? -delta : delta), Self.widthRange.lowerBound), Self.widthRange.upperBound)
         guard newWidth != width else { return }
         width = newWidth
-        shownSize = measuredSize()
+        shownSize = measuredSize(width: newWidth)
         let x = leftEdge ? frame.maxX - newWidth : frame.minX
         panel.setFrame(NSRect(x: x, y: frame.maxY - shownSize.height, width: newWidth, height: shownSize.height), display: true)
         scrollView.frame = background.bounds
