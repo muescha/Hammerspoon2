@@ -234,10 +234,17 @@ import AXSwift
     init(element: UIElement) {
         self.element = element
         super.init()
+        AKGarbage("init of HSAXElement: \(self.garbageLabel)")
     }
 
     isolated deinit {
-        AKGarbage("deinit of HSAXElement: \(self.role ?? "unknown")")
+        AKGarbage("deinit of HSAXElement: \(self.garbageLabel)")
+    }
+
+    /// What the `AKGarbage` lines call this element. Icon buttons and the like carry their label
+    /// in the description rather than the title, so both are shown.
+    private var garbageLabel: String {
+        "\(role ?? "unknown") title=\(title ?? "unknown") description=\(elementDescription ?? "unknown")"
     }
 
     // MARK: - Basic Properties
