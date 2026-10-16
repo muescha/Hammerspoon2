@@ -34,15 +34,16 @@ final class HammerspoonLog: Sendable {
     /// don't have to pay for filtering `entries(minimumLevel:)` on every single log call.
     private(set) var latestSequence: UInt64 = 0
 
+    /// - Parameter highlights: Colors in `msg`; `nil` finds them for Input lines and results.
     func log(_ level: HammerspoonLogType, _ msg: String, origin: ObjectIdentifier? = nil, source: String? = nil,
-             isResult: Bool = false, echoesToOrigin: Bool = true) {
+             isResult: Bool = false, echoesToOrigin: Bool = true, highlights: [HammerspoonCodeSpan]? = nil) {
         sequenceCounter += 1
         latestSequence = sequenceCounter
 
         let entry = HammerspoonLogEntry(
             sequence: sequenceCounter, logType: level, msg: msg, origin: origin, isResult: isResult, source: source,
-            highlights: level == .input ? ConsoleSignatureHighlighter.codeSpans(msg)
-                : isResult ? ConsoleSignatureHighlighter.resultSpans(msg) : [],
+            highlights: highlights ?? (level == .input ? ConsoleSignatureHighlighter.codeSpans(msg)
+                : isResult ? ConsoleSignatureHighlighter.resultSpans(msg) : []),
             echoesToOrigin: echoesToOrigin
         )
         log.append(entry)

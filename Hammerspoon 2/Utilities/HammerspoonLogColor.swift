@@ -16,4 +16,5 @@ nonisolated enum HammerspoonLogColor {
     case javaScript
     case input
     case autocomplete
+    case help
 }

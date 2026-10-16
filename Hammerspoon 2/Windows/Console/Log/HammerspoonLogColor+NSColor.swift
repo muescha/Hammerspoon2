@@ -16,6 +16,7 @@ extension HammerspoonLogColor {
         case .javaScript:   return .systemGreen
         case .input:        return .systemPurple
         case .autocomplete: return .systemTeal
+        case .help:         return .systemIndigo
         }
     }
 }

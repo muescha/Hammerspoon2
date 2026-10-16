@@ -28,7 +28,7 @@ nonisolated struct HammerspoonLogLine {
     /// - Parameters:
     ///   - source: Who typed an Input line: the name of an `hs2` session, `nil` for the Console.
     ///   - isResult: The message is the result of evaluated code, not `console.log()` output.
-    ///   - highlights: Syntax colors in `message`, for Input lines and results.
+    ///   - highlights: Syntax colors in `message`, for Input lines, results and documentation.
     init(level: HammerspoonLogType,
          message: String,
          date: Date,
@@ -49,7 +49,7 @@ nonisolated struct HammerspoonLogLine {
         if level == .input {
             segments.append(Segment(text: "  " + Self.prompt(for: source), color: .muted, isBold: false))
             segments.append(Segment(text: message, color: nil, isBold: false, highlights: highlights))
-        } else if isResult {
+        } else if isResult || level == .help {
             segments.append(Segment(text: "  ", color: nil, isBold: false))
             segments.append(Segment(text: message, color: nil, isBold: false, highlights: highlights))
         } else {

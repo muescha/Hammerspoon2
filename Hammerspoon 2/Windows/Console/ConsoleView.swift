@@ -284,7 +284,7 @@ struct ConsoleView: View {
         .toolbar(id: "console-toolbar") {
             ToolbarItem(id: "consoleLogLevelMinimum") {
                 Picker("Minimum log level", selection: $consoleLogLevelMinimum) {
-                    ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete }){ item in
+                    ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete && $0 != .help }){ item in
                         Text(item.displayName)
                     }
                 }

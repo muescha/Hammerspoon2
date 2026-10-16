@@ -16,4 +16,6 @@ nonisolated enum HammerspoonCodeColor: String {
     case string
     case type
     case typeAlternate
+    /// Not code: a heading or **bold** text in documentation, shown bold in the default color.
+    case heading
 }

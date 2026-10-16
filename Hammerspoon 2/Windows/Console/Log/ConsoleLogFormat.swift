@@ -30,8 +30,11 @@ struct ConsoleLogFormat: Equatable {
             ])
             // Code is colored like the editor and the docs' code examples
             for span in segment.highlights where span.location >= 0 && span.location + span.length <= text.length {
-                text.addAttribute(.foregroundColor, value: span.color.nsColor,
-                                  range: NSRange(location: span.location, length: span.length))
+                let range = NSRange(location: span.location, length: span.length)
+                text.addAttribute(.foregroundColor, value: span.color.nsColor, range: range)
+                if span.color == .heading {
+                    text.addAttribute(.font, value: bold, range: range)
+                }
             }
             result.append(text)
         }

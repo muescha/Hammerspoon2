@@ -16,6 +16,7 @@ extension HammerspoonCodeColor {
         case .string:        return .systemRed
         case .type:          return .consoleType
         case .typeAlternate: return .systemBrown
+        case .heading:       return .labelColor
         }
     }
 }

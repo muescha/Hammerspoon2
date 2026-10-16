@@ -26,6 +26,7 @@ extension HammerspoonLogColor {
         case .javaScript:   return .green
         case .input:        return .fuchsia
         case .autocomplete: return .teal
+        case .help:         return .purple
         }
     }
 }
@@ -41,6 +42,7 @@ extension HammerspoonCodeColor {
         case .string:        return .red
         case .type:          return .aqua
         case .typeAlternate: return .olive
+        case .heading:       return .default
         }
     }
 }
@@ -65,7 +67,8 @@ extension HammerspoonLogLine {
         where span.location >= position && span.location + span.length <= utf16.count {
             result += String(decoding: utf16[position..<span.location], as: UTF16.self)
             let code = String(decoding: utf16[span.location..<(span.location + span.length)], as: UTF16.self)
-            result += TextProperties(span.color.textColor, nil).apply(to: code)
+            let properties = span.color == .heading ? TextProperties(nil, nil, .bold) : TextProperties(span.color.textColor, nil)
+            result += properties.apply(to: code)
             position = span.location + span.length
         }
         return result + String(decoding: utf16[position...], as: UTF16.self)

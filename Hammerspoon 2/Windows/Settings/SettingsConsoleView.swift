@@ -35,7 +35,7 @@ struct SettingsConsoleView: View {
                         Text("Minimum log level:")
                             .gridColumnAlignment(.trailing)
                         Picker("", selection: $consoleLogLevelMinimum) {
-                            ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete }){ item in
+                            ForEach(HammerspoonLogType.allCases.filter { $0 != .autocomplete && $0 != .help }){ item in
                                 Text(item.displayName)
                             }
                         }

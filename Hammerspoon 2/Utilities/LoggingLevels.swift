@@ -26,6 +26,9 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
     case input = 55
     /// The candidates of the Console's TextField input completion.
     case autocomplete = 60
+    /// Documentation the user asked for (`hs.docs.help()`, `?name` in the Console or `hs2`).
+    /// Above every other level, so every filter shows it.
+    case help = 70
 
     var id: Self { self }
 
@@ -40,6 +43,7 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
         case .javaScript:   return "javascript"
         case .input:        return "input"
         case .autocomplete: return "autocomplete"
+        case .help:         return "help"
         }
     }
 
@@ -54,6 +58,7 @@ enum HammerspoonLogType: Int, CaseIterable, Identifiable {
         case .javaScript:   return "JavaScript"
         case .input:        return "Input"
         case .autocomplete: return "Autocomplete"
+        case .help:         return "Help"
         }
     }
 
@@ -82,6 +87,7 @@ extension HammerspoonLogType {
         case .javaScript:   return "JS     "
         case .input:        return "INPUT  "
         case .autocomplete: return "SUGGEST"
+        case .help:         return "HELP   "
         }
     }
 
@@ -98,6 +104,7 @@ extension HammerspoonLogType {
         case .javaScript:      return .javaScript
         case .input:           return .input
         case .autocomplete:    return .autocomplete
+        case .help:            return .help
         }
     }
 
@@ -105,7 +112,7 @@ extension HammerspoonLogType {
     nonisolated var colorsMessage: Bool {
         switch self {
         case .garbage, .warning, .error, .autocomplete: return true
-        case .debug, .info, .javaScript, .input:        return false
+        case .debug, .info, .javaScript, .input, .help: return false
         }
     }
 }
