@@ -242,9 +242,14 @@ import AXSwift
     }
 
     /// What the `AKGarbage` lines call this element. Icon buttons and the like carry their label
-    /// in the description rather than the title, so both are shown.
+    /// in the description rather than the title, so both are shown; the subrole tells apart
+    /// elements that have neither, such as a window's close button (`AXButton/AXCloseButton`).
+    /// Missing or empty title and description are left out.
     private var garbageLabel: String {
-        "\(role ?? "unknown") title=\(title ?? "unknown") description=\(elementDescription ?? "unknown")"
+        let kind = [role ?? "unknown", subrole].compactMap { $0 }.joined(separator: "/")
+        let fields = [("title", title), ("description", elementDescription)]
+            .compactMap { name, value in value.flatMap { $0.isEmpty ? nil : "\(name)=\($0)" } }
+        return ([kind] + fields).joined(separator: " ")
     }
 
     // MARK: - Basic Properties
