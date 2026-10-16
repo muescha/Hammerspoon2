@@ -5,8 +5,9 @@
 
 import Foundation
 
-/// The code evaluated without errors in the Console since the JS context was created, so the
-/// engines know variables from earlier Console lines (`const win = …`, then `w` → `win`).
+/// The code evaluated without errors in the Console and in `hs2` sessions (via `hs.ipc`) since the
+/// JS context was created, so the engines know variables from earlier lines (`const win = …`,
+/// then `w` → `win`). One session for all of them, since their code runs in the same JS context.
 ///
 /// - The TypeScript engine gets the code as a file next to the input, so it also knows their
 ///   types (`win.` → the members of `HSWindow`).

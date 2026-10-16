@@ -209,6 +209,23 @@ private actor HSIPCClient {
         }
     }
 
+    // Ask the Console's completion engine about the text before the cursor; no candidates on an
+    // XPC error. `isExplicit`: the user pressed Tab, rather than the menu opening by itself.
+    func complete(input: String, isExplicit: Bool) async -> HSIPCCompletionReply {
+        await withCheckedContinuation { (continuation: CheckedContinuation<HSIPCCompletionReply, Never>) in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume(returning: .empty)
+            } as? HSIPCServerProtocol
+            guard let proxy else {
+                continuation.resume(returning: .empty)
+                return
+            }
+            proxy.complete(input: input, isExplicit: isExplicit) { json in
+                continuation.resume(returning: HSIPCCompletionReply(json: json) ?? .empty)
+            }
+        }
+    }
+
     // Send goodbye, so Hammerspoon 2 sends the log entries still due, then close the connection.
     // Waits at most a second for the reply, e.g. while the app is busy running JavaScript.
     func disconnect() async {
@@ -344,19 +361,48 @@ private let recentLineCount: Int = {
 
 // MARK: - Completion helpers
 
-// Remembers the live JS lookups of the line being edited: the menu that opens on `.` asks again
-// on every key typed into it. Cleared for each new line, as the objects may have changed by then.
-private nonisolated final class EvalCache: Sendable {
-    private let entries = Mutex<[String: String]>([:])
+// Remembers the app's answers for the line being edited: the hint and the menu ask about the same
+// text, and the menu asks again on every key typed into it. Cleared for each new line, as the
+// objects and the session may have changed by then.
+private nonisolated final class CompletionCache: Sendable {
+    private let entries = Mutex<[String: HSIPCCompletionReply]>([:])
 
-    func value(for code: String, evaluate: (String) -> String?) -> String? {
-        if let cached = entries.withLock({ $0[code] }) { return cached }
-        let value = evaluate(code)
-        if let value { entries.withLock { $0[code] = value } }
-        return value
+    func reply(for input: String, isExplicit: Bool,
+               complete: (String, Bool) -> HSIPCCompletionReply?) -> HSIPCCompletionReply? {
+        let key = (isExplicit ? "tab:" : "auto:") + input
+        if let cached = entries.withLock({ $0[key] }) { return cached }
+        let reply = complete(input, isExplicit)
+        if let reply { entries.withLock { $0[key] = reply } }
+        return reply
     }
 
     func removeAll() { entries.withLock { $0.removeAll() } }
+}
+
+extension HSIPCCompletionReply {
+    /// The menu's entries; each one's text is the whole line after choosing it.
+    nonisolated var lineCompletions: [LineCompletion] {
+        candidates.map { LineCompletion(text: base + $0.insertion, label: $0.name, detail: $0.detail) }
+    }
+}
+
+extension HSIPCCompletionReply.Candidate {
+    /// What gets inserted: methods stop after `(` so the arguments can be typed right away,
+    /// instead of the parameter names the engine puts there (`find(hint)` → `find(`).
+    nonisolated var insertion: String {
+        guard let open = completion.firstIndex(of: "(") else { return completion }
+        return String(completion[...open])
+    }
+
+    /// Shown dimmed next to the name: a method's parameters and return type from its signature
+    /// (`(allWindows?: boolean): void`, `<S extends HSScreen>(predicate: …): this is S[]`),
+    /// otherwise the type.
+    nonisolated var detail: String? {
+        if let signature, let call = signature.firstMatch(of: try! Regex("\\b\(NSRegularExpression.escapedPattern(for: name))(?=[(<])")) {
+            return String(signature[call.range.upperBound...])
+        }
+        return type
+    }
 }
 
 // Passes a result from a Task.detached back to a DispatchSemaphore caller.
@@ -400,10 +446,6 @@ if isInteractive {
 
 private let client = HSIPCClient()
 
-// Parse api.json concurrently with the XPC connection so completions are ready
-// by the time the first prompt appears.
-async let completionLoad = loadCompletions()
-
 // Without a prompt, recent and live log lines go to stderr from the start
 unsafe LogOutput.shared.isPiped = !isInteractive
 
@@ -421,14 +463,12 @@ do {
 // Scripts get only their results, e.g. for `$(echo "1+1" | hs2)`
 if isInteractive { print(TextProperties(.blue, nil).apply(to: HelloSession.greeting(for: helloReply))) }
 
-let completionTable = await completionLoad
-
 // REPL loop — LineReader provides readline-style editing and history when stdin is a
 // terminal. For piped input or --no-prompt mode, fall back to plain readLine().
 private let lineReader = isInteractive ? LineReader() : nil
 unsafe LogOutput.shared.lineReader = lineReader
 
-private let evalCache = EvalCache()
+private let completionCache = CompletionCache()
 
 /// Piped input and --no-prompt: collects lines until they form complete JavaScript.
 private let pipedInput = lineReader == nil ? PipedInputBuffer() : nil
@@ -450,38 +490,42 @@ private func evaluateAndPrint(_ code: String) async {
     }
 }
 
-if let lr = lineReader, let table = completionTable {
-    // Synchronous IPC round-trip for live JS reflection (completion menu only).
+if let lr = lineReader {
+    // Completion comes from the app's engine (Settings → Experimental → Completion engine), the
+    // same as the Console's, through a synchronous IPC round-trip: LineReader's callbacks
+    // aren't async.
     //
-    // Task.detached dispatches the eval on the cooperative pool while DispatchSemaphore
+    // Task.detached dispatches the request on the cooperative pool while DispatchSemaphore
     // holds the main OS thread. HSIPCClient is a plain actor (not @MainActor), so its
     // continuations resolve on the cooperative pool — the blocked main thread doesn't
-    // create a deadlock. Timeout: 1 s — the first use of a module loads it in Hammerspoon 2,
-    // which can take longer than the XPC round-trip itself.
-    let syncEval: @Sendable (String) -> String? = { [client] code in
+    // create a deadlock. Timeout: 1 s — TypeScript's first answer takes ~650 ms (the app
+    // prepares it when the session connects), and a module's first use loads it in the app.
+    // `nil` on timeout, so that isn't cached as "nothing to complete".
+    let syncComplete: @Sendable (String, Bool) -> HSIPCCompletionReply? = { [client] input, isExplicit in
         let sem = DispatchSemaphore(value: 0)
-        let box = ResultBox<String>()
+        let box = ResultBox<HSIPCCompletionReply>()
         Task.detached {
-            let (r, isError) = await client.eval(code: code, id: HSIPCRequestID.background)
-            if !isError, let r { unsafe box.value = r }
+            unsafe box.value = await client.complete(input: input, isExplicit: isExplicit)
             sem.signal()
         }
-        _ = sem.wait(timeout: .now() + 1)
+        guard sem.wait(timeout: .now() + 1) == .success else { return nil }
         return unsafe box.value
+    }
+    let completions: @Sendable (String, Bool) -> [LineCompletion] = { [completionCache] input, isExplicit in
+        completionCache.reply(for: input, isExplicit: isExplicit, complete: syncComplete)?.lineCompletions ?? []
     }
 
     // Like the Console: typing `.`, or choosing a module, opens the menu for the members by itself
     lr.completionMenuTriggers = ["."]
-    let cachedEval: @Sendable (String) -> String? = { [evalCache] code in evalCache.value(for: code, evaluate: syncEval) }
-    lr.setCompletionMenuCallback { buffer in
-        table.complete(input: buffer, ipcEval: cachedEval).map {
-            LineCompletion(text: $0.text, label: $0.label, detail: $0.detail)
-        }
+    lr.setCompletionMenuCallback { buffer, trigger in
+        completions(buffer, trigger == .tab)
     }
-    // Hints fire on every keypress — use api.json only to keep latency near zero.
+    // Hints fire on every keypress. The app offers nothing by itself behind `)`, a space or in a
+    // number, so there is no hint where every name would match.
     lr.setHintsCallback { buffer in
-        // Before anything is typed every name matches; hinting the first one would be noise
-        guard !CompletionTable.hasNoToken(buffer), let first = table.complete(input: buffer).first else { return nil }
+        guard let first = completions(buffer, false).first(where: { $0.text.count > buffer.count && $0.text.hasPrefix(buffer) }) else {
+            return nil
+        }
         return (String(first.text.dropFirst(buffer.count)), TextProperties(.grey, nil))
     }
 }
@@ -504,7 +548,7 @@ while true {
         rawLine = readLine(strippingNewline: true)
     }
 
-    evalCache.removeAll()
+    completionCache.removeAll()
 
     guard let line = rawLine else {
         // Piped code that never became complete is still sent, so the app reports its error

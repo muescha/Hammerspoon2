@@ -104,6 +104,18 @@ extension ConsoleCompletionResult {
         stem(of: text).first?.isNumber == true || integerBeforeDot(in: text) != nil
     }
 
+    /// Whether completion may start by itself for `text` (the list opening while typing, `hs2`'s
+    /// menu on `.` and its hints): while a name is being typed, or right after a dot — not
+    /// behind `)`, a space or other punctuation, where everything would be offered (e.g. all
+    /// globals after `hs.application.frontmost()`), and not in a number (see `isInNumber(_:)`;
+    /// `1.` usually goes on as `1.5`). Asked for explicitly (Esc, ⌃Space, Tab), it still
+    /// completes anywhere but in a number's digits; after `1.` with the number's members (see
+    /// `wrappingIntegerBeforeDot(_:)`).
+    static func completesByItself(_ text: String) -> Bool {
+        guard !isInNumber(text) else { return false }
+        return !stem(of: text).isEmpty || text.hasSuffix(".")
+    }
+
     /// The integer whose dot the stem follows, where that dot is its decimal point (`1` in `1.`,
     /// `12` in `x = 12.to`); `nil` for any other dot (`1.2.`, `0x1F.`, `10n.`, `hs.`). Wrapped in
     /// parentheses (`(1).`), the dot reaches the number's members.

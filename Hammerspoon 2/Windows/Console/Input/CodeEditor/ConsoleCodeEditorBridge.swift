@@ -131,15 +131,12 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         }
     }
 
-    /// Whether the list may open by itself for `input`: while a name is being typed, or right
-    /// after a dot — not behind `)`, a space or other punctuation, where everything would be
-    /// offered (e.g. all globals after `hs.application.frontmost()`), and not in a number (see
-    /// `ConsoleCompletionResult.isInNumber(_:)`; `1.` usually goes on as `1.5`). Esc, ⌃Space and
-    /// Tab still open it anywhere but in a number's digits; after `1.` with the number's members
-    /// (see `completionInput(for:)`).
+    /// Whether the list may open by itself for `input` (see
+    /// `ConsoleCompletionResult.completesByItself(_:)`). Esc, ⌃Space and Tab still open it
+    /// anywhere but in a number's digits; after `1.` with the number's members (see
+    /// `completionInput(for:)`).
     private static func opensByItself(for input: String) -> Bool {
-        guard !ConsoleCompletionResult.isInNumber(input) else { return false }
-        return !ConsoleCompletionResult.stem(of: input).isEmpty || input.hasSuffix(".")
+        ConsoleCompletionResult.completesByItself(input)
     }
 
     /// What the engines are asked and lists are narrowed for, given the text before the cursor:

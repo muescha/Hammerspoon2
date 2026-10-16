@@ -132,6 +132,8 @@ final class HSIPCServer: NSObject {
         connections[connectionID]?.minLogLevel = minLogLevel
         connections[connectionID]?.name = name
         connections[connectionID]?.receivesOwnLines = receivesOwnLines
+        // An interactive session completes as it types; TypeScript needs ~650 ms for its first answer
+        if receivesOwnLines { SettingsManager.shared.consoleCompletionSource.prewarm() }
         guard let entry = connections[connectionID] else { return }
         sendRecentEntries(recentLineCount, to: entry)
         // The session greets itself from the hello reply, so this line goes only to the others
@@ -332,7 +334,19 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
             }
             let (text, isError) = await JSEngine.shared.runCodeAndWait(code, origin: origin, source: name,
                                                                        echoesToOrigin: echoes, output: output)
+            // Like the Console's input: code that ran without an exception defines variables the
+            // completion should know. One session for the Console and every hs2, since their
+            // objects live in the same JS context.
+            if echoes && !isError { ConsoleSession.shared.record(code) }
             box.call(text, isError)
+        }
+    }
+
+    func complete(input: String, isExplicit: Bool, withReply reply: @escaping (String) -> Void) {
+        let box = ReplyBox(reply)
+        unsafe Task { @MainActor in
+            let engine = SettingsManager.shared.consoleCompletionSource.engine
+            box.call(await HSIPCCompletionReply.make(for: input, isExplicit: isExplicit, engine: engine).json)
         }
     }
 

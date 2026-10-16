@@ -5,25 +5,12 @@
 
 import SwiftUI
 
-/// Builds the Console's input field from the settings: picks the completion engine for
-/// `ConsoleCompletionSource` and the input view for `ConsoleInputKind`, and wires them together.
+/// Builds the Console's input field from the settings: takes the completion engine of
+/// `ConsoleCompletionSource` (`engine`) and the input view for `ConsoleInputKind`, and wires them together.
 ///
 /// `ConsoleView` only calls `makeInput`; inputs live in `Input/<Kind>/`, engines in `Completion/<Engine>/`.
 @_documentation(visibility: private)
 enum ConsoleInputFactory {
-    static func makeCompletionProvider(for source: ConsoleCompletionSource) -> any ConsoleCompletionProviding {
-        switch source {
-        case .api:
-            return APICompletionEngine.shared
-        case .apiReflection:
-            return APIReflectionCompletionEngine.shared
-        case .typeScript:
-            return TypeScriptCompletionEngine.shared
-        case .typeScriptReflection:
-            return TypeScriptReflectionCompletionEngine.shared
-        }
-    }
-
     @ViewBuilder
     static func makeInput(
         kind: ConsoleInputKind,
@@ -33,7 +20,7 @@ enum ConsoleInputFactory {
         onHistoryUp: @escaping () -> Bool,
         onHistoryDown: @escaping () -> Bool
     ) -> some View {
-        let completion = makeCompletionProvider(for: source)
+        let completion = source.engine
         switch kind {
         case .textField:
             ConsoleTextFieldInput(

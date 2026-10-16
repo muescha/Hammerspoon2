@@ -94,6 +94,7 @@
 		4F5D2E4930462D2D005EA5EA /* Exceptions for "Hammerspoon 2" folder in "hs2" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Modules/hs.ipc/HSIPCCompletionReply.swift,
 				Utilities/HammerspoonCodeColor.swift,
 				Utilities/HammerspoonCodeSpan.swift,
 				Utilities/HammerspoonLogColor.swift,

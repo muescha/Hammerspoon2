@@ -34,6 +34,16 @@ import Foundation
     nonisolated func evaluate(id: String, code: String, format: String,
                               withReply reply: @escaping (String?, Bool) -> Void)
 
+    /// Complete the expression at the end of `input` with the Console's completion engine
+    /// (Settings → Experimental → Completion engine).
+    ///
+    /// - Parameter input: The text before the cursor.
+    /// - Parameter isExplicit: The user asked (Tab). `false` when the menu opens by itself or for
+    ///   a hint: then nothing is offered behind `)`, a space or in a number, like in the Console.
+    /// - Parameter reply: Called with an `HSIPCCompletionReply` as JSON; no candidates when there
+    ///   is nothing to complete.
+    nonisolated func complete(input: String, isExplicit: Bool, withReply reply: @escaping (String) -> Void)
+
     /// End the session before closing the connection, so the app doesn't take it as lost.
     ///
     /// - Parameter reply: Called once the log entries due to the session are sent; they
@@ -64,7 +74,7 @@ enum HSIPCResultFormat {
 
 /// Request ids for `HSIPCServerProtocol.evaluate(id:code:format:withReply:)` with a meaning.
 enum HSIPCRequestID {
-    /// An evaluation the user didn't type (e.g. `hs2`'s completion): logged, but not sent back
-    /// to the session as its own lines.
+    /// An evaluation the user didn't type: logged, but not sent back to the session as its own
+    /// lines, and not recorded for the completion's session.
     nonisolated static let background = "background"
 }

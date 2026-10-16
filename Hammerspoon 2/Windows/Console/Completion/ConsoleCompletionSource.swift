@@ -50,4 +50,30 @@ enum ConsoleCompletionSource: String, CaseIterable, Identifiable {
             return true
         }
     }
+
+    /// The engine behind this source, shared by the Console's inputs and `hs2` (via `hs.ipc`).
+    var engine: any ConsoleCompletionProviding {
+        switch self {
+        case .api:
+            return APICompletionEngine.shared
+        case .apiReflection:
+            return APIReflectionCompletionEngine.shared
+        case .typeScript:
+            return TypeScriptCompletionEngine.shared
+        case .typeScriptReflection:
+            return TypeScriptReflectionCompletionEngine.shared
+        }
+    }
+
+    /// Gets the engine ready for its first request, e.g. when an `hs2` session connects. Costs
+    /// nothing if the Console already did: TypeScript builds its program once, when
+    /// `TypeScriptCompletionEngine.shared` is created; api.json is loaded at app launch.
+    func prewarm() {
+        switch self {
+        case .api, .apiReflection:
+            break
+        case .typeScript, .typeScriptReflection:
+            _ = TypeScriptCompletionEngine.shared
+        }
+    }
 }

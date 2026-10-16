@@ -15,6 +15,7 @@ import Foundation
                            withReply reply: @escaping (String) -> Void)
     nonisolated func evaluate(id: String, code: String, format: String,
                               withReply reply: @escaping (String?, Bool) -> Void)
+    nonisolated func complete(input: String, isExplicit: Bool, withReply reply: @escaping (String) -> Void)
     nonisolated func goodbye(withReply reply: @escaping () -> Void)
 }
 
@@ -35,7 +36,7 @@ enum HSIPCResultFormat {
 
 /// Request ids for `HSIPCServerProtocol.evaluate(id:code:format:withReply:)` with a meaning.
 enum HSIPCRequestID {
-    /// An evaluation the user didn't type (e.g. `hs2`'s completion): logged, but not sent back
-    /// to the session as its own lines.
+    /// An evaluation the user didn't type: logged, but not sent back to the session as its own
+    /// lines, and not recorded for the completion's session.
     nonisolated static let background = "background"
 }

@@ -89,20 +89,26 @@ struct SettingsExperimentalView: View {
                     GridRow(alignment: .firstTextBaseline) {
                         Text("Completion engine:")
                             .gridColumnAlignment(.trailing)
-                        Picker("Completion engine", selection: $settingsManager.consoleCompletionSource) {
-                            ForEach(ConsoleCompletionSource.allCases) { source in
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(source.displayName)
-                                    Text(source.detail)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Picker("Completion engine", selection: $settingsManager.consoleCompletionSource) {
+                                ForEach(ConsoleCompletionSource.allCases) { source in
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(source.displayName)
+                                        Text(source.detail)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.bottom, 4)
+                                    .selectionDisabled(!source.isAvailable)
                                 }
-                                .padding(.bottom, 4)
-                                .selectionDisabled(!source.isAvailable)
                             }
+                            .pickerStyle(.radioGroup)
+                            .labelsHidden()
+                            Text("Applies to the Console and to `hs2` in the terminal. The input field above is for the Console only.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .pickerStyle(.radioGroup)
-                        .labelsHidden()
                         .gridColumnAlignment(.leading)
                     }
                 }
