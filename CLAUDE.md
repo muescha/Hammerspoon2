@@ -37,7 +37,7 @@ npm run docs:coverage   # Check coverage
 npm run docs:test       # Validate docs
 ```
 
-The full pipeline command should be run after every change you make to the codebase, to ensure our docs are always synchronised with the code.
+You don't need to run the pipeline by hand after changes: the Xcode build runs it (`scripts/docs/generate-docs-if-needed.sh`, regenerates only when sources changed) and CI runs it too (`test.yml`), plus the `docs:test` checks on every PR (`docs-test.yml`).
 
 ## Architecture Overview
 
