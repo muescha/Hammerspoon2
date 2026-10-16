@@ -27,6 +27,11 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     private var lastTextLength = 0
     /// Set while the Console pushes text in (clearing, history), which must not open the list.
     private var isSyncingText = false
+    /// The text when the list was last asked for or narrowed. CodeEditSourceEditor asks by itself
+    /// only after the text changed, so a request for the same text was asked for (Esc, ⌃Space,
+    /// Tab). Its key handler runs in its own event monitor, which may get the keys before ours
+    /// and swallow them, so the keys themselves can't tell.
+    private var textAtLastRequest: String?
     /// The result behind the open suggestion window. CodeEditSourceEditor asks synchronously while
     /// the user keeps typing, but the engines are async, so the list is narrowed from this.
     private var shownResult: ConsoleCompletionResult?
@@ -128,16 +133,32 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     /// Whether the list may open by itself for `input`: while a name is being typed, or right
     /// after a dot — not behind `)`, a space or other punctuation, where everything would be
-    /// offered (e.g. all globals after `hs.application.frontmost()`). Esc, ⌃Space and Tab still
-    /// open it anywhere.
+    /// offered (e.g. all globals after `hs.application.frontmost()`), and not in a number (see
+    /// `ConsoleCompletionResult.isInNumber(_:)`; `1.` usually goes on as `1.5`). Esc, ⌃Space and
+    /// Tab still open it anywhere but in a number's digits; after `1.` with the number's members
+    /// (see `completionInput(for:)`).
     private static func opensByItself(for input: String) -> Bool {
-        !ConsoleCompletionResult.stem(of: input).isEmpty || input.hasSuffix(".")
+        guard !ConsoleCompletionResult.isInNumber(input) else { return false }
+        return !ConsoleCompletionResult.stem(of: input).isEmpty || input.hasSuffix(".")
+    }
+
+    /// What the engines are asked and lists are narrowed for, given the text before the cursor:
+    /// after an integer's decimal point as if it were wrapped (`1.to` → `(1).to`), so the list
+    /// has the number's members. The text itself is wrapped only when one of them is chosen
+    /// (see `wrapIntegerBeforeDot(in:)`).
+    private static func completionInput(for text: String) -> String {
+        ConsoleCompletionResult.wrappingIntegerBeforeDot(text)
     }
 
     /// The text before the cursor, or `nil` without an editor.
     private func textBeforeCursor() -> String? {
         guard let controller, let location = controller.cursorPositions.first?.range.location else { return nil }
         return text(before: location, in: controller.text)
+    }
+
+    /// `completionInput(for:)` of the text before the cursor, or `nil` without an editor.
+    private func completionInputBeforeCursor() -> String? {
+        textBeforeCursor().map(Self.completionInput)
     }
 
     private func suggestions(for result: ConsoleCompletionResult) -> [ConsoleCodeSuggestion] {
@@ -257,14 +278,21 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // The engine is async: by the time it answers, the user may have typed on (`h` was asked,
         // `hs.app` is there now). So after each answer, check the text again: narrow the answer
         // to it if possible, otherwise ask again for the current text (a few times at most).
-        var input = text(before: cursorPosition.range.location, in: textView.text)
+        let isExplicit = textView.text == textAtLastRequest
+        textAtLastRequest = textView.text
+        let typed = text(before: cursorPosition.range.location, in: textView.text)
+        // CodeEditSourceEditor asks after every letter or digit typed; a number has nothing to
+        // complete. Only when asked for (Esc, ⌃Space) does `1.` get the number's members.
+        guard !ConsoleCompletionResult.isInNumber(typed)
+                || (isExplicit && ConsoleCompletionResult.integerBeforeDot(in: typed) != nil) else { return nil }
+        var input = Self.completionInput(for: typed)
         var shown: (fetched: ConsoleCompletionResult, narrowed: ConsoleCompletionResult)?
         for _ in 0..<3 {
             // Fetch broadly (see `fetchInput(for:)`) and narrow locally, so the list can shrink
             // while typing and grow again while deleting (`hs.applicatio` back to `hs.app` brings
             // back `appinfo`) without closing and reopening the window.
             let fetched = await result(for: Self.fetchInput(for: input))
-            guard let current = textBeforeCursor() else { return nil }
+            guard let current = completionInputBeforeCursor() else { return nil }
             if let fetched, let narrowed = fetched.narrowed(to: current) {
                 shown = (fetched, narrowed)
                 input = current
@@ -292,9 +320,13 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // properly and, on a trigger character, request and show the list anew.
         guard isSuggestionWindowVisible else { return nil }
         // Typing while the window is open: narrow the shown result to the new stem.
-        let input = text(before: cursorPosition.range.location, in: textView.text)
+        let input = Self.completionInput(for: text(before: cursorPosition.range.location, in: textView.text))
+        // Into a number's digits (`1.` → `1.5`, or back to `1`): nothing to offer there.
+        guard !ConsoleCompletionResult.isInNumber(input) else { return nil }
         if let narrowed = shownResult?.narrowed(to: input) {
             shownInput = input
+            // Still the list that was asked for (`1.` → `1.t`), see `textAtLastRequest`.
+            textAtLastRequest = textView.text
             return suggestions(for: narrowed)
         }
         // A different expression whose answer is already cached (deleting the dot of `hs.`, its
@@ -313,9 +345,9 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             return nil
         }
         Task { @MainActor [weak self] in
-            guard let self, let current = textBeforeCursor(), current == input,
+            guard let self, let current = completionInputBeforeCursor(), current == input,
                   await result(for: Self.fetchInput(for: input))?.narrowed(to: input) != nil,
-                  textBeforeCursor() == input else { return }
+                  completionInputBeforeCursor() == input else { return }
             showSuggestions()
         }
         return nil
@@ -328,7 +360,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     func completionWindowApplyCompletion(item: CodeSuggestionEntry, textView: TextViewController, cursorPosition: CursorPosition?) {
         guard let item = item as? ConsoleCodeSuggestion,
-              let location = cursorPosition?.range.location else { return }
+              cursorPosition != nil else { return }
+        // Only a chosen member wraps `1.` as `(1).`; closing the list leaves the text as typed.
+        wrapIntegerBeforeDot(in: textView)
+        guard let location = textView.cursorPositions.first?.range.location else { return }
         insert(item.completion, replacing: stemRange(endingAt: location, in: textView.text), in: textView)
     }
 
@@ -532,7 +567,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             onSubmit()
             return true
         case 48 where modifiers.isEmpty:   // Tab: complete
-            handleTab(in: controller)
+            completeOrShowSuggestions(in: controller)
             return true
         case 126 where modifiers.isEmpty && isCursorOnFirstLine(controller) && onHistoryUp():
             // The new text arrives through the binding, see syncText(_:).
@@ -550,21 +585,43 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         }
     }
 
+    /// A member of a number chosen after the decimal point of an integer (`1.`, `1.to`): wraps
+    /// the integer in parentheses (`(1).`) before it's inserted, since `1.toFixed()` is a syntax
+    /// error but `(1).toFixed()` isn't.
+    private func wrapIntegerBeforeDot(in controller: TextViewController) {
+        guard let input = textBeforeCursor(), let integer = ConsoleCompletionResult.integerBeforeDot(in: input),
+              let location = controller.cursorPositions.first?.range.location else { return }
+        let stemLength = (ConsoleCompletionResult.stem(of: input) as NSString).length
+        let integerLength = (integer as NSString).length
+        let range = NSRange(location: location - stemLength - 1 - integerLength, length: integerLength)
+        controller.textView.replaceCharacters(in: range, with: "(\(integer))")
+        controller.setCursorPositions([CursorPosition(range: NSRange(location: location + 2, length: 0))])
+    }
+
     /// Tab: a unique match is inserted directly, several open the suggestion window.
-    private func handleTab(in controller: TextViewController) {
-        guard let input = textBeforeCursor() else { return }
+    private func completeOrShowSuggestions(in controller: TextViewController) {
+        guard let input = completionInputBeforeCursor() else { return }
+        // In a number's digits (`1.3`) there is nothing to complete.
+        guard !ConsoleCompletionResult.isInNumber(input) else {
+            NSSound.beep()
+            return
+        }
         Task { @MainActor [weak self, weak controller] in
             guard let self, let controller else { return }
             let result = await result(for: Self.fetchInput(for: input))?.narrowed(to: input)
             // The engine may take a moment; drop the result if the user kept typing.
-            guard textBeforeCursor() == input, let location = controller.cursorPositions.first?.range.location else { return }
+            guard completionInputBeforeCursor() == input else { return }
             guard let result else {
                 NSSound.beep()
                 return
             }
             if result.isUnique {
+                wrapIntegerBeforeDot(in: controller)
+                guard let location = controller.cursorPositions.first?.range.location else { return }
                 insert(result.candidates[0].completion, replacing: stemRange(endingAt: location, in: controller.text), in: controller)
             } else {
+                // Asked for: the request that follows counts as such (see `textAtLastRequest`).
+                textAtLastRequest = controller.text
                 showSuggestions()
             }
         }

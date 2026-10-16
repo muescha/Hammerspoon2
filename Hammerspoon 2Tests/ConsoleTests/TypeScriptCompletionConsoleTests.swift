@@ -236,6 +236,12 @@ struct TypeScriptCompletionConsoleTests {
             #expect(await names(for: "[1, 2].ma").contains("map"))
         }
 
+        @Test("completes a number's members after a wrapped integer or a decimal number",
+              arguments: ["(1).", "1.2."])
+        func testNumberMembers(input: String) async {
+            #expect(await names(for: input).contains("toFixed"))
+        }
+
         @Test("offers nothing for an unknown type instead of guessing names from the text")
         func testUnknownType() async {
             #expect(await names(for: "hs.noSuchModule.").isEmpty)

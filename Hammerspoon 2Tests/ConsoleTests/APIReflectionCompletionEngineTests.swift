@@ -43,6 +43,36 @@ struct ResultTests {
         #expect(ConsoleCompletionResult.ranked(candidates, for: "").map(\.name) == names)
     }
 
+    // MARK: isInNumber, integerBeforeDot
+
+    @Test("isInNumber is true in a number's digits and after an integer's decimal point",
+          arguments: ["1", "1 + 2", "var a = 1 + 23", "1.5", "0x1F", "f(3", "1.", "1.t", "1_000."])
+    func isInNumber(text: String) {
+        #expect(ConsoleCompletionResult.isInNumber(text))
+    }
+
+    @Test("isInNumber is false after a name, even one with digits, and after a dot that reaches members",
+          arguments: ["", "1 + ", "1 + F", "Float32", "a2", "hs.", "arr[0].", "x1.", "1.2.", "1.2.t", "0x1F.", "10n.", "(1)."])
+    func isNotInNumber(text: String) {
+        #expect(!ConsoleCompletionResult.isInNumber(text))
+    }
+
+    @Test("integerBeforeDot is the integer whose decimal point the stem follows", arguments: [
+        ("1.", "1"), ("x = 12.to", "12"), ("f(1_000.", "1_000"),
+        ("1.2.", nil), ("1.3", nil), ("0x1F.", nil), ("hs.", nil), ("1", nil), ("(1).", nil),
+    ] as [(String, String?)])
+    func integerBeforeDot(text: String, expected: String?) {
+        #expect(ConsoleCompletionResult.integerBeforeDot(in: text) == expected)
+    }
+
+    @Test("wrappingIntegerBeforeDot wraps only an integer before its decimal point", arguments: [
+        ("1.", "(1)."), ("x = 12.to", "x = (12).to"),
+        ("1.3", "1.3"), ("1.2.", "1.2."), ("hs.app", "hs.app"), ("(1).", "(1)."),
+    ])
+    func wrappingIntegerBeforeDot(text: String, expected: String) {
+        #expect(ConsoleCompletionResult.wrappingIntegerBeforeDot(text) == expected)
+    }
+
     @Test("longestCommonPrefix ignores names that only contain the stem")
     func lcpIgnoresContainedMatches() {
         let result = ConsoleCompletionResult.make(stem: "win", candidates: [("windows", "windows"), ("windowFor", "windowFor"), ("focusedWindow", "focusedWindow")])

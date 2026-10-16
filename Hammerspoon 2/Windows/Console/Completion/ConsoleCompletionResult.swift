@@ -95,6 +95,40 @@ extension ConsoleCompletionResult {
         String(text.reversed().prefix(while: { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" }).reversed())
     }
 
+    /// Whether the end of `text` is in a number, where there is no name to complete: in its digits
+    /// (`1 + 2`, `1.5` — a JS name can't start with a digit, and the stem `2` would offer
+    /// `Float32Array` and the like, which contain it), or after the decimal point of an integer
+    /// (`1.`, `1.to`, see `integerBeforeDot(in:)`). After `1.2.` or `0x1F.` the dot can only reach
+    /// members, so that is not in a number.
+    static func isInNumber(_ text: String) -> Bool {
+        stem(of: text).first?.isNumber == true || integerBeforeDot(in: text) != nil
+    }
+
+    /// The integer whose dot the stem follows, where that dot is its decimal point (`1` in `1.`,
+    /// `12` in `x = 12.to`); `nil` for any other dot (`1.2.`, `0x1F.`, `10n.`, `hs.`). Wrapped in
+    /// parentheses (`(1).`), the dot reaches the number's members.
+    static func integerBeforeDot(in text: String) -> String? {
+        let stem = stem(of: text)
+        // `1.3`: the `3` is a decimal digit, not a member name.
+        guard stem.first?.isNumber != true else { return nil }
+        let beforeStem = text.dropLast(stem.count)
+        guard beforeStem.hasSuffix(".") else { return nil }
+        let literal = String(beforeStem.dropLast().reversed()
+            .prefix(while: { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" || $0 == "." })
+            .reversed())
+        guard literal.first?.isNumber == true, literal.allSatisfy({ $0.isNumber || $0 == "_" }) else { return nil }
+        return literal
+    }
+
+    /// `text` with the integer before its decimal point wrapped (`1.to` → `(1).to`, see
+    /// `integerBeforeDot(in:)`), which is what to ask an engine for that number's members;
+    /// otherwise `text` itself.
+    static func wrappingIntegerBeforeDot(_ text: String) -> String {
+        guard let integer = integerBeforeDot(in: text) else { return text }
+        let stemCount = stem(of: text).count
+        return text.dropLast(stemCount + 1 + integer.count) + "(" + integer + ")." + text.suffix(stemCount)
+    }
+
     /// This result narrowed to candidates matching `stem` (see `ranked(_:for:)`), for
     /// refiltering while the user keeps typing without asking the engine again. `nil` when `text`
     /// no longer continues this result (different base), the stem got shorter (deleting: the
