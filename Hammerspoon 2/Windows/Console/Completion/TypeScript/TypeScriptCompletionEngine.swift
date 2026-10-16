@@ -63,10 +63,30 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
     /// `TypeScriptLanguageService.shownDiagnosticCodes`), also against earlier Console lines:
     /// e.g. `const win` a second time, which JavaScriptCore would reject on Return.
     /// A `?name` line asks for documentation and isn't code, so it has none.
+    ///
+    /// A property TypeScript doesn't know (2339) on an object that exists at runtime is checked
+    /// there (`ReflectionCompletionEngine.hasMember(_:of:)`), since methods may be attached at
+    /// runtime: no diagnostic when the object has it, an error when it doesn't. Only for a chain
+    /// of names (`win.fooBar`): an object from a call would have to be created by running code,
+    /// so `hs.application.frontmost().fooBar` stays a warning.
     func diagnostics(in text: String) async -> [TypeScriptDiagnostic] {
         guard JSEngine.helpIdentifier(in: text) == nil else { return [] }
         await syncSession()
-        return await TypeScriptLanguageService.shared.diagnostics(in: text, includingUnknownNames: knowsRuntimeGlobals)
+        let issues = await TypeScriptLanguageService.shared.diagnostics(in: text, includingUnknownNames: knowsRuntimeGlobals)
+        return issues.compactMap { issue in
+            guard issue.code == 2339, !issue.isCertain, let receiver = issue.receiver else { return issue }
+            let name = (text as NSString).substring(with: NSRange(location: issue.location, length: issue.length))
+            switch ReflectionCompletionEngine.shared.hasMember(name, of: receiver) {
+            case true?:
+                return nil
+            case false?:
+                var missing = issue
+                missing.isCertain = true
+                return missing
+            case nil:
+                return issue
+            }
+        }
     }
 
     /// Declares globals that exist only at runtime (`var cahKey = hs.hotkey.bind(…)` in the

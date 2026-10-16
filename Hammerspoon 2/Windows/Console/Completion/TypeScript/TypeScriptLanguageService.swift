@@ -28,8 +28,17 @@ nonisolated struct TypeScriptDiagnostic: Sendable {
     let location: Int
     let length: Int
     let message: String
+    /// For 2339 (unknown property): the property is certainly missing, because the object is `hs`
+    /// or one of its modules, whose members are all declared, or the object at runtime lacks it.
+    var isCertain = false
+    /// For 2339: the property chain before the dot (`win`, `config.keys`), when it can be checked
+    /// at runtime without running code: no calls, and not declared in the checked text itself.
+    var receiver: String? = nil
 
-    var isWarning: Bool { TypeScriptLanguageService.warningDiagnosticCodes.contains(code) }
+    var isWarning: Bool {
+        if code == 2339 { return !isCertain }
+        return TypeScriptLanguageService.warningDiagnosticCodes.contains(code)
+    }
 
     /// The message as the Console and `hs2` show it: a name declared again may come from a line
     /// typed earlier, in the Console or in any `hs2` session, which TypeScript can't know.
@@ -103,9 +112,11 @@ actor TypeScriptLanguageService {
     /// - 2349 "This expression is not callable"
     /// - 2345 "Argument of type … is not assignable to parameter of type …" — only a warning
     ///   (see `warningDiagnosticCodes`)
-    /// Not 2339 (property without a suggestion): methods attached at runtime are unknown to
-    /// TypeScript and would be flagged.
-    static let shownDiagnosticCodes: Set<Int> = [2451, 2300, 2551, 2554, 2555, 2349, 2345]
+    /// - 2339 "Property … does not exist on type …" (no suggestion): an error on `hs` and its
+    ///   modules (`hs.afe`, `hs.application.fooBar`), whose members are all declared; on other
+    ///   objects a warning, since methods attached at runtime are unknown to TypeScript, unless
+    ///   `TypeScriptCompletionEngine.diagnostics(in:)` can check the object at runtime
+    static let shownDiagnosticCodes: Set<Int> = [2451, 2300, 2551, 2554, 2555, 2349, 2345, 2339]
     /// 2304 "Cannot find name …" and 2552 (the same with a suggestion): only once the runtime
     /// globals are declared (`setRuntimeGlobals(_:)`), since otherwise every global from the
     /// config would be flagged.
@@ -122,9 +133,12 @@ actor TypeScriptLanguageService {
                 .call(withArguments: [text, Array(codes)]),
               let items = result.toArray() as? [[Any]] else { return [] }
         return items.compactMap { item in
-            guard item.count == 4, let code = item[0] as? Int, let location = item[1] as? Int,
+            guard item.count == 6, let code = item[0] as? Int, let location = item[1] as? Int,
                   let length = item[2] as? Int, let message = item[3] as? String else { return nil }
-            return TypeScriptDiagnostic(code: code, location: location, length: length, message: message)
+            let receiver = item[5] as? String ?? ""
+            return TypeScriptDiagnostic(code: code, location: location, length: length, message: message,
+                                        isCertain: item[4] as? Bool ?? false,
+                                        receiver: receiver.isEmpty ? nil : receiver)
         }
     }
 
@@ -358,9 +372,49 @@ actor TypeScriptLanguageService {
         if (!__hsService) {
             __hsService = ts.createLanguageService(__hsHost, ts.createDocumentRegistry());
         }
-        return __hsService.getSemanticDiagnostics("console.js")
-            .filter(function (d) { return codes.indexOf(d.code) >= 0 && d.start !== undefined; })
-            .map(function (d) { return [d.code, d.start, d.length, ts.flattenDiagnosticMessageText(d.messageText, "\n")]; });
+        var diagnostics = __hsService.getSemanticDiagnostics("console.js")
+            .filter(function (d) { return codes.indexOf(d.code) >= 0 && d.start !== undefined; });
+        var program = __hsService.getProgram();
+        var checker = program.getTypeChecker();
+        var file = program.getSourceFile("console.js");
+        return diagnostics.map(function (d) {
+            var access = d.code === 2339 ? __hsPropertyAccess(file, d.start) : undefined;
+            return [d.code, d.start, d.length, ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+                    !!access && __hsIsOnHammerspoonNamespace(checker, access),
+                    access ? __hsCheckableReceiver(checker, file, access.expression) : ""];
+        });
+    }
+
+    // The property access whose name starts at `start` (a 2339 diagnostic), if any.
+    function __hsPropertyAccess(file, start) {
+        var node = file ? ts.getTokenAtPosition(file, start) : undefined;
+        var access = node && node.parent;
+        return access && ts.isPropertyAccessExpression(access) && access.name === node ? access : undefined;
+    }
+
+    // Whether `access` is on `hs` or a namespace inside it (`hs.application`): their members are
+    // all declared in hammerspoon.d.ts.
+    function __hsIsOnHammerspoonNamespace(checker, access) {
+        var symbol = checker.getSymbolAtLocation(access.expression);
+        if (!symbol || !(symbol.flags & ts.SymbolFlags.Module)) { return false; }
+        var name = checker.getFullyQualifiedName(symbol);
+        return name === "hs" || name.indexOf("hs.") === 0;
+    }
+
+    // The text of `expression` if the app can evaluate it to look for the property without
+    // running code: a chain of names (`win`, `config.keys`), no calls or indexing, whose first
+    // name isn't declared in the checked text (it wouldn't exist yet, or still hold an old
+    // value). Otherwise "".
+    function __hsCheckableReceiver(checker, file, expression) {
+        var root = expression;
+        while (ts.isPropertyAccessExpression(root) && !root.questionDotToken) { root = root.expression; }
+        if (!ts.isIdentifier(root)) { return ""; }
+        var symbol = checker.getSymbolAtLocation(root);
+        var declarations = (symbol && symbol.declarations) || [];
+        for (var i = 0; i < declarations.length; i++) {
+            if (declarations[i].getSourceFile() === file) { return ""; }
+        }
+        return expression.getText(file);
     }
 
     function __hsComplete(text, stem) {

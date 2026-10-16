@@ -92,6 +92,43 @@ struct IPCDiagnosticsConsoleTests {
             #expect(await diagnose("const otherIpcDiagnosticsTest = 2") == .empty)
         }
 
+        @Test("flags an unknown member of hs or a module as an error", arguments: [
+            ("hs.afe.go()", 3, 3),
+            ("hs.application.fooBar()", 15, 6),
+        ])
+        func testUnknownMemberOfNamespace(text: String, location: Int, length: Int) async {
+            let reply = await diagnose(text)
+            #expect(reply.diagnostics.map(\.location) == [location])
+            #expect(reply.diagnostics.map(\.length) == [length])
+            #expect(reply.diagnostics.map(\.isWarning) == [false])
+        }
+
+        @Test("only warns about an unknown member of other objects, which may be attached at runtime", arguments: [
+            "hs.application.frontmost().fooBar()",
+            "const ipcUnknownMemberTest = { a: 1 }; ipcUnknownMemberTest.b",
+        ])
+        func testUnknownMemberOfObject(text: String) async {
+            let reply = await diagnose(text)
+            #expect(reply.diagnostics.map(\.isWarning) == [true])
+        }
+
+        @Test("checks an unknown member at runtime: nothing if the object has it, an error if not")
+        func testUnknownMemberCheckedAtRuntime() async {
+            // TypeScript knows the object from the session as `{ a: number }`; at runtime a
+            // method was attached since
+            ConsoleSession.shared.record("var ipcReflectionTest = { a: 1 }")
+            JSEngine.shared.evalSilently("var ipcReflectionTest = { a: 1, attached: function () {} }")
+            #expect(await diagnose("ipcReflectionTest.attached()") == .empty)
+            let missing = await diagnose("ipcReflectionTest.missing()")
+            #expect(missing.diagnostics.map(\.location) == [18])
+            #expect(missing.diagnostics.map(\.isWarning) == [false])
+        }
+
+        @Test("flags nothing in correct code", arguments: ["hs.application.frontmost()", "hs.application.runningApplications().length"])
+        func testCorrectCode(text: String) async {
+            #expect(await diagnose(text) == .empty)
+        }
+
         @Test("warns about a wrong argument type")
         func testArgumentTypeWarning() async {
             let reply = await diagnose("hs.application.frontmost().findMenuItemByPath(1)")

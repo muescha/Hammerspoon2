@@ -170,6 +170,27 @@ import JavaScriptCore
         return Set(names ?? [])
     }()
 
+    /// Whether the value of the property chain `expression` has a property `name` (own or
+    /// inherited); `nil` when it can't be evaluated or is `null`/`undefined`. Never call this
+    /// with an expression that contains calls: it evaluates `expression`.
+    func hasMember(_ name: String, of expression: String) -> Bool? {
+        let nameLiteral = (try? JSONSerialization.data(withJSONObject: name, options: .fragmentsAllowed))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+        let js = """
+        (function() {
+            try {
+                var obj = \(Self.evalSource(expression));
+                if (obj === null || obj === undefined) return [];
+                return [(\(nameLiteral)) in Object(obj)];
+            } catch (e) {
+                return [];
+            }
+        })()
+        """
+        guard let array = JSEngine.shared.evalSilently(js) as? [Any] else { return nil }
+        return array.first as? Bool
+    }
+
     /// The members of `expression` along its prototype chain, with what each one holds:
     /// `typeof` of a plain value, or `"accessor"` for a getter/setter, which is not called.
     func members(of expression: String) -> [(name: String, kind: String)]? {
