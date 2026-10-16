@@ -33,18 +33,27 @@ echo
 echo "Running documentation generation..."
 npm run docs:generate
 
-# Check api.json
-if [ ! -f "docs/api.json" ]; then
-    echo "❌ api.json not generated"
+# Check the TypeDoc model (build/generated/typedoc.json)
+TYPEDOC_JSON="build/generated/typedoc.json"
+if [ ! -f "$TYPEDOC_JSON" ]; then
+    echo "❌ typedoc.json not generated"
     exit 1
 fi
-MODULE_COUNT=$(node -e 'console.log(require("./docs/api.json").modules.length)')
-if [ "$MODULE_COUNT" -eq 0 ]; then
-    echo "❌ api.json contains no modules"
+# All namespaces (console, hs, hs.*, ...) and the hs.* modules among them
+read -r NAMESPACE_COUNT MODULE_COUNT < <(node -e '
+const p = require("./" + process.argv[1]);
+const ns = d => (d.children || []).filter(c => c.kind === 4);
+const all = [];
+const walk = (d, prefix) => ns(d).forEach(c => { const n = prefix + c.name; all.push(n); walk(c, n + "."); });
+walk(p, "");
+console.log(all.length, all.filter(n => n.startsWith("hs.")).length);
+' "$TYPEDOC_JSON")
+if [ "${MODULE_COUNT:-0}" -eq 0 ]; then
+    echo "❌ typedoc.json contains no hs.* namespaces"
     exit 1
 fi
-echo "✓ api.json generated"
-echo "  Found $MODULE_COUNT modules"
+echo "✓ typedoc.json generated"
+echo "  Found $NAMESPACE_COUNT namespaces, $MODULE_COUNT of them hs.* modules"
 
 # Check TypeScript declarations
 if [ ! -s "docs/hammerspoon.d.ts" ]; then
@@ -68,7 +77,7 @@ echo "==========================================="
 echo "✅ All tests passed!"
 echo
 echo "Documentation available at:"
-echo "  - API data: docs/api.json"
+echo "  - TypeDoc model: build/generated/typedoc.json"
 echo "  - Declarations: docs/hammerspoon.d.ts"
 echo "  - HTML: docs/ts/html/index.html"
 echo

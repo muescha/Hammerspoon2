@@ -34,9 +34,9 @@ A single step (`npm run docs:generate:html`) needs the output of the steps befor
 
 | npm | Script | |
 |---|---|---|
-| `docs:test` | `check/check-docs.sh` | runs `generate.sh`, then checks `api.json`, `hammerspoon.d.ts` and the HTML |
+| `docs:test` | `check/check-docs.sh` | runs `generate.sh`, then checks `build/generated/typedoc.json`, `hammerspoon.d.ts` and the HTML |
 | | `check/check-docs-ci.sh` | `check-docs.sh` with GitHub annotations and a job summary (`docs-test.yml`) |
-| `docs:coverage` | `check/check-docs-coverage-report.js` | documented members per module, from `api.json` |
+| `docs:coverage` | `check/check-docs-coverage-report.js` | documented members per module, from `build/generated/typedoc.json` |
 
 ## In CI
 

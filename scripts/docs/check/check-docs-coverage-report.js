@@ -3,29 +3,109 @@
 /**
  * Documentation Coverage Report
  *
- * Analyzes docs/api.json (written by `npm run docs:generate`) to show coverage
- * statistics and identify areas that need better documentation. A module's
- * counts include the members of the types it defines; the shared types under
- * `types` are listed as their own row.
+ * Analyzes build/generated/typedoc.json (TypeDoc's model of docs/hammerspoon.d.ts,
+ * written by `npm run docs:generate`) to show coverage statistics and identify
+ * areas that need better documentation. A module's counts include the members
+ * of the types it defines (classes are assigned to a module by the Swift file
+ * their `@see [Source]` links point to); the shared types are listed as their
+ * own row.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const API_FILE = path.join(__dirname, '..', '..', '..', 'docs', 'api.json');
+const TYPEDOC_FILE = path.join(__dirname, '..', '..', '..', 'build', 'generated', 'typedoc.json');
 
-function isDocumented(item) {
-    return typeof item.description === 'string' && item.description.trim().length > 0;
+const KIND = {
+    Namespace: 4, Variable: 32, Function: 64, Class: 128, Interface: 256,
+    Constructor: 512, Property: 1024, Method: 2048, Accessor: 262144,
+};
+
+// On-disk module folders whose JS names differ (see tools/dtsgen).
+const MODULE_DIR_NAMES = { 'hs.filesystem': 'hs.fs', 'hs.midi_': 'hs.midi' };
+
+const text = parts => (parts || []).map(p => p.text).join('').trim();
+
+/** A method's description is on its first signature, a property's on the declaration. */
+function isDocumented(decl) {
+    const comment = decl.signatures ? decl.signatures[0]?.comment : decl.comment;
+    return text(comment?.summary).length > 0;
 }
 
-function count(members) {
-    return { total: members.length, documented: members.filter(isDocumented).length };
+/** The Swift file a class comes from, via the first member with a source link. */
+function sourceFileOfType(decl) {
+    for (const c of decl.children || []) {
+        for (const comment of [c.comment, c.signatures?.[0]?.comment]) {
+            for (const tag of (comment?.blockTags || []).filter(t => t.tag === '@see')) {
+                const m = text(tag.content).match(/\]\(https?:\/\/[^/]+\/[^/]+\/[^/]+\/blob\/[^/]+\/([^)#]+)#L\d+\)/);
+                if (m) return decodeURIComponent(m[1]);
+            }
+        }
+    }
+    return null;
 }
 
-function analyze(name, owners) {
-    const methods = owners.flatMap(o => o.methods ?? []);
-    const properties = owners.flatMap(o => o.properties ?? []);
-    return { name, methods: count(methods), properties: count(properties) };
+/** "Hammerspoon 2/Modules/hs.filesystem/X.swift" -> "hs.fs"; Engine/Types -> null. */
+function moduleOfFile(filePath) {
+    const m = filePath?.match(/^Hammerspoon 2\/Modules\/([^/]+)\//);
+    return m ? (MODULE_DIR_NAMES[m[1]] || m[1]) : null;
+}
+
+function emptyStats(name) {
+    return { name, methods: { total: 0, documented: 0 }, properties: { total: 0, documented: 0 } };
+}
+
+function add(stats, kind, decl) {
+    if (kind === 'methods' && !decl.signatures?.length) return;
+    stats[kind].total += 1;
+    if (isDocumented(decl)) stats[kind].documented += 1;
+}
+
+function addType(stats, decl) {
+    for (const c of decl.children || []) {
+        if (c.kind === KIND.Method || c.kind === KIND.Constructor) add(stats, 'methods', c);
+        else if (c.kind === KIND.Property || c.kind === KIND.Accessor) add(stats, 'properties', c);
+    }
+}
+
+function collect(project) {
+    const modules = new Map();
+    const moduleFor = name => {
+        if (!modules.has(name)) modules.set(name, { stats: emptyStats(name), hasContent: false });
+        return modules.get(name);
+    };
+    const shared = { stats: emptyStats('(shared types)'), hasContent: false };
+
+    function visitNamespace(decl, prefix) {
+        const name = prefix ? `${prefix}.${decl.name}` : decl.name;
+        const mod = moduleFor(name);
+        for (const child of decl.children || []) {
+            if (child.kind === KIND.Namespace) visitNamespace(child, name);
+            else if (child.kind === KIND.Function) { add(mod.stats, 'methods', child); mod.hasContent = true; }
+            else if (child.kind === KIND.Variable) { add(mod.stats, 'properties', child); mod.hasContent = true; }
+            else if (child.kind === KIND.Class || child.kind === KIND.Interface) { addType(mod.stats, child); mod.hasContent = true; }
+        }
+    }
+
+    for (const decl of project.children || []) {
+        if (decl.kind === KIND.Namespace) {
+            visitNamespace(decl, '');
+        } else if (decl.kind === KIND.Class || decl.kind === KIND.Interface) {
+            const name = moduleOfFile(sourceFileOfType(decl));
+            const owner = name ? moduleFor(name) : shared;
+            addType(owner.stats, decl);
+            owner.hasContent = true;
+        }
+    }
+
+    // console, hs, then the modules by name; namespaces without members are left out.
+    const rank = n => (n === 'console' ? 0 : n === 'hs' ? 1 : 2);
+    const list = [...modules.values()]
+        .filter(m => m.hasContent)
+        .map(m => m.stats)
+        .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+    if (shared.hasContent) list.push(shared.stats);
+    return list;
 }
 
 function calculateCoverage(documented, total) {
@@ -41,16 +121,12 @@ function main() {
     console.log('Documentation Coverage Report');
     console.log('============================\n');
 
-    if (!fs.existsSync(API_FILE)) {
+    if (!fs.existsSync(TYPEDOC_FILE)) {
         console.error('Error: Documentation not generated. Run: npm run docs:generate');
         process.exit(1);
     }
 
-    const api = JSON.parse(fs.readFileSync(API_FILE, 'utf8'));
-    const allStats = api.modules.map(m => analyze(m.name, [m, ...(m.types ?? [])]));
-    if ((api.types ?? []).length > 0) {
-        allStats.push(analyze('(shared types)', api.types));
-    }
+    const allStats = collect(JSON.parse(fs.readFileSync(TYPEDOC_FILE, 'utf8')));
 
     const totals = {
         methods: { total: 0, documented: 0 },
