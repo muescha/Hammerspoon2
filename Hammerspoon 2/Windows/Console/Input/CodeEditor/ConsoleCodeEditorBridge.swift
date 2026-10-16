@@ -223,6 +223,32 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         return NSRange(location: location - stemLength, length: stemLength)
     }
 
+    /// Puts `completion` in place of the name at `location` (see `nameReplacement`).
+    private func insertReplacingName(_ completion: String, at location: Int, in controller: TextViewController) {
+        let (range, text) = Self.nameReplacement(for: completion, at: location, in: controller.text)
+        insert(text, replacing: range, in: controller)
+    }
+
+    /// What a completion replaces at `location`, and with what: the stem before it and the rest
+    /// of the name after it (`hs.appli|scation.x()` → `hs.application.x()`), so a typo inside a
+    /// name gets fixed. When the text after the name already goes on with the `(` or `.` the
+    /// completion contains (`front|most()`), only the part before it is put in, without doubling.
+    static func nameReplacement(for completion: String, at location: Int, in text: String) -> (range: NSRange, text: String) {
+        let nsText = text as NSString
+        let stemLength = (ConsoleCompletionResult.stem(of: nsText.substring(to: location)) as NSString).length
+        var end = location
+        while end < nsText.length, let scalar = UnicodeScalar(nsText.character(at: end)),
+              CharacterSet.alphanumerics.contains(scalar) || scalar == "_" || scalar == "$" {
+            end += 1
+        }
+        var replacement = completion
+        if end < nsText.length, let scalar = UnicodeScalar(nsText.character(at: end)),
+           scalar == "(" || scalar == ".", let cut = completion.firstIndex(of: Character(scalar)) {
+            replacement = String(completion[..<cut])
+        }
+        return (NSRange(location: location - stemLength, length: end - (location - stemLength)), replacement)
+    }
+
     /// Replaces the stem with `completion`, then selects the first parameter. A module completion
     /// (ends in ".") opens the list for its members.
     private func insert(_ completion: String, replacing range: NSRange, in controller: TextViewController) {
@@ -365,7 +391,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         // Only a chosen member wraps `1.` as `(1).`; closing the list leaves the text as typed.
         wrapIntegerBeforeDot(in: textView)
         guard let location = textView.cursorPositions.first?.range.location else { return }
-        insert(item.completion, replacing: stemRange(endingAt: location, in: textView.text), in: textView)
+        insertReplacingName(item.completion, at: location, in: textView)
     }
 
     /// CodeEditSourceEditor reads its text binding only when it is created, so changes from the
@@ -622,7 +648,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             if result.isUnique {
                 wrapIntegerBeforeDot(in: controller)
                 guard let location = controller.cursorPositions.first?.range.location else { return }
-                insert(result.candidates[0].completion, replacing: stemRange(endingAt: location, in: controller.text), in: controller)
+                insertReplacingName(result.candidates[0].completion, at: location, in: controller)
             } else {
                 // Asked for: the request that follows counts as such (see `textAtLastRequest`).
                 textAtLastRequest = controller.text
