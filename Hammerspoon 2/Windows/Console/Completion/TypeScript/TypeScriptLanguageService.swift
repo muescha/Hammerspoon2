@@ -30,6 +30,13 @@ nonisolated struct TypeScriptDiagnostic: Sendable {
     let message: String
 
     var isWarning: Bool { TypeScriptLanguageService.warningDiagnosticCodes.contains(code) }
+
+    /// The message as the Console and `hs2` show it: a name declared again may come from a line
+    /// typed earlier, in the Console or in any `hs2` session, which TypeScript can't know.
+    var displayMessage: String {
+        guard code == 2451 || code == 2300 else { return message }
+        return message + " It is already defined in an earlier Console or hs2 line or above."
+    }
 }
 
 /// A global that exists at runtime, for `TypeScriptLanguageService.setRuntimeGlobals(_:)`.

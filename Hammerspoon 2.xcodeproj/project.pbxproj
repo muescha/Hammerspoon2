@@ -95,6 +95,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Modules/hs.ipc/HSIPCCompletionReply.swift,
+				Modules/hs.ipc/HSIPCDiagnosticsReply.swift,
 				Utilities/HammerspoonCodeColor.swift,
 				Utilities/HammerspoonCodeSpan.swift,
 				Utilities/HammerspoonLogColor.swift,

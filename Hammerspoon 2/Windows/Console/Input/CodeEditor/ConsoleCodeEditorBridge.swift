@@ -470,6 +470,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// emphasis manager (a straight underline) and its own panel for the messages.
     private func checkDiagnostics() {
         diagnosticsTask?.cancel()
+        guard SettingsManager.shared.consoleShowsDiagnostics else { return }
         diagnosticsTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled, let self, let controller else { return }
@@ -490,13 +491,11 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             let rects = textView.layoutManager.rectsFor(range: range)
             guard let first = rects.first else { continue }
             let rect = rects.dropFirst().reduce(first) { $0.union($1) }
-            let isRedeclaration = issue.code == 2451 || issue.code == 2300
-            let message = isRedeclaration ? issue.message + " It is already defined in an earlier Console line or above." : issue.message
             textView.emphasisManager?.addEmphases([Emphasis(range: range, style: .underline(color: issue.isWarning ? .systemOrange : .systemRed))], for: Self.diagnosticsEmphasisID)
             let area = NSTrackingArea(rect: rect, options: [.mouseEnteredAndExited, .activeAlways], owner: diagnosticHover, userInfo: ["index": diagnostics.count])
             textView.addTrackingArea(area)
             diagnosticAreas.append(area)
-            diagnostics.append((rect, .init(code: issue.code, message: message, isWarning: issue.isWarning)))
+            diagnostics.append((rect, .init(code: issue.code, message: issue.displayMessage, isWarning: issue.isWarning)))
         }
     }
 

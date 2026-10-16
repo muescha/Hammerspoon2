@@ -44,6 +44,14 @@ import Foundation
     ///   is nothing to complete.
     nonisolated func complete(input: String, isExplicit: Bool, withReply reply: @escaping (String) -> Void)
 
+    /// The errors TypeScript finds in `input`, as the Console's code editor underlines them, also
+    /// against earlier Console and `hs2` lines (a `const` declared again).
+    ///
+    /// - Parameter input: The whole input line.
+    /// - Parameter reply: Called with an `HSIPCDiagnosticsReply` as JSON; no diagnostics when there
+    ///   are none, the input is empty, or Settings → Experimental → Errors is off.
+    nonisolated func diagnostics(input: String, withReply reply: @escaping (String) -> Void)
+
     /// End the session before closing the connection, so the app doesn't take it as lost.
     ///
     /// - Parameter reply: Called once the log entries due to the session are sent; they

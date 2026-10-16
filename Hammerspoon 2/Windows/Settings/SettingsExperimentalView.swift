@@ -81,6 +81,21 @@ struct SettingsExperimentalView: View {
                         }
                     }
 
+                    GridRow(alignment: .firstTextBaseline) {
+                        Text("Errors:")
+                            .gridColumnAlignment(.trailing)
+                        Toggle(isOn: $settingsManager.consoleShowsDiagnostics) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Mark errors while typing")
+                                Text("TypeScript's errors, e.g. a `const` declared again. In the Console's code editor and in `hs2` (off there with `--no-diagnostics`).")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .gridColumnAlignment(.leading)
+                    }
+
                     GridRow {
                         Divider()
                             .gridCellColumns(2)

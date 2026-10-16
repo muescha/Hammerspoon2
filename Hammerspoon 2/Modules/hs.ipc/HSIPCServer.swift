@@ -350,6 +350,16 @@ private nonisolated final class HSIPCConnectionHandler: NSObject, HSIPCServerPro
         }
     }
 
+    func diagnostics(input: String, withReply reply: @escaping (String) -> Void) {
+        let box = ReplyBox(reply)
+        unsafe Task { @MainActor in
+            let reply = await HSIPCDiagnosticsReply.make(for: input, isEnabled: SettingsManager.shared.consoleShowsDiagnostics) {
+                await TypeScriptCompletionEngine.shared.diagnostics(in: $0)
+            }
+            box.call(reply.json)
+        }
+    }
+
     func goodbye(withReply reply: @escaping () -> Void) {
         let box = ReplyBox(reply)
         let id = connectionID

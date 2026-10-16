@@ -16,6 +16,7 @@ import Foundation
     nonisolated func evaluate(id: String, code: String, format: String,
                               withReply reply: @escaping (String?, Bool) -> Void)
     nonisolated func complete(input: String, isExplicit: Bool, withReply reply: @escaping (String) -> Void)
+    nonisolated func diagnostics(input: String, withReply reply: @escaping (String) -> Void)
     nonisolated func goodbye(withReply reply: @escaping () -> Void)
 }
 

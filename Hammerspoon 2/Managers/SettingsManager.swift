@@ -131,6 +131,7 @@ final class SettingsManager {
         case consoleCompletionSource
         case consoleCodeEditorDocPlacement
         case consoleCodeEditorShowsType
+        case consoleShowsDiagnostics
         case consoleFontSize
 
         var id: String { "\(self)" }
@@ -169,6 +170,8 @@ final class SettingsManager {
                 return ConsoleCodeEditorDocPlacement.besideList.rawValue
             case .consoleCodeEditorShowsType:
                 return false
+            case .consoleShowsDiagnostics:
+                return true
             case .consoleFontSize:
                 return Double(NSFont.systemFontSize)
             }
@@ -286,6 +289,14 @@ final class SettingsManager {
         }
     }
 
+    /// Whether the Console's code editor and `hs2` mark errors while typing (TypeScript diagnostics).
+    var consoleShowsDiagnostics: Bool {
+        didSet {
+            UserDefaults.standard.set(consoleShowsDiagnostics, forKey: Keys.consoleShowsDiagnostics.rawValue)
+            notifyDelegates()
+        }
+    }
+
     /// Font size of the Console's log, input field, suggestion docs and error messages.
     var consoleFontSize: Double {
         didSet {
@@ -316,6 +327,7 @@ final class SettingsManager {
             Keys.consoleCompletionSource.rawValue: Keys.consoleCompletionSource.defaultValue,
             Keys.consoleCodeEditorDocPlacement.rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue,
             Keys.consoleCodeEditorShowsType.rawValue: Keys.consoleCodeEditorShowsType.defaultValue,
+            Keys.consoleShowsDiagnostics.rawValue: Keys.consoleShowsDiagnostics.defaultValue,
             Keys.consoleFontSize.rawValue: Keys.consoleFontSize.defaultValue
         ])
         configLocation = UserDefaults.standard.url(forKey: Keys.configLocation.rawValue)
@@ -334,6 +346,7 @@ final class SettingsManager {
         consoleCompletionSource = Self.storedConsoleCompletionSource()
         consoleCodeEditorDocPlacement = Self.storedConsoleCodeEditorDocPlacement()
         consoleCodeEditorShowsType = UserDefaults.standard.bool(forKey: Keys.consoleCodeEditorShowsType.rawValue)
+        consoleShowsDiagnostics = UserDefaults.standard.bool(forKey: Keys.consoleShowsDiagnostics.rawValue)
         consoleFontSize = Self.storedConsoleFontSize()
 
         let dockMenuBehaviourString = UserDefaults.standard.string(forKey: Keys.dockMenuBehaviour.rawValue) ?? Keys.dockMenuBehaviour.defaultValue as! String
@@ -415,6 +428,9 @@ final class SettingsManager {
         let newShowsType = UserDefaults.standard.bool(forKey: Keys.consoleCodeEditorShowsType.rawValue)
         if newShowsType != consoleCodeEditorShowsType { consoleCodeEditorShowsType = newShowsType }
 
+        let newShowsDiagnostics = UserDefaults.standard.bool(forKey: Keys.consoleShowsDiagnostics.rawValue)
+        if newShowsDiagnostics != consoleShowsDiagnostics { consoleShowsDiagnostics = newShowsDiagnostics }
+
         let newFontSize = Self.storedConsoleFontSize()
         if newFontSize != consoleFontSize { consoleFontSize = newFontSize }
     }
@@ -467,6 +483,7 @@ extension SettingsManager: SettingsManagerProtocol {
         consoleCompletionSource = ConsoleCompletionSource(rawValue: Keys.consoleCompletionSource.defaultValue as! String)!
         consoleCodeEditorDocPlacement = ConsoleCodeEditorDocPlacement(rawValue: Keys.consoleCodeEditorDocPlacement.defaultValue as! String)!
         consoleCodeEditorShowsType = Keys.consoleCodeEditorShowsType.defaultValue as! Bool
+        consoleShowsDiagnostics = Keys.consoleShowsDiagnostics.defaultValue as! Bool
         consoleFontSize = Keys.consoleFontSize.defaultValue as! Double
 
         let dockMenuType = DockMenubarType(rawValue: Keys.dockMenuBehaviour.defaultValue as! String)!
