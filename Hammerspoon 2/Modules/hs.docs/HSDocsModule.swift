@@ -15,7 +15,9 @@ import JavaScriptCore
 /// Browse and query the Hammerspoon 2 API documentation from within the app.
 ///
 /// `hs.docs.show()` opens an `hs.ui.webview` window with the bundled API reference.
-/// `hs.docs.get()` returns formatted plain-text documentation from the bundled `api.json`.
+/// `hs.docs.help()` writes the documentation of a module or member into the Console, also in
+/// `hs2`. `hs.docs.get()` returns it as Markdown.
+/// Both read the bundled `hammerspoon.d.ts`, as the Console's completion does.
 @objc protocol HSDocsModuleAPI: JSExport {
     /// Open the Hammerspoon 2 API documentation in a window
     ///
@@ -30,15 +32,27 @@ import JavaScriptCore
     /// ```
     @objc func show(_ moduleName: String?)
 
-    /// Return documentation for a module, method, or property
-    /// - Parameter identifier: Dot-separated path such as `"hs.camera"` or `"hs.camera.all"`
-    /// - Returns: A plain-text summary of the item, or `null` if not found
+    /// Write the documentation of a module, function, property or class member into the log
+    ///
+    /// The documentation shows in the Console, in every `hs2` session and in the log file, at the
+    /// log level `help`, which every filter shows. It is written once it was looked up: the first
+    /// lookup can take about a second.
+    /// - Parameter identifier?: Dot-separated path such as `"hs.camera"`, `"hs.camera.all"` or `"HSCamera.name"`. Omit for `hs`.
     /// - Example:
     /// ```js
-    /// console.log(hs.docs.get("hs.application"))
-    /// console.log(hs.docs.get("hs.camera.all"))
+    /// hs.docs.help("hs.camera.all")
+    /// hs.docs.help("HSCamera.name")
     /// ```
-    @objc func get(_ identifier: String) -> String?
+    @objc func help(_ identifier: String?)
+
+    /// Return the documentation of a module, function, property or class member as Markdown
+    /// - Parameter identifier: Dot-separated path such as `"hs.camera"`, `"hs.camera.all"` or `"HSCamera.name"`
+    /// - Returns: {Promise<string|null>} A Promise resolving to the documentation as Markdown, or `null` if nothing has that name; it rejects if the documentation isn't available
+    /// - Example:
+    /// ```js
+    /// hs.docs.get("hs.camera.all").then(text => console.log(text))
+    /// ```
+    @objc func get(_ identifier: String) -> JSPromise?
 
     /// Return the filesystem path to the bundled documentation directory
     /// - Returns: Absolute path to the docs folder inside the app bundle, or `null`
@@ -47,15 +61,6 @@ import JavaScriptCore
     /// console.log(hs.docs.docsPath())
     /// ```
     @objc func docsPath() -> String?
-
-    /// Return the contents of the bundled `api.json` file
-    /// - Returns: JSON string containing the full API specification, or `null`
-    /// - Example:
-    /// ```js
-    /// const data = JSON.parse(hs.docs.apiJSON())
-    /// console.log(data.modules.length)
-    /// ```
-    @objc func apiJSON() -> String?
 }
 
 // MARK: - Implementation
@@ -65,8 +70,6 @@ import JavaScriptCore
 @objc class HSDocsModule: NSObject, HSModuleAPI, HSDocsModuleAPI {
     var moduleName = "hs.docs"
     let engineID: UUID
-
-    private var cachedModules: [[String: Any]]? = nil
 
     required init(engineID: UUID) {
         self.engineID = engineID
@@ -88,9 +91,7 @@ import JavaScriptCore
         MainActor.assumeIsolated { toString() }
     }
 
-    func shutdown() {
-        cachedModules = nil
-    }
+    func shutdown() {}
 
     // MARK: - Public API
 
@@ -131,41 +132,46 @@ import JavaScriptCore
         }
     }
 
-    @objc func get(_ identifier: String) -> String? {
-        guard !identifier.isEmpty, let modules = parsedModules() else { return nil }
+    @objc func help(_ identifier: String?) {
+        let name = Self.jsArgument(identifier) ?? ""
+        Task { await HSDocsHelp.log(name) }
+    }
 
-        // api.json names modules by their full name ("hs.camera", "hs", "console")
-        let parts = identifier.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
-
-        // Walk longest-prefix-first so "hs.camera.all" matches module "hs.camera" with
-        // member "all" before falling back to module "hs" with member "camera.all".
-        for splitAt in stride(from: parts.count, through: 1, by: -1) {
-            let modName = parts[0..<splitAt].joined(separator: ".")
-            guard let mod = modules.first(where: { $0["name"] as? String == modName }) else { continue }
-            if splitAt == parts.count { return formatModule(mod) }
-            return formatMember(parts[splitAt...].joined(separator: "."), in: mod, moduleName: modName)
+    @objc func get(_ identifier: String) -> JSPromise? {
+        guard let context = JSContext.current() else { return nil }
+        return wrapAsyncInJSPromise(in: context) { holder in
+            Task { @MainActor in
+                switch await HSDocsLookup.documentation(for: identifier) {
+                case .found(let documentation):
+                    holder.resolveWith(documentation.markdown)
+                case .notFound:
+                    holder.resolveWith(NSNull())
+                case .unavailable:
+                    holder.rejectWithMessage("hs.docs.get: the TypeScript language service could not be loaded")
+                }
+            }
         }
-        return nil
     }
 
     @objc func docsPath() -> String? {
         Bundle.main.resourcePath.map { "\($0)/ts/html" }
     }
 
-    @objc func apiJSON() -> String? {
-        guard let url = Bundle.main.url(forResource: "api", withExtension: "json") else { return nil }
-        return try? String(contentsOf: url, encoding: .utf8)
-    }
-
     // MARK: - Private helpers
+
+    /// An optional string argument: JavaScriptCore passes an omitted one as "undefined".
+    private static func jsArgument(_ value: String?) -> String? {
+        guard let value, !["undefined", "null", ""].contains(value) else { return nil }
+        return value
+    }
 
     /// The docs page (relative to `basePath`) and anchor for a module or member path.
     ///
     /// TypeDoc puts namespace pages under modules/ and renders members inline, anchored by
-    /// their lowercased name. Walks longest-prefix-first like `get()`, so "hs.camera.all"
+    /// their lowercased name. Walks longest-prefix-first, so "hs.camera.all"
     /// opens modules/hs.camera.html#all. Unknown names open the index.
     private func docsPage(for identifier: String?, basePath: String) -> (file: String, anchor: String?) {
-        guard let identifier, !["undefined", "null", ""].contains(identifier) else { return ("index.html", nil) }
+        guard let identifier = Self.jsArgument(identifier) else { return ("index.html", nil) }
         let parts = identifier.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         for splitAt in stride(from: parts.count, through: 1, by: -1) {
             let file = "modules/\(parts[0..<splitAt].joined(separator: ".")).html"
@@ -179,49 +185,5 @@ import JavaScriptCore
             return (file, html.contains("id=\"\(anchor)\"") ? anchor : nil)
         }
         return ("index.html", nil)
-    }
-
-    private func parsedModules() -> [[String: Any]]? {
-        if let cached = cachedModules { return cached }
-        guard let jsonString = apiJSON(),
-              let data = jsonString.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let modules = root["modules"] as? [[String: Any]] else { return nil }
-        cachedModules = modules
-        return cachedModules
-    }
-
-    private func formatModule(_ mod: [String: Any]) -> String {
-        let modName = mod["name"] as? String ?? ""
-        var lines = ["# \(modName)\n"]
-        let methods = mod["methods"] as? [[String: Any]] ?? []
-        let props = mod["properties"] as? [[String: Any]] ?? []
-        for item in methods + props {
-            if let n = item["name"] as? String { lines.append("## \(n)") }
-            if let d = item["description"] as? String { lines.append(d) }
-            lines.append("")
-        }
-        return lines.joined(separator: "\n")
-    }
-
-    private func formatMember(_ memberName: String, in mod: [String: Any], moduleName: String) -> String? {
-        let methods = mod["methods"] as? [[String: Any]] ?? []
-        let props = mod["properties"] as? [[String: Any]] ?? []
-        guard let item = (methods + props).first(where: { $0["name"] as? String == memberName }) else { return nil }
-
-        var lines = ["## \(moduleName).\(memberName)\n"]
-        if let d = item["description"] as? String { lines.append(d); lines.append("") }
-        for p in item["params"] as? [[String: Any]] ?? [] {
-            let pName = p["name"] as? String ?? ""
-            let pDesc = p["description"] as? String ?? ""
-            lines.append("- Parameter \(pName): \(pDesc)")
-        }
-        if let ret = item["returns"] as? [String: Any], let rDesc = ret["description"] as? String {
-            lines.append("- Returns: \(rDesc)")
-        }
-        for ex in item["examples"] as? [String] ?? [] {
-            lines.append("\n```js\n\(ex)\n```")
-        }
-        return lines.joined(separator: "\n")
     }
 }
