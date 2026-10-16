@@ -229,6 +229,23 @@ private actor HSIPCClient {
         }
     }
 
+    // Ask TypeScript about errors in the whole input line, as the Console's code editor
+    // underlines them; none on an XPC error.
+    func diagnostics(input: String) async -> HSIPCDiagnosticsReply {
+        await withCheckedContinuation { (continuation: CheckedContinuation<HSIPCDiagnosticsReply, Never>) in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume(returning: .empty)
+            } as? HSIPCServerProtocol
+            guard let proxy else {
+                continuation.resume(returning: .empty)
+                return
+            }
+            proxy.diagnostics(input: input) { json in
+                continuation.resume(returning: HSIPCDiagnosticsReply(json: json) ?? .empty)
+            }
+        }
+    }
+
     // Send goodbye, so Hammerspoon 2 sends the log entries still due, then close the connection.
     // Waits at most a second for the reply, e.g. while the app is busy running JavaScript.
     func disconnect() async {
@@ -295,6 +312,7 @@ private let tailFlag     = flags.int("t", "tail", paramIdent: "N", description: 
 private let noPromptFlag = flags.option(nil, "no-prompt",   description: "Suppress the prompt and print only results (useful when piping input)")
 private let jsonFlag     = flags.option(nil, "json",        description: "Print results as JSON (JSON.stringify), e.g. for jq; implies --no-prompt.\nHammerspoon objects carry __type and __description")
 private let jsonDataFlag = flags.option(nil, "json-data",   description: "Like --json, without the __type and __description meta keys (like hs.jsonData)")
+private let noDiagnosticsFlag = flags.option(nil, "no-diagnostics", description: "Don't mark errors while typing (also off when Settings → Experimental → Errors is)")
 private let helpFlag     = flags.option("h", "help",        description: "Show this help")
 private let greetingLogo = GreetingLogo(flags: flags)
 
@@ -405,6 +423,75 @@ extension HSIPCCompletionReply.Candidate {
             return String(signature[call.range.upperBound...])
         }
         return type
+    }
+}
+
+// MARK: - Errors while typing
+
+/// Marks TypeScript's errors in the input like the Console's code editor: red for errors, yellow
+/// for warnings, the message in a row below while the cursor is on one. Asks the app 150 ms after
+/// the last change, in the background, so typing never waits for it.
+private nonisolated final class DiagnosticsMarker: Sendable {
+    /// How long typing has to pause, as in the Console.
+    static let delay = Duration.milliseconds(150)
+
+    private let client: HSIPCClient
+    // Written once before the first line is read; LineReader.setHighlights may be called from
+    // any thread.
+    private nonisolated(unsafe) let lineReader: LineReader
+    private let styles: Styles
+    private let task = Mutex<Task<Void, Never>?>(nil)
+
+    init(client: HSIPCClient, lineReader: LineReader, environment: [String: String]) {
+        self.client = client
+        unsafe self.lineReader = lineReader
+        self.styles = Styles(environment: environment)
+    }
+
+    /// Called on every change of the input: drops the pending check and starts a new one.
+    func inputChanged(_ input: String) {
+        let next: Task<Void, Never>? = input.trimmingCharacters(in: .whitespaces).isEmpty ? nil : Task.detached { [self] in
+            try? await Task.sleep(for: Self.delay)
+            guard !Task.isCancelled else { return }
+            let reply = await client.diagnostics(input: input)
+            guard !Task.isCancelled else { return }
+            // LineReader applies them only while the input is still `input`
+            unsafe lineReader.setHighlights(highlights(for: reply, in: input), for: input)
+        }
+        task.withLock {
+            $0?.cancel()
+            $0 = next
+        }
+    }
+
+    private func highlights(for reply: HSIPCDiagnosticsReply, in input: String) -> [LineHighlight] {
+        reply.diagnostics.compactMap { diagnostic in
+            guard let range = diagnostic.characterRange(in: input) else { return nil }
+            return LineHighlight(range: range,
+                                 style: diagnostic.isWarning ? styles.warning : styles.error,
+                                 message: diagnostic.message,
+                                 messagePrefix: diagnostic.isWarning ? "warning: " : "error: ",
+                                 messagePrefixProperties: TextProperties(diagnostic.isWarning ? .yellow : .red, nil))
+        }
+    }
+
+    /// SGR parameters for the underlines. Curly and coloured underlines only where they were
+    /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
+    /// that sticks, so every other terminal gets a straight underline.
+    struct Styles: Sendable {
+        let error: String
+        let warning: String
+
+        init(environment: [String: String]) {
+            let program = environment["TERM_PROGRAM"] ?? ""
+            let term = environment["TERM"] ?? ""
+            let isMultiplexed = environment["TMUX"] != nil || term.hasPrefix("screen") || term.hasPrefix("tmux")
+            let isExtended = !isMultiplexed &&
+                (["iTerm.app", "ghostty", "WezTerm", "claude-desktop", "vscode"].contains(program) ||
+                 ["xterm-kitty", "xterm-ghostty"].contains(term))
+            error = isExtended ? "31;4:3;58:5:196" : "31;4"
+            warning = isExtended ? "4:3;58:5:214" : "4"
+        }
     }
 }
 
@@ -530,6 +617,11 @@ if let lr = lineReader {
             return nil
         }
         return (String(first.text.dropFirst(buffer.count)), TextProperties(.grey, nil))
+    }
+
+    if !noDiagnosticsFlag.wasSet {
+        let marker = DiagnosticsMarker(client: client, lineReader: lr, environment: ProcessInfo.processInfo.environment)
+        lr.setInputChangedCallback { marker.inputChanged($0) }
     }
 }
 
