@@ -135,12 +135,11 @@ import JavaScriptCore
     @objc func get(_ identifier: String) -> String? {
         guard !identifier.isEmpty, let modules = parsedModules() else { return nil }
 
-        // api.json names modules without "hs." prefix (e.g. "camera", not "hs.camera")
-        let normalized = identifier.hasPrefix("hs.") ? String(identifier.dropFirst(3)) : identifier
-        let parts = normalized.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        // api.json names modules by their full name ("hs.camera", "hs", "console")
+        let parts = identifier.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
 
-        // Walk longest-prefix-first so "ui.webview.toolbar" matches module "ui.webview"
-        // before falling back to module "ui" with member "webview.toolbar".
+        // Walk longest-prefix-first so "hs.camera.all" matches module "hs.camera" with
+        // member "all" before falling back to module "hs" with member "camera.all".
         for splitAt in stride(from: parts.count, through: 1, by: -1) {
             let modName = parts[0..<splitAt].joined(separator: ".")
             guard let mod = modules.first(where: { $0["name"] as? String == modName }) else { continue }
@@ -173,7 +172,7 @@ import JavaScriptCore
 
     private func formatModule(_ mod: [String: Any]) -> String {
         let modName = mod["name"] as? String ?? ""
-        var lines = ["# hs.\(modName)\n"]
+        var lines = ["# \(modName)\n"]
         let methods = mod["methods"] as? [[String: Any]] ?? []
         let props = mod["properties"] as? [[String: Any]] ?? []
         for item in methods + props {
@@ -189,7 +188,7 @@ import JavaScriptCore
         let props = mod["properties"] as? [[String: Any]] ?? []
         guard let item = (methods + props).first(where: { $0["name"] as? String == memberName }) else { return nil }
 
-        var lines = ["## hs.\(moduleName).\(memberName)\n"]
+        var lines = ["## \(moduleName).\(memberName)\n"]
         if let d = item["description"] as? String { lines.append(d); lines.append("") }
         for p in item["params"] as? [[String: Any]] ?? [] {
             let pName = p["name"] as? String ?? ""
