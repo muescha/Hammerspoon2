@@ -25,6 +25,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     private var eventMonitor: Any?
     /// Text length after the previous change, to tell deletions from insertions.
     private var lastTextLength = 0
+    /// The text after the previous change, to find where a change starts (see `clearDiagnostics(from:)`).
+    private var lastText = ""
     /// Set while the Console pushes text in (clearing, history), which must not open the list.
     private var isSyncingText = false
     /// The text when the list was last asked for or narrowed. CodeEditSourceEditor asks by itself
@@ -52,13 +54,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     private var suggestionWindowCloseObserver: (any NSObjectProtocol)?
     /// The pending check for errors (see `checkDiagnostics()`).
     private var diagnosticsTask: Task<Void, Never>?
-    private static let diagnosticsEmphasisID = "console.diagnostics"
     /// The underlined errors, in text view coordinates, with their messages.
-    private var diagnostics: [(rect: NSRect, content: ConsoleCodeDocPanel.Diagnostic)] = []
-    /// One per entry in `diagnostics`; they report the mouse to `diagnosticHover`.
-    private var diagnosticAreas: [NSTrackingArea] = []
-    /// The lines through uses of something deprecated, one per line fragment.
-    private var strikethroughs: [NSView] = []
+    private var diagnostics: [ShownDiagnostic] = []
+    /// Numbers the hover areas, so an area still names its diagnostic after others were removed.
+    private var nextDiagnosticID = 0
     private let diagnosticHover = DiagnosticHoverTracker()
     /// Shows a hovered error's message above it. AppKit tooltips can only appear below the
     /// mouse, where they cover the next line.
@@ -416,6 +415,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         controller.textView.replaceCharacters(in: NSRange(location: 0, length: (controller.text as NSString).length), with: text)
         controller.setCursorPositions([CursorPosition(range: NSRange(location: (text as NSString).length, length: 0))])
         lastTextLength = (text as NSString).length
+        lastText = text
         refreshHighlighting()
     }
 
@@ -458,6 +458,7 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     func prepareCoordinator(controller: TextViewController) {
         self.controller = controller
         lastTextLength = (controller.text as NSString).length
+        lastText = controller.text
         installEventMonitor()
         // Fetch all globals ahead, so the first bare name doesn't wait for the engine.
         Task { @MainActor [weak self] in _ = await self?.result(for: "") }
@@ -466,11 +467,15 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// CodeEditSourceEditor opens the list only when text is added. After deleting back into
     /// something completable (e.g. removing the spaces after `hs.application.front`), open it too.
     func textViewDidChangeText(controller: TextViewController) {
-        let length = (controller.text as NSString).length
-        defer { lastTextLength = length }
-        // The underlines' ranges belong to the previous text. Drawing one past the end of the
-        // new text made CodeEditTextView raise an exception, so they go before the next draw.
-        clearDiagnostics()
+        let text = controller.text
+        let length = (text as NSString).length
+        defer {
+            lastTextLength = length
+            lastText = text
+        }
+        // Marks before the change keep their place (their text didn't move), so typing doesn't
+        // make them blink; the others go until the next check draws them again.
+        clearDiagnostics(from: Self.changeStart(from: lastText, to: text))
         checkDiagnostics()
         if length - lastTextLength > 1 {
             // Several characters at once: a paste.
@@ -500,8 +505,10 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     /// message above them on hover: names declared a second time (`const win` again, also
     /// against earlier Console lines — JavaScriptCore would reject the line on Return), mistyped
     /// members with a suggestion, wrong argument counts, calling a non-function. Runs shortly
-    /// after the last change, not on every keystroke. CodeEditSourceEditor has no diagnostics display, so this uses the text view's
-    /// emphasis manager (a straight underline) and its own panel for the messages.
+    /// after the last change, not on every keystroke. CodeEditSourceEditor has no diagnostics
+    /// display, so this draws its own marks (`DiagnosticMark`) and uses its own panel for the
+    /// messages. Not the text view's emphasis manager: it lays a black copy of the text over
+    /// every emphasis, an underline too, which showed as doubled black text.
     private func checkDiagnostics() {
         diagnosticsTask?.cancel()
         guard SettingsManager.shared.consoleShowsDiagnostics else { return }
@@ -529,32 +536,52 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             let rects = textView.layoutManager.rectsFor(range: range)
             guard let first = rects.first else { continue }
             let rect = rects.dropFirst().reduce(first) { $0.union($1) }
-            textView.emphasisManager?.addEmphases([Emphasis(range: range, style: .underline(color: issue.isWarning ? .systemOrange : .systemRed))], for: Self.diagnosticsEmphasisID)
-            if issue.isDeprecated {
-                // CodeEditTextView has no strikethrough emphasis, and CoreText doesn't draw the
-                // attribute, so a line of its own over each line fragment.
-                for lineRect in rects {
-                    let line = StrikethroughLine(frame: NSRect(x: lineRect.minX, y: lineRect.midY.rounded(.down), width: lineRect.width, height: 1))
-                    textView.addSubview(line)
-                    strikethroughs.append(line)
+            let font = textView.textStorage?.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont ?? controller.font
+            let lineHeight = textView.layoutManager.estimateLineHeight()
+            // Where CodeEditTextView's own underline goes: the bottom of the line, less a quarter of the extra line spacing
+            let bottomPadding = (lineHeight - lineHeight / textView.layoutManager.lineHeightMultiplier) / 4
+            var marks: [NSView] = []
+            for lineRect in rects {
+                let mark = DiagnosticMark(frame: lineRect)
+                mark.underlineColor = issue.isWarning ? .systemOrange : .systemRed
+                mark.underlineY = lineRect.height - bottomPadding
+                if issue.isDeprecated {
+                    // Half the x-height above the baseline, which sits the descender above the underline
+                    mark.strikethroughY = mark.underlineY + font.descender - font.xHeight / 2
                 }
+                textView.addSubview(mark)
+                marks.append(mark)
             }
-            let area = NSTrackingArea(rect: rect, options: [.mouseEnteredAndExited, .activeAlways], owner: diagnosticHover, userInfo: ["index": diagnostics.count])
+            nextDiagnosticID += 1
+            let area = NSTrackingArea(rect: rect, options: [.mouseEnteredAndExited, .activeAlways], owner: diagnosticHover, userInfo: ["index": nextDiagnosticID])
             textView.addTrackingArea(area)
-            diagnosticAreas.append(area)
-            diagnostics.append((rect, .init(code: issue.code, message: issue.displayMessage, isWarning: issue.isWarning, isDeprecated: issue.isDeprecated)))
+            diagnostics.append(ShownDiagnostic(
+                id: nextDiagnosticID, range: range, rect: rect, marks: marks, area: area,
+                content: .init(code: issue.code, message: issue.displayMessage, isWarning: issue.isWarning, isDeprecated: issue.isDeprecated)))
         }
     }
 
-    private func clearDiagnostics() {
+    /// Removes the diagnostics that reach `location` or beyond (all without one): their ranges
+    /// belong to the previous text. Drawing past the end of the new text once made CodeEditTextView
+    /// raise an exception.
+    private func clearDiagnostics(from location: Int = 0) {
         hideDiagnosticMessage()
         guard let textView = controller?.textView else { return }
-        textView.emphasisManager?.removeEmphases(for: Self.diagnosticsEmphasisID)
-        strikethroughs.forEach { $0.removeFromSuperview() }
-        strikethroughs = []
-        diagnosticAreas.forEach(textView.removeTrackingArea)
-        diagnosticAreas = []
-        diagnostics = []
+        for diagnostic in diagnostics where NSMaxRange(diagnostic.range) >= location {
+            diagnostic.marks.forEach { $0.removeFromSuperview() }
+            textView.removeTrackingArea(diagnostic.area)
+        }
+        diagnostics.removeAll { NSMaxRange($0.range) >= location }
+    }
+
+    /// Where `new` starts to differ from `old`, in UTF-16 units: the start of the change between them.
+    static func changeStart(from old: String, to new: String) -> Int {
+        var count = 0
+        for (a, b) in zip(old.utf16, new.utf16) {
+            guard a == b else { break }
+            count += 1
+        }
+        return count
     }
 
     /// Shows the message of the error under the mouse after a short pause, like a tooltip.
@@ -562,9 +589,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         diagnosticHoverTask?.cancel()
         diagnosticHoverTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled, let self, index < diagnostics.count,
+            guard !Task.isCancelled, let self, let diagnostic = diagnostics.first(where: { $0.id == index }),
                   let textView = controller?.textView, let window = unsafe textView.window else { return }
-            let diagnostic = diagnostics[index]
             let anchor = window.convertToScreen(textView.convert(diagnostic.rect, to: nil))
             diagnosticPanel.show(diagnostic: diagnostic.content, above: anchor, parent: window)
         }
@@ -731,13 +757,39 @@ private final class DiagnosticHoverTracker: NSResponder {
     }
 }
 
-/// A line through a use of something deprecated, in the text color; lets the mouse through to
-/// the text and the hover area below it.
+/// A diagnostic as the editor shows it: its marks and hover area, and its message.
 @_documentation(visibility: private)
-private final class StrikethroughLine: NSView {
+private struct ShownDiagnostic {
+    /// Names it in its hover area's `userInfo`.
+    let id: Int
+    let range: NSRange
+    /// Over all its line fragments, for the message panel's position.
+    let rect: NSRect
+    let marks: [NSView]
+    let area: NSTrackingArea
+    let content: ConsoleCodeDocPanel.Diagnostic
+}
+
+/// The marks of a diagnostic over one line fragment: an underline in the diagnostic's color and,
+/// for a deprecated use, a line through the text in the text color. Lets the mouse through to the
+/// text and the hover area below it.
+@_documentation(visibility: private)
+private final class DiagnosticMark: NSView {
+    var underlineColor: NSColor = .systemRed
+    /// From the top of the line fragment.
+    var underlineY: CGFloat = 0
+    /// From the top of the line fragment; `nil` for no strikethrough.
+    var strikethroughY: CGFloat?
+
+    override var isFlipped: Bool { true }
+
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.labelColor.setFill()
-        bounds.fill()
+        underlineColor.setFill()
+        NSRect(x: 0, y: underlineY - 0.5, width: bounds.width, height: 1).fill()
+        if let strikethroughY {
+            NSColor.labelColor.setFill()
+            NSRect(x: 0, y: strikethroughY - 0.5, width: bounds.width, height: 1).fill()
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

@@ -476,8 +476,7 @@ private nonisolated final class DiagnosticsMarker: Sendable {
             guard let range = diagnostic.characterRange(in: input) else { return nil }
             let isDeprecated = diagnostic.isDeprecated == true
             return LineHighlight(range: range,
-                                 // Struck through (SGR 9) and underlined like a warning
-                                 style: isDeprecated ? "9;" + styles.warning : diagnostic.isWarning ? styles.warning : styles.error,
+                                 style: isDeprecated ? styles.deprecated : diagnostic.isWarning ? styles.warning : styles.error,
                                  message: diagnostic.message,
                                  messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
                                  messagePrefixProperties: TextProperties(diagnostic.isWarning ? .yellow : .red, nil))
@@ -486,10 +485,15 @@ private nonisolated final class DiagnosticsMarker: Sendable {
 
     /// SGR parameters for the underlines. Curly and coloured underlines only where they were
     /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
-    /// that sticks, so every other terminal gets a straight underline.
+    /// that sticks, Warp draws both straight and white. Elsewhere the text takes the color, which
+    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2).
     struct Styles: Sendable {
         let error: String
         let warning: String
+        /// A use of something deprecated: struck through (SGR 9) and underlined like a warning.
+        /// Terminal.app doesn't strike through, so there it is also faint (SGR 2), to tell it
+        /// from a warning.
+        let deprecated: String
 
         init(environment: [String: String]) {
             let program = environment["TERM_PROGRAM"] ?? ""
@@ -499,7 +503,9 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                 (["iTerm.app", "ghostty", "WezTerm", "claude-desktop", "vscode"].contains(program) ||
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
-            warning = isExtended ? "4:3;58:5:214" : "4"
+            // Orange (256-color 214), like the Console's warnings
+            warning = isExtended ? "4:3;58:5:214" : "38;5;214;4"
+            deprecated = isExtended ? "9;4:3;58:5:214" : "2;9;38;5;214;4"
         }
     }
 }

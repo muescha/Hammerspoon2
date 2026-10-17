@@ -46,6 +46,19 @@ struct TypeScriptCompletionConsoleTests {
             )
         }
 
+        // Diagnostics before this point keep their marks while typing (no blinking).
+        @Test("finds where an edit starts", arguments: [
+            ("hs.hashing.md5(\"ha\")", "hs.hashing.md5(\"hab\")", 18),
+            ("abc", "abc", 3),
+            ("abc", "ab", 2),
+            ("abc", "xabc", 0),
+            ("'😀' + x", "'😀' + y", 7),
+        ])
+        @MainActor
+        func testChangeStart(old: String, new: String, expected: Int) {
+            #expect(ConsoleCodeEditorBridge.changeStart(from: old, to: new) == expected)
+        }
+
         @Test("narrowing keeps the candidates matching the longer stem")
         func testNarrowing() {
             let narrowed = makeResult().narrowed(to: "hs.application.FRO")
