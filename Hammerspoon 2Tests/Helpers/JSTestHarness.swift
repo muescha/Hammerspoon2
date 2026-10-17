@@ -19,8 +19,8 @@ import Testing
 /// Example usage:
 /// ```swift
 /// let harness = JSTestHarness()
-/// harness.loadModule(HSHashModule.self, as: "hash")
-/// let result = harness.eval("hs.hash.md5('hello')")
+/// harness.loadModule(HSHashModule.self, as: "hashing")
+/// let result = harness.eval("hs.hashing.md5('hello')")
 /// #expect(result == "5d41402abc4b2a76b9719d911017c592")
 /// ```
 class JSTestHarness {

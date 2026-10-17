@@ -50,9 +50,9 @@ struct HSInspectTests {
         @Test("A module shows its toString()")
         func testModuleUsesToString() throws {
             let harness = JSTestHarness()
-            harness.loadModule(HSHashModule.self, as: "hash")
-            let module = try #require(harness.evalValue("hs.hash"))
-            let expected = harness.evalString("String(hs.hash)")
+            harness.loadModule(HSHashModule.self, as: "hashing")
+            let module = try #require(harness.evalValue("hs.hashing"))
+            let expected = harness.evalString("String(hs.hashing)")
             #expect(NodeUtil.inspect(module, options: .standard) == expected)
         }
 

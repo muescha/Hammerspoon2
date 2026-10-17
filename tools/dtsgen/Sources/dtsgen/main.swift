@@ -2,8 +2,9 @@ import Foundation
 
 // dtsgen --repo <root> --out <dir> [--exports <enhancement-exports.json>] [--source-url <base>]
 //
-// Writes <dir>/swift.d.ts (the Swift-bridged API) and <dir>/swift.internal.d.ts
-// (SKIP_DOCS bridging helpers, only for type-checking the enhancements).
+// Writes <dir>/swift.d.ts (the Swift-bridged API), <dir>/swift.internal.d.ts
+// (SKIP_DOCS bridging helpers, only for type-checking the enhancements) and
+// <dir>/module-names.json (module folder → JavaScript module name, for the api.json script).
 
 struct Options {
     var repo = FileManager.default.currentDirectoryPath
@@ -30,8 +31,18 @@ struct DtsgenError: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
-/// Directory names that differ from their public JS module names (see HSMIDIModule.swift).
-let moduleNameOverrides = ["hs.filesystem": "hs.fs", "hs.midi_": "hs.midi"]
+/// The JavaScript name of each module class, from the accessors of `ModuleRootAPI`
+/// (`@objc var hashing: HSHashModule { get }` → `HSHashModule`: `hs.hashing`). A module's folder
+/// may be named differently (`hs.hash`, `hs.filesystem`, `hs.midi_`); this is the name that runs.
+func moduleNames(in root: ParsedFile) -> [String: String] {
+    var names: [String: String] = [:]
+    for proto in root.protocols where proto.name == "ModuleRootAPI" {
+        for member in proto.members where member.kind == .property {
+            if let type = member.swiftReturnType { names[type] = "hs.\(member.name)" }
+        }
+    }
+    return names
+}
 /// Protocols documented under a namespace other than their directory's (Modules/node/).
 let protocolNamespaceOverrides = ["NodeUtilModuleAPI": "util"]
 
@@ -80,7 +91,11 @@ func run() throws {
 
     // Root `hs` namespace: only documented members (the module accessors are undocumented).
     var root = Namespace(name: "hs", description: "Root Hammerspoon namespace")
-    for proto in parsed(app.appendingPathComponent("Engine/ModuleRoot.swift")).protocols where proto.name == "ModuleRootAPI" {
+    let moduleRoot = parsed(app.appendingPathComponent("Engine/ModuleRoot.swift"))
+    let classModuleNames = moduleNames(in: moduleRoot)
+    /// Folder → JavaScript module name, for the api.json script (classes outside a namespace).
+    var folderModuleNames: [String: String] = [:]
+    for proto in moduleRoot.protocols where proto.name == "ModuleRootAPI" {
         let documented = proto.members.filter { !$0.skipDocs && !$0.doc.isEmpty }
         root.methods += documented.filter { $0.kind == .method }
         root.properties += documented.filter { $0.kind == .property }
@@ -94,13 +109,17 @@ func run() throws {
         let dir = modulesDir.appendingPathComponent(dirName)
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDir), isDir.boolValue else { continue }
-        let moduleName = moduleNameOverrides[dirName] ?? dirName
+        let files = swiftFiles(in: dir, recursive: true).map { ($0, parsed($0)) }
+        // The name the module class has in ModuleRootAPI; folders without one (`console`,
+        // `node`) keep their own name.
+        let moduleClasses = files.flatMap { $0.1.protocols.filter { !$0.isType } }.flatMap { index.types(conformingTo: $0.name) }
+        let moduleName = moduleClasses.lazy.compactMap { classModuleNames[$0] }.first ?? dirName
+        folderModuleNames[dirName] = moduleName
 
         var byName: [String: Namespace] = [moduleName: Namespace(name: moduleName)]
         var order = [moduleName]
         var moduleDoc: DocComment?
-        for url in swiftFiles(in: dir, recursive: true) {
-            let file = parsed(url)
+        for (url, file) in files {
             if let doc = file.moduleDoc, moduleDoc == nil || url.lastPathComponent.contains("Module.swift") {
                 moduleDoc = doc
             }
@@ -158,6 +177,9 @@ func run() throws {
         .write(to: out.appendingPathComponent("swift.d.ts"), atomically: true, encoding: .utf8)
     try emitter.internalDeclarations(namespaces: namespaces, internalMembers: internalMembers)
         .write(to: out.appendingPathComponent("swift.internal.d.ts"), atomically: true, encoding: .utf8)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    try encoder.encode(folderModuleNames).write(to: out.appendingPathComponent("module-names.json"))
 
     let memberCount = namespaces.reduce(0) { $0 + $1.methods.count + $1.properties.count }
         + (types + namespaces.flatMap(\.types)).reduce(0) { $0 + $1.members.filter { !$0.skipDocs }.count }

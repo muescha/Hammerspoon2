@@ -80,8 +80,8 @@ Tests live in `Hammerspoon 2Tests/` and are integration tests â€” they test JSâ†
 
 ```swift
 let harness = JSTestHarness()
-harness.loadModule(HSHashModule.self, as: "hash")
-harness.expectEqual("hash.md5('hello')", "5d41402abc4b2a76b9719d911017c592")
+harness.loadModule(HSHashModule.self, as: "hashing")
+harness.expectEqual("hs.hashing.sha256('hello')", "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
 ```
 
 For async: `harness.registerCallback("name") { ... }` + `harness.waitFor(timeout:) { condition }`.

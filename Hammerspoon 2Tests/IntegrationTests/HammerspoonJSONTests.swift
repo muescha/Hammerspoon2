@@ -38,7 +38,7 @@ struct HammerspoonJSONTests {
         let harness = JSTestHarness()
         let module = HSHashModule(engineID: UUID())
         expose(module.hammerspoonJSON(in: harness.context), in: harness)
-        #expect(harness.evalString("v.__type") == "hs.hash")
+        #expect(harness.evalString("v.__type") == "hs.hashing")
         #expect(harness.evalString("v.__description") == module.toString())
     }
 
@@ -79,8 +79,8 @@ struct HammerspoonJSONTests {
     @Test("A module and hs itself carry the meta keys")
     func testModuleAndRootJSON() {
         let module = JSTestHarness()
-        module.loadModule(HSHashModule.self, as: "hash")
-        #expect(module.evalString("JSON.parse(JSON.stringify(hs.hash)).__type") == "hs.hash")
+        module.loadModule(HSHashModule.self, as: "hashing")
+        #expect(module.evalString("JSON.parse(JSON.stringify(hs.hashing)).__type") == "hs.hashing")
 
         let root = JSTestHarness()
         root.loadModuleRoot()

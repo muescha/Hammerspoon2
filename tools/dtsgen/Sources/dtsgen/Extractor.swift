@@ -76,6 +76,11 @@ final class ImplementationIndex {
         }
     }
 
+    /// The classes conforming to `protocolName` (in their declaration or an extension).
+    func types(conformingTo protocolName: String) -> [String] {
+        conformances.filter { $0.value.contains(protocolName) }.map(\.key).sorted()
+    }
+
     /// For `protocolName.method` with `paramCount` parameters: which parameters
     /// have a default value in a conforming class's implementation.
     func defaults(protocolName: String, method: String, paramCount: Int) -> [Bool]? {

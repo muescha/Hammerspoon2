@@ -29,8 +29,10 @@ const KIND = {
     Constructor: 512, Property: 1024, Method: 2048, Accessor: 262144, TypeAlias: 2097152,
 };
 
-// On-disk module folders whose JS names differ (see tools/dtsgen).
-const MODULE_DIR_NAMES = { 'hs.filesystem': 'hs.fs', 'hs.midi_': 'hs.midi' };
+// Module folder → JavaScript module name (`hs.hash` → `hs.hashing`), which tools/dtsgen
+// reads from ModuleRootAPI. Folders missing from it keep their own name.
+const MODULE_NAMES_FILE = path.join(ROOT, 'build', 'generated', 'dts', 'module-names.json');
+const MODULE_DIR_NAMES = fs.existsSync(MODULE_NAMES_FILE) ? JSON.parse(fs.readFileSync(MODULE_NAMES_FILE, 'utf8')) : {};
 
 // ---------------------------------------------------------------------------
 // Comments and types
