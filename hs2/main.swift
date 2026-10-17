@@ -449,10 +449,10 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     private let styles: Styles
     private let task = Mutex<Task<Void, Never>?>(nil)
 
-    init(client: HSIPCClient, lineReader: LineReader, environment: [String: String]) {
+    init(client: HSIPCClient, lineReader: LineReader, environment: [String: String], isDarkBackground: Bool?) {
         self.client = client
         unsafe self.lineReader = lineReader
-        self.styles = Styles(environment: environment)
+        self.styles = Styles(environment: environment, isDarkBackground: isDarkBackground)
     }
 
     /// Called on every change of the input: drops the pending check and starts a new one.
@@ -479,7 +479,7 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                                           style: diagnostic.isWarning ? styles.warning : styles.error,
                                           message: diagnostic.message,
                                           messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
-                                          messagePrefixProperties: TextProperties(diagnostic.isWarning ? Styles.orange : .red, nil))
+                                          messagePrefixProperties: TextProperties(diagnostic.isWarning ? .extended(styles.orange) : .red, nil))
             guard isDeprecated else { return [highlight] }
             if let style = styles.deprecatedWithoutUnderline {
                 return [LineHighlight(range: range, style: style, message: highlight.message,
@@ -496,8 +496,9 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
     /// that sticks, Warp draws both straight and white. Elsewhere the text takes the color, which
     /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2).
-    /// The orange is 256-color 166 (#d75f00): ANSI's 16 colors have none, and the lighter 214
-    /// was hard to read on a white background.
+    /// The orange is a 256-color one, as ANSI's 16 colors have none: 214 on a dark background,
+    /// 166 (#d75f00) on a light one or when the terminal doesn't say (OSC 11 with the logo),
+    /// since 214 is hard to read on white.
     struct Styles: Sendable {
         let error: String
         let warning: String
@@ -506,10 +507,11 @@ private nonisolated final class DiagnosticsMarker: Sendable {
         /// orange, without an underline. `nil` elsewhere: struck through (SGR 9, which
         /// Terminal.app ignores) and underlined like a warning.
         let deprecatedWithoutUnderline: String?
-        /// For "warning:" and "deprecated:" before the message
-        static let orange = TextColor.extended(166)
+        /// The orange's 256-color number, also for "warning:" and "deprecated:" before the message
+        let orange: UInt8
 
-        init(environment: [String: String]) {
+        init(environment: [String: String], isDarkBackground: Bool?) {
+            orange = isDarkBackground == true ? 214 : 166
             let program = environment["TERM_PROGRAM"] ?? ""
             let term = environment["TERM"] ?? ""
             let isMultiplexed = environment["TMUX"] != nil || term.hasPrefix("screen") || term.hasPrefix("tmux")
@@ -517,8 +519,8 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                 (["iTerm.app", "ghostty", "WezTerm", "claude-desktop", "vscode"].contains(program) ||
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
-            warning = isExtended ? "4:3;58:5:166" : "38;5;166;4"
-            deprecatedWithoutUnderline = program == "WarpTerminal" ? "9;38;5;166" : nil
+            warning = isExtended ? "4:3;58:5:\(orange)" : "38;5;\(orange);4"
+            deprecatedWithoutUnderline = program == "WarpTerminal" ? "9;38;5;\(orange)" : nil
         }
     }
 }
@@ -565,8 +567,10 @@ if greetingLogo.listRequested {
     greetingLogo.showList(beside: greeting)
     exit(0)
 }
+// Whether the terminal's background is dark, asked with the logo: the diagnostics' orange
+private var isDarkBackground: Bool? = nil
 if isInteractive {
-    greetingLogo.show(beside: greeting)
+    isDarkBackground = greetingLogo.show(beside: greeting)
     print()
 }
 
@@ -656,7 +660,8 @@ if let lr = lineReader {
     }
 
     if !noDiagnosticsFlag.wasSet {
-        let marker = DiagnosticsMarker(client: client, lineReader: lr, environment: ProcessInfo.processInfo.environment)
+        let marker = DiagnosticsMarker(client: client, lineReader: lr, environment: ProcessInfo.processInfo.environment,
+                                       isDarkBackground: isDarkBackground)
         lr.setInputChangedCallback { marker.inputChanged($0) }
     }
 }

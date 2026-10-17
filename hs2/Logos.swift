@@ -95,25 +95,29 @@ final class GreetingLogo {
     /// Whether `--logo-list` was given.
     var listRequested: Bool { listFlag.wasSet }
 
-    /// Prints the chosen logo with the three lines of `text` beside it.
-    func show(beside text: [String]) {
+    /// Prints the chosen logo with the three lines of `text` beside it. Returns whether the
+    /// terminal's background is dark (asked in the same go, for the colors of the diagnostics);
+    /// `nil` when the terminal didn't say.
+    @discardableResult
+    func show(beside text: [String]) -> Bool? {
         let name = logoFlag.value ?? Logo.defaultName
         let logo = Logo.named(name) ?? {
             FileHandle.standardError.write(Data("hs2: unknown logo '\(name)', see --logo-list\n".utf8))
             return Logo.named(Logo.defaultName)!
         }()
-        let terminal = TerminalQuery.run(images: logo.isAppIcon, version: false)
+        let terminal = TerminalQuery.run(images: logo.isAppIcon, version: false, background: true)
         if logo.isDoubleHeight && !terminal.doubleSizeLines {
             FileHandle.standardError.write(Data("hs2: this terminal isn't known to draw double-height lines, showing the \(Logo.fallbackName) logo\n".utf8))
             draw(Logo.named(Logo.fallbackName)!, beside: text, terminal: terminal)
-            return
+            return terminal.isDarkBackground
         }
         draw(logo, beside: text, terminal: terminal)
+        return terminal.isDarkBackground
     }
 
     /// Prints what the terminal supports, then every logo beside `text`.
     func showList(beside text: [String]) {
-        let terminal = TerminalQuery.run(images: true, version: true)
+        let terminal = TerminalQuery.run(images: true, version: true, background: true)
         print(SGR.dim + "── Terminal ──" + SGR.reset)
         for (label, value) in terminal.report { print("  " + label.padding(toLength: 22, withPad: " ", startingAt: 0) + value) }
         for (number, logo) in zip(1..., Logo.all) {
@@ -214,6 +218,13 @@ private struct TerminalInfo {
     var xtversion: String?
     var kittyGraphics = false
     var deviceAttributes: [Int] = []
+    /// The background color from OSC 11, red, green and blue from 0 to 1; `nil` without an answer.
+    var background: (red: Double, green: Double, blue: Double)?
+
+    /// Whether the background is dark (relative luminance below one half); `nil` if unknown.
+    var isDarkBackground: Bool? {
+        background.map { 0.2126 * $0.red + 0.7152 * $0.green + 0.0722 * $0.blue < 0.5 }
+    }
 
     /// iTerm2's image protocol can't be asked for: known terminals only.
     var iTerm2Images: Bool {
@@ -241,6 +252,10 @@ private struct TerminalInfo {
             ("iTerm2 images", iTerm2Images ? "\(yes), known terminal" : "unknown, can't be asked"),
             ("Double-height lines", doubleSizeLines ? "\(yes), known terminal" : "unknown, can't be asked"),
             ("Device attributes", DeviceAttributes.describe(deviceAttributes)),
+            ("Background", background.map { color in
+                let hex = [color.red, color.green, color.blue].map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined()
+                return "#\(hex), \(isDarkBackground == true ? "dark" : "light")"
+            } ?? "– (no answer)"),
             ("Logo shown by default", imageFormat.map { "icon, the app icon (\($0 == .kitty ? "kitty" : "iTerm2") protocol)" } ?? "boxed"),
         ]
     }
@@ -275,13 +290,14 @@ private enum DeviceAttributes {
 /// echo is off meanwhile, late replies are read away, and the line is cleared afterwards: a
 /// terminal that doesn't know a query may print it as text.
 private enum TerminalQuery {
-    /// Asks only what's needed: `images` for the app icon, `version` for the terminal's name.
-    static func run(images: Bool, version: Bool) -> TerminalInfo {
+    /// Asks only what's needed: `images` for the app icon, `version` for the terminal's name,
+    /// `background` for its background color (OSC 11).
+    static func run(images: Bool, version: Bool, background: Bool) -> TerminalInfo {
         let env = ProcessInfo.processInfo.environment
         var info = TerminalInfo(program: env["TERM_PROGRAM"], version: env["TERM_PROGRAM_VERSION"])
         // Known to show iTerm2 images: no need to ask for kitty's
         let askKitty = images && (version || !info.iTerm2Images)
-        guard askKitty || version,
+        guard askKitty || version || background,
               isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1, let tty = TTY() else { return info }
         defer { tty.finish() }
 
@@ -290,6 +306,9 @@ private enum TerminalQuery {
             info.kittyGraphics = kitty.contains("_Gi=31;OK")
             info.deviceAttributes = parseDeviceAttributes(kitty)
         }
+        if background {
+            info.background = parseBackground(tty.ask("\u{1B}]11;?\u{1B}\\"))
+        }
         if version {
             let version = tty.ask("\u{1B}[>0q")
             if let start = version.range(of: "\u{1B}P>|"), let end = version.range(of: "\u{1B}\\", range: start.upperBound..<version.endIndex) {
@@ -297,6 +316,19 @@ private enum TerminalQuery {
             }
         }
         return info
+    }
+
+    /// The color of an OSC 11 reply in `text`, "ESC ] 11 ; rgb:RRRR/GGGG/BBBB" (1 to 4 hex digits
+    /// each, ended by BEL or ST), as fractions from 0 to 1.
+    static func parseBackground(_ text: String) -> (red: Double, green: Double, blue: Double)? {
+        guard let start = text.range(of: "\u{1B}]11;rgb:") else { return nil }
+        let parts = text[start.upperBound...].prefix { $0.isHexDigit || $0 == "/" }.split(separator: "/")
+        guard parts.count == 3 else { return nil }
+        let values = parts.compactMap { part -> Double? in
+            guard (1...4).contains(part.count), let value = Int(part, radix: 16) else { return nil }
+            return Double(value) / Double((1 << (4 * part.count)) - 1)
+        }
+        return values.count == 3 ? (values[0], values[1], values[2]) : nil
     }
 
     /// The numbers of the last "ESC [ ? … c" reply in `text`.
