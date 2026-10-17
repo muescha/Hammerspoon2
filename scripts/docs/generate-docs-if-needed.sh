@@ -78,7 +78,8 @@ install_enhancements() {
     fi
 }
 
-# Copies the TypeScript compiler and its ES standard library declarations into
+# Copies the TypeScript compiler, its ES standard library declarations and the
+# Console's keyword descriptions (*keywords.d.ts) into
 # the app bundle's resources (TypeScript/), for the Console's "TypeScript
 # language service" completion engine (TypeScriptLanguageService.swift), which
 # runs typescript.js in its own JSContext together with hammerspoon.d.ts.
@@ -96,6 +97,8 @@ install_typescript_service() {
         cp -p "$TYPESCRIPT_LIB/typescript.js" "$dest/"
         # The ES libraries only: no DOM, web worker or scripthost declarations.
         find "$TYPESCRIPT_LIB" -maxdepth 1 \( -name 'lib.es*.d.ts' -o -name 'lib.decorators*.d.ts' \) -exec cp -p {} "$dest/" \;
+        # The keywords' descriptions (jskeywords.d.ts, tskeywords.d.ts), which TypeScript lacks
+        cp -p "Hammerspoon 2/Windows/Console/Completion/TypeScript/"*keywords.d.ts "$dest/"
         echo "Installed the TypeScript language service into $dest"
     fi
 }

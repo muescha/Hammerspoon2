@@ -196,6 +196,15 @@ actor TypeScriptLanguageService {
                 setFile.call(withArguments: [name, try String(contentsOf: libraryFolder.appendingPathComponent(name), encoding: .utf8)])
             }
             setFile.call(withArguments: ["hammerspoon.d.ts", try String(contentsOf: declarationsURL, encoding: .utf8)])
+            // The keywords of the input's language with their descriptions (jskeywords.d.ts for
+            // console.js, tskeywords.d.ts for console.ts). Without it keywords come undocumented.
+            let inputExtension = (context.objectForKeyedSubscript("__hsInputFile").toString() as NSString).pathExtension
+            let keywordsName = "\(inputExtension)keywords.d.ts"
+            if let keywords = try? String(contentsOf: libraryFolder.appendingPathComponent(keywordsName), encoding: .utf8) {
+                setFile.call(withArguments: [keywordsName, keywords])
+            } else {
+                log(warning: "Console: \(keywordsName) not bundled; keywords come without descriptions")
+            }
 
             self.context = context
             completeFunction = context.objectForKeyedSubscript("__hsComplete")
@@ -219,6 +228,9 @@ actor TypeScriptLanguageService {
     /// `runtime.d.ts` (globals that exist only at runtime), `session.js` (earlier Console lines)
     /// and `console.js` holding the text being completed.
     private static let hostScript = #"""
+    // The Console's input as TypeScript sees it. Its extension picks the language: TypeScript
+    // offers only JavaScript keywords for .js, and loadIfNeeded() loads `<ext>keywords.d.ts`.
+    var __hsInputFile = "console.js";
     var __hsFiles = {};
     var __hsVersions = {};
     function __hsSetFile(name, text) {
@@ -297,6 +309,32 @@ actor TypeScriptLanguageService {
         return "**Deprecated**" + (reason ? ": " + reason : "");
     }
 
+    // The keywords' descriptions from `<ext>keywords.d.ts`: the properties of `interface
+    // __HSKeywords`, keyed by keyword, with `syntax` (the @syntax forms) and `documentation`
+    // (the description and the @console note). Read once; null when the file isn't loaded.
+    var __hsKeywords;
+    function __hsKeywordDocs() {
+        if (__hsKeywords !== undefined) { return __hsKeywords; }
+        var checker = __hsService.getProgram().getTypeChecker();
+        var symbol = checker.resolveName("__HSKeywords", undefined, ts.SymbolFlags.Type, false);
+        if (!symbol) { return (__hsKeywords = null); }
+        __hsKeywords = {};
+        checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol)).forEach(function (property) {
+            var tags = property.getJsDocTags(checker);
+            var text = function (name) {
+                return tags.filter(function (tag) { return tag.name === name; })
+                    .map(function (tag) { return ts.displayPartsToString(tag.text || []).trim(); });
+            };
+            var note = text("console")[0];
+            __hsKeywords[property.getName()] = {
+                syntax: text("syntax"),
+                documentation: [ts.displayPartsToString(property.getDocumentationComment(checker)), note ? "**Console:** " + note : ""]
+                    .filter(function (part) { return part; }).join("\n\n")
+            };
+        });
+        return __hsKeywords;
+    }
+
     // Whether TypeScript marks a completion entry `@deprecated`.
     function __hsIsDeprecated(entry) {
         return (entry.kindModifiers || "").split(",").indexOf("deprecated") !== -1;
@@ -308,7 +346,7 @@ actor TypeScriptLanguageService {
     function __hsSymbolInfos(text) {
         var program = __hsService.getProgram();
         var checker = program.getTypeChecker();
-        var file = program.getSourceFile("console.js");
+        var file = program.getSourceFile(__hsInputFile);
         var pos = text.length;
         // The member access whose (possibly still missing) name ends at the cursor: `hs.window.`
         var access = null;
@@ -385,15 +423,15 @@ actor TypeScriptLanguageService {
     }
 
     function __hsDiagnostics(text, codes) {
-        __hsSetFile("console.js", text);
+        __hsSetFile(__hsInputFile, text);
         if (!__hsService) {
             __hsService = ts.createLanguageService(__hsHost, ts.createDocumentRegistry());
         }
-        var diagnostics = __hsService.getSemanticDiagnostics("console.js")
+        var diagnostics = __hsService.getSemanticDiagnostics(__hsInputFile)
             .filter(function (d) { return codes.indexOf(d.code) >= 0 && d.start !== undefined; });
         var program = __hsService.getProgram();
         var checker = program.getTypeChecker();
-        var file = program.getSourceFile("console.js");
+        var file = program.getSourceFile(__hsInputFile);
         return diagnostics.map(function (d) {
             var access = d.code === 2339 ? __hsPropertyAccess(file, d.start) : undefined;
             return [d.code, d.start, d.length, ts.flattenDiagnosticMessageText(d.messageText, "\n"),
@@ -435,16 +473,20 @@ actor TypeScriptLanguageService {
     }
 
     function __hsComplete(text, stem) {
-        __hsSetFile("console.js", text);
+        __hsSetFile(__hsInputFile, text);
         if (!__hsService) {
             __hsService = ts.createLanguageService(__hsHost, ts.createDocumentRegistry());
         }
-        var completions = __hsService.getCompletionsAtPosition("console.js", text.length, {});
+        var completions = __hsService.getCompletionsAtPosition(__hsInputFile, text.length, {});
         if (!completions) { return []; }
         var lowerStem = stem.toLowerCase();
         var entries = completions.entries
             // "warning" entries are just names seen in the file, offered when the type is unknown.
             .filter(function (e) { return e.kind !== "warning" && e.name.toLowerCase().indexOf(lowerStem) === 0; })
+            // Keywords the input's language has: TypeScript also offers some that only TypeScript
+            // knows (`as`, `satisfies`) or that have no use (`package`) in a .js file; those have
+            // no description in <ext>keywords.d.ts.
+            .filter(function (e) { var keywords = __hsKeywordDocs(); return e.kind !== "keyword" || !keywords || keywords[e.name]; })
             .sort(function (a, b) { return a.sortText < b.sortText ? -1 : a.sortText > b.sortText ? 1 : (a.name < b.name ? -1 : 1); })
             .slice(0, 1000);
         var infos = __hsSymbolInfos(text);
@@ -462,12 +504,17 @@ actor TypeScriptLanguageService {
                         deprecated: __hsIsDeprecated(e)
                     };
                 }
-                // Keywords have no docs or type.
+                // Keywords: their forms as the signature, and the description, from <ext>keywords.d.ts.
                 if (e.kind === "keyword") {
-                    return { name: e.name, kind: e.kind, parameters: null, signature: null, documentation: null, type: null };
+                    var keyword = (__hsKeywordDocs() || {})[e.name];
+                    return {
+                        name: e.name, kind: e.kind, parameters: null, type: null,
+                        signature: keyword && keyword.syntax.length ? keyword.syntax.join("\n") : null,
+                        documentation: keyword ? keyword.documentation : null
+                    };
                 }
                 // Not found by the checker pass (rare): the slower per-entry details.
-                var details = __hsService.getCompletionEntryDetails("console.js", text.length, e.name, {}, e.source, {}, e.data);
+                var details = __hsService.getCompletionEntryDetails(__hsInputFile, text.length, e.name, {}, e.source, {}, e.data);
                 var displayParts = details && details.displayParts || [];
                 var parameters = null;
                 if (__hsFunctionKinds[e.kind]) {

@@ -144,6 +144,23 @@ struct TypeScriptCompletionConsoleTests {
             #expect(members?.candidates.first { $0.name == "substring" }?.isDeprecated == false)
         }
 
+        // jskeywords.d.ts, which scripts/docs/generate-docs-if-needed.sh installs next to typescript.js
+        @Test("documents keywords with their forms and Console notes")
+        func testKeywordDocumentation() async throws {
+            let whileKeyword = try #require(await TypeScriptCompletionEngine.shared.complete(input: "whil")?.candidates.first { $0.name == "while" })
+            #expect(whileKeyword.signature == "while (condition) { … }")
+            #expect(whileKeyword.documentation?.isEmpty == false)
+
+            let awaitKeyword = try #require(await TypeScriptCompletionEngine.shared.complete(input: "awai")?.candidates.first { $0.name == "await" })
+            #expect(awaitKeyword.documentation?.contains("**Console:** ") == true)
+        }
+
+        @Test("offers only the keywords JavaScript has", arguments: ["as", "satisfies", "asserts", "accessor", "package"])
+        func testTypeScriptOnlyKeywords(keyword: String) async {
+            let names = await names(for: String(keyword.prefix(keyword.count - 1)))
+            #expect(names.contains(keyword) == false)
+        }
+
         @Test("hs2 gets the deprecation with the candidate")
         @MainActor
         func testDeprecatedOverIPC() async {

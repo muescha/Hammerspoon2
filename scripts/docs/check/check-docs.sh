@@ -37,6 +37,14 @@ if ! swift test --package-path tools/dtsgen; then
 fi
 echo "✓ dtsgen tests passed"
 
+# The Console's keyword descriptions against the keywords TypeScript offers
+echo
+echo "Checking the Console's keyword descriptions..."
+if ! node scripts/docs/check/check-console-keywords.js; then
+    echo "❌ Console keyword descriptions incomplete"
+    exit 1
+fi
+
 # Run the full documentation pipeline
 echo
 echo "Running documentation generation..."
