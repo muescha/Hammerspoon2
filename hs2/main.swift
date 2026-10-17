@@ -481,9 +481,14 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                                           messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
                                           // The terminal's own yellow (33, not the bright 93): readable on light backgrounds too
                                           messagePrefixProperties: TextProperties(diagnostic.isWarning ? .olive : .red, nil))
-            // Struck through as a highlight of its own: LineReader sends each style in its own
-            // escape sequence, and Warp ignores `9` combined with other parameters
-            return isDeprecated ? [LineHighlight(range: range, style: "9"), highlight] : [highlight]
+            guard isDeprecated else { return [highlight] }
+            if let style = styles.deprecatedWithoutUnderline {
+                return [LineHighlight(range: range, style: style, message: highlight.message,
+                                      messagePrefix: highlight.messagePrefix,
+                                      messagePrefixProperties: highlight.messagePrefixProperties)]
+            }
+            // Struck through as a highlight of its own, sent in its own escape sequence
+            return [LineHighlight(range: range, style: "9"), highlight]
         }
     }
 
@@ -497,6 +502,11 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     struct Styles: Sendable {
         let error: String
         let warning: String
+        /// A use of something deprecated in a terminal that can't strike through and underline
+        /// the same text: Warp draws only the underline then, so it gets struck through and
+        /// yellow, without an underline. `nil` elsewhere: struck through (SGR 9, which
+        /// Terminal.app ignores) and underlined like a warning.
+        let deprecatedWithoutUnderline: String?
 
         init(environment: [String: String]) {
             let program = environment["TERM_PROGRAM"] ?? ""
@@ -507,6 +517,7 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
             warning = isExtended ? "4:3;58:5:214" : "33;4"
+            deprecatedWithoutUnderline = program == "WarpTerminal" ? "9;33" : nil
         }
     }
 }
