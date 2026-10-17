@@ -472,17 +472,21 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     }
 
     private func highlights(for reply: HSIPCDiagnosticsReply, in input: String) -> [LineHighlight] {
-        reply.diagnostics.compactMap { diagnostic in
-            guard let range = diagnostic.characterRange(in: input) else { return nil }
+        reply.diagnostics.flatMap { diagnostic -> [LineHighlight] in
+            guard let range = diagnostic.characterRange(in: input) else { return [] }
             let isDeprecated = diagnostic.isDeprecated == true
-            return LineHighlight(range: range,
-                                 style: isDeprecated ? styles.deprecated : diagnostic.isWarning ? styles.warning : styles.error,
-                                 message: diagnostic.message,
-                                 messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
-                                 // The terminal's own yellow (33, not the bright 93): readable on light backgrounds too
-                                 messagePrefixProperties: TextProperties(diagnostic.isWarning ? .olive : .red, nil))
+            let highlight = LineHighlight(range: range,
+                                          style: diagnostic.isWarning ? styles.warning : styles.error,
+                                          message: diagnostic.message,
+                                          messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
+                                          // The terminal's own yellow (33, not the bright 93): readable on light backgrounds too
+                                          messagePrefixProperties: TextProperties(diagnostic.isWarning ? .olive : .red, nil))
+            // Struck through as a highlight of its own: LineReader sends each style in its own
+            // escape sequence, and Warp ignores `9` combined with other parameters
+            return isDeprecated ? [LineHighlight(range: range, style: "9"), highlight] : [highlight]
         }
     }
+
 
     /// SGR parameters for the underlines. Curly and coloured underlines only where they were
     /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
@@ -493,9 +497,6 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     struct Styles: Sendable {
         let error: String
         let warning: String
-        /// A use of something deprecated: struck through (SGR 9) and underlined like a warning.
-        /// Terminal.app doesn't strike through; there the message below names it.
-        let deprecated: String
 
         init(environment: [String: String]) {
             let program = environment["TERM_PROGRAM"] ?? ""
@@ -506,7 +507,6 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
             warning = isExtended ? "4:3;58:5:214" : "33;4"
-            deprecated = isExtended ? "9;4:3;58:5:214" : "9;33;4"
         }
     }
 }
