@@ -30,6 +30,13 @@ struct ConsoleCodeSuggestion: CodeSuggestionEntry {
     var targetPosition: CursorPosition? { nil }
     var sourcePreview: String? { showsPreview ? signature : nil }
     var deprecated: Bool { isDeprecated }
+    /// Deprecated names struck through, in the list's (dimmed) label color.
+    var attributedLabel: AttributedString? {
+        guard isDeprecated else { return nil }
+        var label = AttributedString(completion)
+        label.strikethroughStyle = .single
+        return label
+    }
 
     /// The letters and colors of the TypeDoc docs' kind icons (docs/typedoc-theme), so the
     /// Console and the docs look alike: just the colored letter (ƒ(x) for functions), no circle.
@@ -38,17 +45,22 @@ struct ConsoleCodeSuggestion: CodeSuggestionEntry {
     /// `.foregroundStyle(.white, imageColor)`, which turns every symbol layer it can recolor white
     /// — a plain letter or ƒ(x) symbol would come out white and invisible. A non-template image
     /// keeps its own color.
+    /// Grey for something deprecated: CodeEditSourceEditor's own grey for it can't recolor them.
     var image: Image {
-        Self.icons[kind] ?? Image(systemName: "questionmark")
+        (isDeprecated ? Self.deprecatedIcons : Self.icons)[kind] ?? Image(systemName: "questionmark")
     }
 
-    private static let icons: [ConsoleCompletionKind: Image] = {
+    private static let kinds: [ConsoleCompletionKind] = [.function, .property, .variable, .module, .classType, .interface, .enumType, .keyword]
+    private static let icons = makeIcons { color(of: $0) }
+    private static let deprecatedIcons = makeIcons { _ in .secondaryLabelColor }
+
+    private static func makeIcons(color: (ConsoleCompletionKind) -> NSColor) -> [ConsoleCompletionKind: Image] {
         var icons: [ConsoleCompletionKind: Image] = [:]
-        for kind in [ConsoleCompletionKind.function, .property, .variable, .module, .classType, .interface, .enumType, .keyword] {
-            icons[kind] = kind == .function ? functionIcon(color: color(of: kind)) : letterIcon(letter(of: kind), color: color(of: kind))
+        for kind in kinds {
+            icons[kind] = kind == .function ? functionIcon(color: color(kind)) : letterIcon(letter(of: kind), color: color(kind))
         }
         return icons
-    }()
+    }
 
     private static func letter(of kind: ConsoleCompletionKind) -> String {
         switch kind {

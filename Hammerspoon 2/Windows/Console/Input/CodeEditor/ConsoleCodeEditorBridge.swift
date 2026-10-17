@@ -57,6 +57,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
     private var diagnostics: [(rect: NSRect, content: ConsoleCodeDocPanel.Diagnostic)] = []
     /// One per entry in `diagnostics`; they report the mouse to `diagnosticHover`.
     private var diagnosticAreas: [NSTrackingArea] = []
+    /// The lines through uses of something deprecated, one per line fragment.
+    private var strikethroughs: [NSView] = []
     private let diagnosticHover = DiagnosticHoverTracker()
     /// Shows a hovered error's message above it. AppKit tooltips can only appear below the
     /// mouse, where they cover the next line.
@@ -493,7 +495,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
 
     // MARK: - Diagnostics
 
-    /// Underlines errors in red, likely wrong argument types in orange, and shows TypeScript's
+    /// Underlines errors in red, likely wrong argument types and uses of something deprecated in
+    /// orange (those also struck through), and shows TypeScript's
     /// message above them on hover: names declared a second time (`const win` again, also
     /// against earlier Console lines — JavaScriptCore would reject the line on Return), mistyped
     /// members with a suggestion, wrong argument counts, calling a non-function. Runs shortly
@@ -527,10 +530,19 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
             guard let first = rects.first else { continue }
             let rect = rects.dropFirst().reduce(first) { $0.union($1) }
             textView.emphasisManager?.addEmphases([Emphasis(range: range, style: .underline(color: issue.isWarning ? .systemOrange : .systemRed))], for: Self.diagnosticsEmphasisID)
+            if issue.isDeprecated {
+                // CodeEditTextView has no strikethrough emphasis, and CoreText doesn't draw the
+                // attribute, so a line of its own over each line fragment.
+                for lineRect in rects {
+                    let line = StrikethroughLine(frame: NSRect(x: lineRect.minX, y: lineRect.midY.rounded(.down), width: lineRect.width, height: 1))
+                    textView.addSubview(line)
+                    strikethroughs.append(line)
+                }
+            }
             let area = NSTrackingArea(rect: rect, options: [.mouseEnteredAndExited, .activeAlways], owner: diagnosticHover, userInfo: ["index": diagnostics.count])
             textView.addTrackingArea(area)
             diagnosticAreas.append(area)
-            diagnostics.append((rect, .init(code: issue.code, message: issue.displayMessage, isWarning: issue.isWarning)))
+            diagnostics.append((rect, .init(code: issue.code, message: issue.displayMessage, isWarning: issue.isWarning, isDeprecated: issue.isDeprecated)))
         }
     }
 
@@ -538,6 +550,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
         hideDiagnosticMessage()
         guard let textView = controller?.textView else { return }
         textView.emphasisManager?.removeEmphases(for: Self.diagnosticsEmphasisID)
+        strikethroughs.forEach { $0.removeFromSuperview() }
+        strikethroughs = []
         diagnosticAreas.forEach(textView.removeTrackingArea)
         diagnosticAreas = []
         diagnostics = []
@@ -715,4 +729,16 @@ private final class DiagnosticHoverTracker: NSResponder {
     override func mouseExited(with event: NSEvent) {
         onExit()
     }
+}
+
+/// A line through a use of something deprecated, in the text color; lets the mouse through to
+/// the text and the hover area below it.
+@_documentation(visibility: private)
+private final class StrikethroughLine: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.labelColor.setFill()
+        bounds.fill()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

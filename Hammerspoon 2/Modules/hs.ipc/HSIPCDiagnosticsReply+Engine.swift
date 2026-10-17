@@ -15,7 +15,8 @@ extension HSIPCDiagnosticsReply {
                      diagnose: (String) async -> [TypeScriptDiagnostic]) async -> HSIPCDiagnosticsReply {
         guard isEnabled, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .empty }
         return HSIPCDiagnosticsReply(diagnostics: await diagnose(text).map {
-            Diagnostic(location: $0.location, length: $0.length, message: $0.displayMessage, isWarning: $0.isWarning)
+            Diagnostic(location: $0.location, length: $0.length, message: $0.displayMessage, isWarning: $0.isWarning,
+                       isDeprecated: $0.isDeprecated ? true : nil)
         })
     }
 }

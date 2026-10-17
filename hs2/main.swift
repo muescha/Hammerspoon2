@@ -403,7 +403,10 @@ private nonisolated final class CompletionCache: Sendable {
 extension HSIPCCompletionReply {
     /// The menu's entries; each one's text is the whole line after choosing it.
     nonisolated var lineCompletions: [LineCompletion] {
-        candidates.map { LineCompletion(text: base + $0.insertion, label: $0.name, detail: $0.detail) }
+        candidates.map {
+            LineCompletion(text: base + $0.insertion, label: $0.name, detail: $0.detail,
+                           labelProperties: $0.deprecated == true ? .strikethrough : .empty)
+        }
     }
 }
 
@@ -471,10 +474,12 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     private func highlights(for reply: HSIPCDiagnosticsReply, in input: String) -> [LineHighlight] {
         reply.diagnostics.compactMap { diagnostic in
             guard let range = diagnostic.characterRange(in: input) else { return nil }
+            let isDeprecated = diagnostic.isDeprecated == true
             return LineHighlight(range: range,
-                                 style: diagnostic.isWarning ? styles.warning : styles.error,
+                                 // Struck through (SGR 9) and underlined like a warning
+                                 style: isDeprecated ? "9;" + styles.warning : diagnostic.isWarning ? styles.warning : styles.error,
                                  message: diagnostic.message,
-                                 messagePrefix: diagnostic.isWarning ? "warning: " : "error: ",
+                                 messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
                                  messagePrefixProperties: TextProperties(diagnostic.isWarning ? .yellow : .red, nil))
         }
     }

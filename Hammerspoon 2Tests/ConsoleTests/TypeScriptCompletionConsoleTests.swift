@@ -5,6 +5,7 @@
 
 import Testing
 import Foundation
+import SwiftUI
 @testable import Hammerspoon_2
 
 /// The TypeScript engine needs typescript.js and the ES libraries in the host app's bundle,
@@ -263,6 +264,29 @@ struct TypeScriptCompletionConsoleTests {
             #expect(argumentType.map(\.code) == [2345])
             #expect(argumentType.first?.isWarning == true)
             #expect(notCallable.first?.isWarning == false)
+        }
+
+        // TypeScript reports these only as suggestions; the ES library marks `escape` and `substr`.
+        @Test("flags uses of something deprecated as warnings, with the reason")
+        func testDeprecationDiagnostics() async throws {
+            let issues = await TypeScriptCompletionEngine.shared.diagnostics(in: "escape('a'); 'abc'.substr(1); 'abc'.substring(1)")
+            #expect(issues.map(\.location) == [0, 19])
+            #expect(issues.allSatisfy { $0.isDeprecated && $0.isWarning })
+            let escape = try #require(issues.first)
+            #expect(escape.message.hasPrefix("'escape' is deprecated: "))
+            #expect(escape.length == 6)
+        }
+
+        @Test("a deprecated suggestion is struck through in the code editor's list")
+        func testDeprecatedSuggestionLabel() throws {
+            let deprecated = ConsoleCodeSuggestion(completion: "substr(from, length)", signature: nil, docComment: nil,
+                                                   showsPreview: false, kind: .function, type: nil, isDeprecated: true)
+            let label = try #require(deprecated.attributedLabel)
+            #expect(label.strikethroughStyle == .single)
+            #expect(String(label.characters) == "substr(from, length)")
+            let current = ConsoleCodeSuggestion(completion: "substring(start, end)", signature: nil, docComment: nil,
+                                                showsPreview: false, kind: .function, type: nil, isDeprecated: false)
+            #expect(current.attributedLabel == nil)
         }
 
         @Test("knows ES2025 additions JavaScriptCore has, such as Math.f16round")

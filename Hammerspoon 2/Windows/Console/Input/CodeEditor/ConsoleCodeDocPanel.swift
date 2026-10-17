@@ -21,6 +21,8 @@ final class ConsoleCodeDocPanel {
         let code: Int
         let message: String
         let isWarning: Bool
+        /// A use of something deprecated: "Deprecated" instead of "Warning".
+        var isDeprecated = false
     }
 
     /// Wide enough for the docs' code examples (about 70 columns) not to wrap by default; the
@@ -264,7 +266,7 @@ final class ConsoleCodeDocPanel {
         return text
     }
 
-    /// A header with an icon, "Error"/"Warning" and the TypeScript code, then the message.
+    /// A header with an icon, "Error"/"Warning"/"Deprecated" and the TypeScript code, then the message.
     private static func diagnosticText(_ diagnostic: Diagnostic) -> NSAttributedString {
         let text = NSMutableAttributedString()
         let color: NSColor = diagnostic.isWarning ? .systemOrange : .systemRed
@@ -278,7 +280,7 @@ final class ConsoleCodeDocPanel {
             text.append(NSAttributedString(attachment: attachment))
             text.append(NSAttributedString(string: " "))
         }
-        text.append(NSAttributedString(string: diagnostic.isWarning ? "Warning" : "Error", attributes: [
+        text.append(NSAttributedString(string: diagnostic.isDeprecated ? "Deprecated" : diagnostic.isWarning ? "Warning" : "Error", attributes: [
             .font: NSFont.systemFont(ofSize: fontSize, weight: .semibold),
             .foregroundColor: NSColor.labelColor,
         ]))

@@ -36,8 +36,12 @@ nonisolated struct TypeScriptDiagnostic: Sendable {
     /// For 2339: the property chain before the dot (`win`, `config.keys`), when it can be checked
     /// at runtime without running code: no calls, and not declared in the checked text itself.
     var receiver: String? = nil
+    /// A use of something marked `@deprecated` (TypeScript's suggestion diagnostics 6385/6387):
+    /// struck through and underlined as a warning, not an error.
+    var isDeprecated = false
 
     var isWarning: Bool {
+        if isDeprecated { return true }
         if code == 2339 { return !isCertain }
         return TypeScriptLanguageService.warningDiagnosticCodes.contains(code)
     }
@@ -135,12 +139,13 @@ actor TypeScriptLanguageService {
                 .call(withArguments: [text, Array(codes)]),
               let items = result.toArray() as? [[Any]] else { return [] }
         return items.compactMap { item in
-            guard item.count == 6, let code = item[0] as? Int, let location = item[1] as? Int,
+            guard item.count == 7, let code = item[0] as? Int, let location = item[1] as? Int,
                   let length = item[2] as? Int, let message = item[3] as? String else { return nil }
             let receiver = item[5] as? String ?? ""
             return TypeScriptDiagnostic(code: code, location: location, length: length, message: message,
                                         isCertain: item[4] as? Bool ?? false,
-                                        receiver: receiver.isEmpty ? nil : receiver)
+                                        receiver: receiver.isEmpty ? nil : receiver,
+                                        isDeprecated: item[6] as? Bool ?? false)
         }
     }
 
@@ -429,6 +434,9 @@ actor TypeScriptLanguageService {
         }
         var diagnostics = __hsService.getSemanticDiagnostics(__hsInputFile)
             .filter(function (d) { return codes.indexOf(d.code) >= 0 && d.start !== undefined; });
+        // Uses of something marked @deprecated, which TypeScript reports only as suggestions.
+        var deprecations = __hsService.getSuggestionDiagnostics(__hsInputFile)
+            .filter(function (d) { return d.reportsDeprecated && d.start !== undefined; });
         var program = __hsService.getProgram();
         var checker = program.getTypeChecker();
         var file = program.getSourceFile(__hsInputFile);
@@ -436,8 +444,21 @@ actor TypeScriptLanguageService {
             var access = d.code === 2339 ? __hsPropertyAccess(file, d.start) : undefined;
             return [d.code, d.start, d.length, ts.flattenDiagnosticMessageText(d.messageText, "\n"),
                     !!access && __hsIsOnHammerspoonNamespace(checker, access),
-                    access ? __hsCheckableReceiver(checker, file, access.expression) : ""];
-        });
+                    access ? __hsCheckableReceiver(checker, file, access.expression) : "", false];
+        }).concat(deprecations.map(function (d) {
+            return [d.code, d.start, d.length, __hsDeprecationMessage(checker, file, d), false, "", true];
+        }));
+    }
+
+    // "'md5' is deprecated: <reason from the @deprecated tag>". TypeScript's own message names
+    // the whole signature ("The signature '(data: string): string' of 'hs.hashing.md5' is …").
+    function __hsDeprecationMessage(checker, file, diagnostic) {
+        var node = file ? ts.getTokenAtPosition(file, diagnostic.start) : undefined;
+        var symbol = node && checker.getSymbolAtLocation(node);
+        if (!symbol) { return ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"); }
+        var tag = symbol.getJsDocTags(checker).filter(function (t) { return t.name === "deprecated"; })[0];
+        var reason = tag ? ts.displayPartsToString(tag.text || []).trim() : "";
+        return "'" + symbol.getName() + "' is deprecated" + (reason ? ": " + reason : ".");
     }
 
     // The property access whose name starts at `start` (a 2339 diagnostic), if any.

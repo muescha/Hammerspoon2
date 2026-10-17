@@ -21,6 +21,9 @@ nonisolated struct HSIPCDiagnosticsReply: Codable, Sendable, Equatable {
         let message: String
         /// A likely, not a certain error: shown in yellow instead of red.
         let isWarning: Bool
+        /// A use of something marked `@deprecated`: struck through. Left out of the JSON
+        /// otherwise, so an `hs2` without it still reads the reply.
+        var isDeprecated: Bool? = nil
 
         /// The range in `text`'s `Character`s; `nil` when it doesn't fit `text` or is empty.
         /// Characters outside the BMP (emoji) count twice in UTF-16 but once here.

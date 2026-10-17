@@ -42,6 +42,18 @@ struct IPCDiagnosticsConsoleTests {
                 isWarning: false)])
         }
 
+        @Test("marks a use of something deprecated, and only that")
+        func testDeprecation() async throws {
+            let deprecation = TypeScriptDiagnostic(code: 6387, location: 0, length: 6,
+                                                   message: "'escape' is deprecated.", isDeprecated: true)
+            let reply = await HSIPCDiagnosticsReply.make(for: "escape('a'); const a = 2", isEnabled: true) { _ in
+                [deprecation, Self.redeclaration]
+            }
+            #expect(reply.diagnostics.map(\.isDeprecated) == [true, nil])
+            #expect(reply.diagnostics.first?.isWarning == true)
+            #expect(try #require(String(data: JSONEncoder().encode(reply.diagnostics[1]), encoding: .utf8)).contains("isDeprecated") == false)
+        }
+
         @Test("round-trips through its JSON")
         func testRoundTrip() {
             let reply = HSIPCDiagnosticsReply(diagnostics: [.init(location: 3, length: 2, message: "m", isWarning: true)])
