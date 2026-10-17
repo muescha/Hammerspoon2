@@ -479,20 +479,22 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                                  style: isDeprecated ? styles.deprecated : diagnostic.isWarning ? styles.warning : styles.error,
                                  message: diagnostic.message,
                                  messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
-                                 messagePrefixProperties: TextProperties(diagnostic.isWarning ? .yellow : .red, nil))
+                                 // The terminal's own yellow (33, not the bright 93): readable on light backgrounds too
+                                 messagePrefixProperties: TextProperties(diagnostic.isWarning ? .olive : .red, nil))
         }
     }
 
     /// SGR parameters for the underlines. Curly and coloured underlines only where they were
     /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
     /// that sticks, Warp draws both straight and white. Elsewhere the text takes the color, which
-    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2).
+    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2):
+    /// the terminal's own yellow (SGR 33), which its theme keeps readable on a light background
+    /// too, unlike a fixed orange.
     struct Styles: Sendable {
         let error: String
         let warning: String
         /// A use of something deprecated: struck through (SGR 9) and underlined like a warning.
-        /// Terminal.app doesn't strike through, so there it is also faint (SGR 2), to tell it
-        /// from a warning.
+        /// Terminal.app doesn't strike through; there the message below names it.
         let deprecated: String
 
         init(environment: [String: String]) {
@@ -503,9 +505,8 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                 (["iTerm.app", "ghostty", "WezTerm", "claude-desktop", "vscode"].contains(program) ||
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
-            // Orange (256-color 214), like the Console's warnings
-            warning = isExtended ? "4:3;58:5:214" : "38;5;214;4"
-            deprecated = isExtended ? "9;4:3;58:5:214" : "2;9;38;5;214;4"
+            warning = isExtended ? "4:3;58:5:214" : "33;4"
+            deprecated = isExtended ? "9;4:3;58:5:214" : "9;33;4"
         }
     }
 }
@@ -526,8 +527,16 @@ private final class ResultBox<T: Sendable>: @unchecked Sendable {
 // Restore the terminal on every exit: `exit(1)` from the connection's invalidation handler
 // (e.g. when Hammerspoon 2 restarts) would otherwise leave it in LineReader's raw mode, and
 // the shell's next output would run down the screen as a staircase.
+//
+// A program that was killed in raw mode (no `atexit`) can leave the terminal without output
+// processing: hs2's first lines then ran down the screen as a staircase, and hs2 kept that state
+// as the one to restore. So the settings hs2 relies on are reset first (like part of `stty sane`).
 private nonisolated(unsafe) var originalTerminalAttributes = termios()
 if isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAttributes) == 0 {
+    originalTerminalAttributes.c_oflag |= tcflag_t(OPOST | ONLCR)
+    originalTerminalAttributes.c_iflag |= tcflag_t(ICRNL)
+    originalTerminalAttributes.c_lflag |= tcflag_t(ICANON | ECHO | ISIG | IEXTEN)
+    _ = unsafe tcsetattr(STDIN_FILENO, TCSANOW, &originalTerminalAttributes)
     atexit {
         _ = unsafe tcsetattr(STDIN_FILENO, TCSANOW, &originalTerminalAttributes)
     }
