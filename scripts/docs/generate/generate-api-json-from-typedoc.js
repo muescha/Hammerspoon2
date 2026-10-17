@@ -50,6 +50,12 @@ function source(comment) {
     return null;
 }
 
+/** `{ deprecated: reason }` for a `@deprecated` tag (reason may be ''), else nothing. */
+function deprecation(comment) {
+    const tag = blockTags(comment, '@deprecated')[0];
+    return tag ? { deprecated: text(tag.content) } : {};
+}
+
 function examples(comment) {
     return blockTags(comment, '@example').map(tag => {
         const raw = text(tag.content);
@@ -137,6 +143,7 @@ function methodEntry(decl, fallbackFile) {
             description: text(blockTags(sig.comment, '@returns')[0]?.content),
         },
         notes: blockTags(sig.comment, '@remarks').map(t => text(t.content)),
+        ...deprecation(sig.comment),
         examples: examples(sig.comment),
         source: src.filePath.endsWith('.swift') ? 'swift' : 'typescript',
         filePath: src.filePath,
@@ -154,6 +161,7 @@ function propertyEntry(decl, fallbackFile) {
         readonly,
         description: text(decl.comment?.summary),
         notes: blockTags(decl.comment, '@remarks').map(t => text(t.content)),
+        ...deprecation(decl.comment),
         examples: examples(decl.comment),
         source: src.filePath.endsWith('.swift') ? 'swift' : 'typescript',
         filePath: src.filePath,
@@ -168,6 +176,7 @@ function typeEntry(decl) {
         name: decl.name,
         type: decl.kind === KIND.Interface ? 'interface' : 'class',
         description: text(decl.comment?.summary),
+        ...deprecation(decl.comment),
         methods: members.filter(c => c.kind === KIND.Method || c.kind === KIND.Constructor)
             .map(c => methodEntry(c, file)).filter(Boolean),
         properties: members.filter(c => c.kind === KIND.Property || c.kind === KIND.Accessor)
@@ -207,6 +216,7 @@ function main() {
         const name = prefix ? `${prefix}.${decl.name}` : decl.name;
         const mod = moduleFor(name);
         mod.description = text(decl.comment?.summary) || mod.description;
+        Object.assign(mod, deprecation(decl.comment));
         // Members without a source link come from the enhancement file.
         const enhancementFile = `Hammerspoon 2/Modules/${name}/${name}.ts`;
         for (const child of decl.children || []) {

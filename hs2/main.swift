@@ -417,12 +417,16 @@ extension HSIPCCompletionReply.Candidate {
 
     /// Shown dimmed next to the name: a method's parameters and return type from its signature
     /// (`(allWindows?: boolean): void`, `<S extends HSScreen>(predicate: …): this is S[]`),
-    /// otherwise the type.
+    /// otherwise the type; after "deprecated" when it is.
     nonisolated var detail: String? {
+        let signatureDetail: String?
         if let signature, let call = signature.firstMatch(of: try! Regex("\\b\(NSRegularExpression.escapedPattern(for: name))(?=[(<])")) {
-            return String(signature[call.range.upperBound...])
+            signatureDetail = String(signature[call.range.upperBound...])
+        } else {
+            signatureDetail = type
         }
-        return type
+        guard deprecated == true else { return signatureDetail }
+        return ["deprecated", signatureDetail].compactMap { $0 }.joined(separator: " ")
     }
 }
 

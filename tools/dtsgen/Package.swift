@@ -20,5 +20,13 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
             ]
         ),
+        // `swift test --package-path tools/dtsgen`
+        .testTarget(
+            name: "dtsgenTests",
+            dependencies: [
+                "dtsgen",
+                .product(name: "SwiftParser", package: "swift-syntax"),
+            ]
+        ),
     ]
 )

@@ -65,8 +65,11 @@ func run() throws {
         index.record(source.tree)
         sources[source.relativePath] = source
     }
+    var problems: [String] = []
     func parsed(_ url: URL) -> ParsedFile {
-        Extractor.parse(sources[relative(url)]!, index: index)
+        let file = Extractor.parse(sources[relative(url)]!, index: index)
+        problems += file.problems
+        return file
     }
 
     var internalMembers: [String: [Member]] = [:]
@@ -114,6 +117,7 @@ func run() throws {
                 if target != moduleName, byName[target]!.description.isEmpty {
                     byName[target]!.description = proto.doc.description
                 }
+                if let deprecation = proto.deprecation { byName[target]!.deprecation = deprecation }
                 let members = split(proto.members, into: target)
                 byName[target]!.methods += members.filter { $0.kind == .method }
                 byName[target]!.properties += members.filter { $0.kind == .property }
@@ -129,6 +133,11 @@ func run() throws {
     // Global types (Engine/Types)
     let types = swiftFiles(in: app.appendingPathComponent("Engine/Types"), recursive: false)
         .flatMap { parsed($0).protocols }
+
+    // Every one at once, as `path:line: error: …`, which Xcode shows at the line.
+    guard problems.isEmpty else {
+        throw DtsgenError("unsupported declarations:\n" + problems.map { "\(repo.path)/\($0)" }.joined(separator: "\n"))
+    }
 
     let typeNameProblems = index.typeNameProblems(declaredClasses: Set((types + namespaces.flatMap(\.types)).map(\.typeName)))
     guard typeNameProblems.isEmpty else {

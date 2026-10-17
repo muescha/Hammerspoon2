@@ -19,6 +19,8 @@ nonisolated struct TypeScriptCompletionEntry: Sendable {
     let type: String?
     /// The doc comment from `hammerspoon.d.ts` or the ES library, if any.
     let documentation: String?
+    /// Marked `@deprecated` (TypeScript's `kindModifiers`); the reason is in `documentation`.
+    var isDeprecated = false
 }
 
 /// A problem TypeScript found in the completed text, as a UTF-16 range.
@@ -157,7 +159,8 @@ actor TypeScriptLanguageService {
                 parameters: entry["parameters"] as? [String],
                 signature: (entry["signature"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                 type: (entry["type"] as? String).flatMap { $0.isEmpty ? nil : $0 },
-                documentation: (entry["documentation"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                documentation: (entry["documentation"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                isDeprecated: entry["deprecated"] as? Bool ?? false
             )
         }
     }
@@ -286,6 +289,19 @@ actor TypeScriptLanguageService {
         return blocks.join("\n\n");
     }
 
+    // `@deprecated` with its reason, shown before the description so it can't be missed.
+    function deprecatedMarkdown(tags) {
+        var tag = tags.filter(function (t) { return t.name === "deprecated"; })[0];
+        if (!tag) { return ""; }
+        var reason = ts.displayPartsToString(tag.text || []).trim();
+        return "**Deprecated**" + (reason ? ": " + reason : "");
+    }
+
+    // Whether TypeScript marks a completion entry `@deprecated`.
+    function __hsIsDeprecated(entry) {
+        return (entry.kindModifiers || "").split(",").indexOf("deprecated") !== -1;
+    }
+
     // Type, signature, parameters and docs for every symbol the completion can offer, from the
     // type checker in one pass: after a dot the members of the receiver's type, otherwise the
     // symbols in scope. Keyed by name.
@@ -324,8 +340,9 @@ actor TypeScriptLanguageService {
         symbols.forEach(function (symbol) {
             var name = symbol.getName();
             var info = { documentation: (symbol.flags & ts.SymbolFlags.Module)
-                ? namespaceDocumentation(symbol)
-                : [ts.displayPartsToString(symbol.getDocumentationComment(checker)), tagsMarkdown(symbol.getJsDocTags(checker))]
+                ? [deprecatedMarkdown(symbol.getJsDocTags(checker)), namespaceDocumentation(symbol)]
+                    .filter(function (part) { return part; }).join("\n\n")
+                : [deprecatedMarkdown(symbol.getJsDocTags(checker)), ts.displayPartsToString(symbol.getDocumentationComment(checker)), tagsMarkdown(symbol.getJsDocTags(checker))]
                     .filter(function (part) { return part; }).join("\n\n") };
             if (symbol.flags & ts.SymbolFlags.Module) {
                 info.signature = "namespace " + prefix + name;
@@ -441,7 +458,8 @@ actor TypeScriptLanguageService {
                         parameters: __hsFunctionKinds[e.kind] ? (info.parameters || []) : null,
                         signature: info.signature,
                         documentation: info.documentation,
-                        type: info.type
+                        type: info.type,
+                        deprecated: __hsIsDeprecated(e)
                     };
                 }
                 // Keywords have no docs or type.
@@ -462,7 +480,8 @@ actor TypeScriptLanguageService {
                     kind: e.kind,
                     parameters: parameters,
                     signature: ts.displayPartsToString(displayParts),
-                    documentation: ts.displayPartsToString(details && details.documentation || [])
+                    documentation: ts.displayPartsToString(details && details.documentation || []),
+                    deprecated: __hsIsDeprecated(e)
                 };
             });
     }

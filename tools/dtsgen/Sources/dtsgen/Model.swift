@@ -24,6 +24,8 @@ struct Member {
     /// Properties: `{Type}` on the first doc line.
     var propertyTSType: String?
     var doc: DocComment
+    /// From `@available(*, deprecated, …)`: `nil` when not deprecated, else the reason (may be empty).
+    var deprecation: String?
     var file: String
     var line: Int
 
@@ -36,6 +38,8 @@ struct ProtocolInfo {
     var name: String
     var isType: Bool
     var doc: DocComment
+    /// From `@available(*, deprecated, …)` on the protocol: the whole type or module.
+    var deprecation: String?
     var members: [Member]
     var file: String
 
@@ -61,6 +65,8 @@ struct StringEnum {
 struct Namespace {
     var name: String
     var description: String = ""
+    /// Set when the module's protocol is deprecated.
+    var deprecation: String?
     var methods: [Member] = []
     var properties: [Member] = []
     var types: [ProtocolInfo] = []

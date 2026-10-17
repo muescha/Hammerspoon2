@@ -47,7 +47,8 @@ final class TypeScriptCompletionEngine: ConsoleCompletionProviding {
                 signature: $0.signature,
                 documentation: $0.documentation,
                 kind: ConsoleCompletionKind(typeScriptKind: $0.kind),
-                type: $0.type ?? Self.type(for: $0)
+                type: $0.type ?? Self.type(for: $0),
+                isDeprecated: $0.isDeprecated
             )
         }, for: stem)
         guard !candidates.isEmpty else { return nil }

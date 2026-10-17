@@ -22,6 +22,8 @@ struct ConsoleCompletionResult {
         var kind: ConsoleCompletionKind? = nil
         /// The value's type, or a function's return type (`HSWindow[]`, `void`).
         var type: String? = nil
+        /// Marked `@deprecated`; the reason is in `documentation`.
+        var isDeprecated = false
     }
 
     /// Text that precedes the expression being completed (e.g. `"var x = "`).

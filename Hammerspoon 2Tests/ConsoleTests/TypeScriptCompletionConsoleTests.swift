@@ -130,6 +130,28 @@ struct TypeScriptCompletionConsoleTests {
             #expect(frontmost?.documentation?.isEmpty == false)
         }
 
+        // `@deprecated` in the ES library: `escape` (a global) and `String.prototype.substr` (a
+        // member); hammerspoon.d.ts gets it from `@available(*, deprecated)` the same way.
+        @Test("marks @deprecated entries and puts the reason first in their docs")
+        func testDeprecated() async {
+            let globals = await TypeScriptCompletionEngine.shared.complete(input: "escap")
+            let escape = globals?.candidates.first { $0.name == "escape" }
+            #expect(escape?.isDeprecated == true)
+            #expect(escape?.documentation?.hasPrefix("**Deprecated**: ") == true)
+
+            let members = await TypeScriptCompletionEngine.shared.complete(input: "\"a\".subs")
+            #expect(members?.candidates.first { $0.name == "substr" }?.isDeprecated == true)
+            #expect(members?.candidates.first { $0.name == "substring" }?.isDeprecated == false)
+        }
+
+        @Test("hs2 gets the deprecation with the candidate")
+        @MainActor
+        func testDeprecatedOverIPC() async {
+            let reply = await HSIPCCompletionReply.make(for: "\"a\".subs", isExplicit: true, engine: TypeScriptCompletionEngine.shared)
+            #expect(reply.candidates.first { $0.name == "substr" }?.deprecated == true)
+            #expect(reply.candidates.first { $0.name == "substring" }?.deprecated == nil)
+        }
+
         @Test("knows variables from earlier Console lines, with their type")
         func testSessionVariables() async {
             ConsoleSession.shared.record("const sessionTestApp = hs.application.frontmost()")

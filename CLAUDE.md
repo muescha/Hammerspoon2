@@ -95,6 +95,7 @@ Use the `/HSTests` skill when writing or reviewing tests.
 - **`JSConvertible` protocol** — used for custom bridging of Swift types to/from `JSValue`.
 - **SourceKit false positives:** SourceKit frequently reports "cannot find type" errors across files; these are not real compile errors.
 - **Docstrings:** All public API protocol methods require `///` doc comments with a `- Parameter:`, `- Returns:`, and `- Example:` block (used by the docs pipeline).
+- **Deprecation:** mark a bridged member (or a whole protocol) with `@available(*, deprecated, message: "…")` (also `renamed:`, or a platform with `deprecated: <version>`); dtsgen turns it into `@deprecated` for the docs, the Console and hs2. dtsgen refuses `unavailable`/`obsoleted:` on a JSExport member (JavaScript would still see it and crash: remove it from the protocol instead) and `- Deprecated:`/`@deprecated` in the `///` comment.
 
 ## Suggested skills
 

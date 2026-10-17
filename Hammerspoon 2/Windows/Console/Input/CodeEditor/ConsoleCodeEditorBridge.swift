@@ -169,7 +169,8 @@ final class ConsoleCodeEditorBridge: CodeSuggestionDelegate, TextViewCoordinator
                 docComment: $0.documentation,
                 showsPreview: showsPreview,
                 kind: $0.kind ?? ConsoleCompletionKind(guessingFrom: $0.completion),
-                type: showsType ? $0.type : nil
+                type: showsType ? $0.type : nil,
+                isDeprecated: $0.isDeprecated
             )
         }
     }

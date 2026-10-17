@@ -23,7 +23,8 @@ extension HSIPCCompletionReply {
         return HSIPCCompletionReply(
             base: result.base,
             candidates: result.candidates.map {
-                Candidate(name: $0.name, completion: $0.completion, signature: $0.signature, type: $0.type)
+                Candidate(name: $0.name, completion: $0.completion, signature: $0.signature, type: $0.type,
+                          deprecated: $0.isDeprecated ? true : nil)
             }
         )
     }

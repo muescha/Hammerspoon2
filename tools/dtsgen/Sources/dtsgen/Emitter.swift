@@ -59,11 +59,11 @@ struct Emitter {
         let indent = outer.isEmpty ? "    " : "        "
         var out: String
         if outer.isEmpty {
-            out = docBlock([ns.description], indent: "")
+            out = docBlock([ns.description] + deprecatedTag(ns.deprecation), indent: "")
             out += "declare namespace \(ns.name) {\n"
         } else {
             out = "declare namespace \(outer) {\n"
-            out += docBlock([ns.description], indent: "    ")
+            out += docBlock([ns.description] + deprecatedTag(ns.deprecation), indent: "    ")
             out += "    namespace \(path.last!) {\n"
         }
         for method in ns.methods where !exported.contains(method.name) {
@@ -72,12 +72,12 @@ struct Emitter {
             if tsName != method.name {
                 lines.append("@remarks TypeScript-only name -- `\(method.name)` is a reserved word in TypeScript declarations, but the actual JavaScript call is `\(ns.name).\(method.name)(...)`, not `\(ns.name).\(tsName)(...)`.")
             }
-            lines += remarks(method) + paramTags(method) + returnsTag(method) + exampleTags(method) + seeTag(method)
+            lines += remarks(method) + deprecatedTag(method.deprecation) + paramTags(method) + returnsTag(method) + exampleTags(method) + seeTag(method)
             out += docBlock(lines, indent: indent)
             out += "\(indent)function \(tsName)(\(paramList(method, allowOptional: true))): \(returnType(method));\n\n"
         }
         for prop in ns.properties where !exported.contains(prop.name) {
-            out += docBlock([prop.doc.description] + remarks(prop) + exampleTags(prop) + seeTag(prop), indent: indent)
+            out += docBlock([prop.doc.description] + remarks(prop) + deprecatedTag(prop.deprecation) + exampleTags(prop) + seeTag(prop), indent: indent)
             out += "\(indent)\(prop.isWritable ? "let" : "const") \(prop.name): \(propertyType(prop));\n\n"
         }
         out += outer.isEmpty ? "}\n\n" : "    }\n}\n\n"
@@ -87,10 +87,10 @@ struct Emitter {
 
     private func typeDeclaration(_ type: ProtocolInfo) -> String {
         let members = type.members.filter { !$0.skipDocs }
-        var out = docBlock([type.doc.description], indent: "")
+        var out = docBlock([type.doc.description] + deprecatedTag(type.deprecation), indent: "")
         out += "declare class \(type.typeName) {\n"
         if let initializer = members.first(where: { $0.kind == .initializer }) {
-            out += docBlock([initializer.doc.description] + paramTags(initializer) + exampleTags(initializer) + seeTag(initializer), indent: "    ")
+            out += docBlock([initializer.doc.description] + deprecatedTag(initializer.deprecation) + paramTags(initializer) + exampleTags(initializer) + seeTag(initializer), indent: "    ")
             out += "    constructor(\(paramList(initializer, allowOptional: false)));\n\n"
         }
         let methods = members.filter { $0.kind == .method }
@@ -107,13 +107,13 @@ struct Emitter {
     }
 
     private func classMethod(_ method: Member) -> String {
-        let lines = [method.doc.description] + remarks(method) + paramTags(method) + returnsTag(method) + exampleTags(method) + seeTag(method)
+        let lines = [method.doc.description] + remarks(method) + deprecatedTag(method.deprecation) + paramTags(method) + returnsTag(method) + exampleTags(method) + seeTag(method)
         return docBlock(lines, indent: "    ")
             + "    \(method.isStatic ? "static " : "")\(method.name)(\(paramList(method, allowOptional: true))): \(returnType(method));\n\n"
     }
 
     private func classProperty(_ prop: Member) -> String {
-        docBlock([prop.doc.description] + remarks(prop) + exampleTags(prop) + seeTag(prop), indent: "    ")
+        docBlock([prop.doc.description] + remarks(prop) + deprecatedTag(prop.deprecation) + exampleTags(prop) + seeTag(prop), indent: "    ")
             + "    \(prop.isStatic ? "static " : "")\(prop.isWritable ? "" : "readonly ")\(prop.name): \(propertyType(prop));\n\n"
     }
 
@@ -194,6 +194,12 @@ struct Emitter {
     private func remarks(_ m: Member) -> [String] {
         let notes = m.doc.notes
         return notes.isEmpty ? [] : ["@remarks " + notes.joined(separator: " ")]
+    }
+
+    /// `@deprecated` with its reason, from `@available(*, deprecated, …)` (see `Availability`).
+    private func deprecatedTag(_ deprecation: String?) -> [String] {
+        guard let deprecation else { return [] }
+        return [deprecation.isEmpty ? "@deprecated" : "@deprecated \(deprecation)"]
     }
 
     private func paramTags(_ m: Member) -> [String] {

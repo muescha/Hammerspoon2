@@ -7,6 +7,8 @@ struct ParsedFile {
     var protocols: [ProtocolInfo]
     /// `///` lines above the file's first `@objc protocol` (module documentation).
     var moduleDoc: DocComment?
+    /// Declarations dtsgen refuses, as `path:line: error: message` (see `Availability`).
+    var problems: [String] = []
 }
 
 /// Default-argument information from implementation classes, used to derive
@@ -100,6 +102,13 @@ enum Extractor {
             self.bytes = [UInt8](data)
             self.tree = Parser.parse(source: String(decoding: data, as: UTF8.self))
         }
+
+        /// A source from text, for the tests.
+        init(text: String, relativePath: String) {
+            self.relativePath = relativePath
+            self.bytes = Array(text.utf8)
+            self.tree = Parser.parse(source: text)
+        }
     }
 
     static func parse(_ file: Source, index: ImplementationIndex) -> ParsedFile {
@@ -120,6 +129,7 @@ enum Extractor {
 
         var protocols: [ProtocolInfo] = []
         var moduleDoc: DocComment?
+        var problems: [String] = []
         for decl in finder.found {
             guard let objc = objcAttribute(of: decl) else { continue }
             let objcOffset = objc.positionAfterSkippingLeadingTrivia.utf8Offset
@@ -132,19 +142,23 @@ enum Extractor {
             guard inheritance.contains("JSExport") || inheritance.contains("HSTypeAPI") else { continue }
             let doc = DocComment.collect(above: objcOffset, in: source, skipAttributes: true)
             guard !doc.skipDocs else { continue }
+            let availability = Availability(attributes: decl.attributes, doc: doc)
+            let protocolLine = decl.protocolKeyword.startLocation(converter: converter).line
+            problems += availability.problems.map { "\(relativePath):\(protocolLine): error: \($0)" }
 
             let members = decl.memberBlock.members.compactMap {
-                member(from: $0.decl, protocolName: decl.name.text, file: relativePath, converter: converter, index: index)
+                member(from: $0.decl, protocolName: decl.name.text, file: relativePath, converter: converter, index: index, problems: &problems)
             }
             protocols.append(ProtocolInfo(
                 name: decl.name.text,
                 isType: inheritance.contains("HSTypeAPI"),
                 doc: doc,
+                deprecation: availability.deprecation,
                 members: members,
                 file: relativePath
             ))
         }
-        return ParsedFile(protocols: protocols, moduleDoc: moduleDoc.flatMap { $0.isEmpty ? nil : $0 })
+        return ParsedFile(protocols: protocols, moduleDoc: moduleDoc.flatMap { $0.isEmpty ? nil : $0 }, problems: problems)
     }
 
     /// The `enum X: String` declarations at the top level of a file, with their raw values.
@@ -213,7 +227,18 @@ enum Extractor {
     }
 
     private static func member(from decl: DeclSyntax, protocolName: String, file: String,
-                               converter: SourceLocationConverter, index: ImplementationIndex) -> Member? {
+                               converter: SourceLocationConverter, index: ImplementationIndex,
+                               problems: inout [String]) -> Member? {
+        guard var member = memberIgnoringAvailability(from: decl, protocolName: protocolName, file: file, converter: converter, index: index),
+              let attributes = decl.asProtocol(WithAttributesSyntax.self)?.attributes else { return nil }
+        let availability = Availability(attributes: attributes, doc: member.doc)
+        problems += availability.problems.map { "\(file):\(member.line): error: \($0)" }
+        member.deprecation = availability.deprecation
+        return member
+    }
+
+    private static func memberIgnoringAvailability(from decl: DeclSyntax, protocolName: String, file: String,
+                                                   converter: SourceLocationConverter, index: ImplementationIndex) -> Member? {
         if let fn = decl.as(FunctionDeclSyntax.self) {
             let doc = docComment(of: fn, until: fn.funcKeyword)
             var params = params(fn.signature.parameterClause, doc: doc)

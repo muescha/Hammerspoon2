@@ -20,6 +20,8 @@ struct ConsoleCodeSuggestion: CodeSuggestionEntry {
     let kind: ConsoleCompletionKind
     /// Shown after the name when set.
     let type: String?
+    /// Drawn greyed with a warning sign by CodeEditSourceEditor.
+    let isDeprecated: Bool
 
     var label: String { completion }
     var detail: String? { type }
@@ -27,7 +29,7 @@ struct ConsoleCodeSuggestion: CodeSuggestionEntry {
     var pathComponents: [String]? { nil }
     var targetPosition: CursorPosition? { nil }
     var sourcePreview: String? { showsPreview ? signature : nil }
-    var deprecated: Bool { false }
+    var deprecated: Bool { isDeprecated }
 
     /// The letters and colors of the TypeDoc docs' kind icons (docs/typedoc-theme), so the
     /// Console and the docs look alike: just the colored letter (ƒ(x) for functions), no circle.

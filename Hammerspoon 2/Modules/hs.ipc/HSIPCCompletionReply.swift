@@ -24,6 +24,8 @@ nonisolated struct HSIPCCompletionReply: Codable, Sendable, Equatable {
         var signature: String? = nil
         /// The value's type, or a function's return type.
         var type: String? = nil
+        /// `true` when marked `@deprecated`; left out of the JSON otherwise.
+        var deprecated: Bool? = nil
     }
 
     /// The text before the completed name, which every candidate's `completion` follows. It

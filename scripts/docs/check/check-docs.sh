@@ -28,6 +28,15 @@ if [ ! -d "node_modules" ]; then
 fi
 echo "✓ Dependencies installed"
 
+# dtsgen's own tests (how @available and doc conventions become declarations)
+echo
+echo "Running dtsgen tests..."
+if ! swift test --package-path tools/dtsgen; then
+    echo "❌ dtsgen tests failed"
+    exit 1
+fi
+echo "✓ dtsgen tests passed"
+
 # Run the full documentation pipeline
 echo
 echo "Running documentation generation..."
