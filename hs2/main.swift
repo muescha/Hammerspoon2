@@ -435,7 +435,7 @@ extension HSIPCCompletionReply.Candidate {
 
 // MARK: - Errors while typing
 
-/// Marks TypeScript's errors in the input like the Console's code editor: red for errors, yellow
+/// Marks TypeScript's errors in the input like the Console's code editor: red for errors, orange
 /// for warnings, the message in a row below while the cursor is on one. Asks the app 150 ms after
 /// the last change, in the background, so typing never waits for it.
 private nonisolated final class DiagnosticsMarker: Sendable {
@@ -479,8 +479,7 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                                           style: diagnostic.isWarning ? styles.warning : styles.error,
                                           message: diagnostic.message,
                                           messagePrefix: isDeprecated ? "deprecated: " : diagnostic.isWarning ? "warning: " : "error: ",
-                                          // The terminal's own yellow (33, not the bright 93): readable on light backgrounds too
-                                          messagePrefixProperties: TextProperties(diagnostic.isWarning ? .olive : .red, nil))
+                                          messagePrefixProperties: TextProperties(diagnostic.isWarning ? Styles.orange : .red, nil))
             guard isDeprecated else { return [highlight] }
             if let style = styles.deprecatedWithoutUnderline {
                 return [LineHighlight(range: range, style: style, message: highlight.message,
@@ -496,17 +495,19 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     /// SGR parameters for the underlines. Curly and coloured underlines only where they were
     /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
     /// that sticks, Warp draws both straight and white. Elsewhere the text takes the color, which
-    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2):
-    /// the terminal's own yellow (SGR 33), which its theme keeps readable on a light background
-    /// too, unlike a fixed orange.
+    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2).
+    /// The orange is 256-color 166 (#d75f00): ANSI's 16 colors have none, and the lighter 214
+    /// was hard to read on a white background.
     struct Styles: Sendable {
         let error: String
         let warning: String
         /// A use of something deprecated in a terminal that can't strike through and underline
         /// the same text: Warp draws only the underline then, so it gets struck through and
-        /// yellow, without an underline. `nil` elsewhere: struck through (SGR 9, which
+        /// orange, without an underline. `nil` elsewhere: struck through (SGR 9, which
         /// Terminal.app ignores) and underlined like a warning.
         let deprecatedWithoutUnderline: String?
+        /// For "warning:" and "deprecated:" before the message
+        static let orange = TextColor.extended(166)
 
         init(environment: [String: String]) {
             let program = environment["TERM_PROGRAM"] ?? ""
@@ -516,8 +517,8 @@ private nonisolated final class DiagnosticsMarker: Sendable {
                 (["iTerm.app", "ghostty", "WezTerm", "claude-desktop", "vscode"].contains(program) ||
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
-            warning = isExtended ? "4:3;58:5:214" : "33;4"
-            deprecatedWithoutUnderline = program == "WarpTerminal" ? "9;33" : nil
+            warning = isExtended ? "4:3;58:5:166" : "38;5;166;4"
+            deprecatedWithoutUnderline = program == "WarpTerminal" ? "9;38;5;166" : nil
         }
     }
 }
