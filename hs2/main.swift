@@ -495,7 +495,8 @@ private nonisolated final class DiagnosticsMarker: Sendable {
     /// SGR parameters for the underlines. Curly and coloured underlines only where they were
     /// checked to work: Terminal.app reads `4:3` as a yellow background and `4:0` as a black one
     /// that sticks, Warp draws both straight and white. Elsewhere the text takes the color, which
-    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2).
+    /// the straight underline then has too (checked 2026-10-17 in Warp, Terminal.app, iTerm2;
+    /// Ghostty and Wave draw curly coloured ones, 2026-10-21).
     /// The orange is a 256-color one, as ANSI's 16 colors have none: 214 on a dark background,
     /// 166 (#d75f00) on a light one or when the terminal doesn't say (OSC 11 with the logo),
     /// since 214 is hard to read on white.
@@ -516,7 +517,7 @@ private nonisolated final class DiagnosticsMarker: Sendable {
             let term = environment["TERM"] ?? ""
             let isMultiplexed = environment["TMUX"] != nil || term.hasPrefix("screen") || term.hasPrefix("tmux")
             let isExtended = !isMultiplexed &&
-                (["iTerm.app", "ghostty", "WezTerm", "claude-desktop", "vscode"].contains(program) ||
+                (["iTerm.app", "ghostty", "WezTerm", "waveterm", "claude-desktop", "vscode"].contains(program) ||
                  ["xterm-kitty", "xterm-ghostty"].contains(term))
             error = isExtended ? "31;4:3;58:5:196" : "31;4"
             warning = isExtended ? "4:3;58:5:\(orange)" : "38;5;\(orange);4"
