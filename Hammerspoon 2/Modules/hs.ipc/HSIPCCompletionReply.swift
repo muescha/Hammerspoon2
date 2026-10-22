@@ -26,6 +26,9 @@ nonisolated struct HSIPCCompletionReply: Codable, Sendable, Equatable {
         var type: String? = nil
         /// `true` when marked `@deprecated`; left out of the JSON otherwise.
         var deprecated: Bool? = nil
+        /// `true` for a language keyword (`while`), whose `type` is its group ("JS keyword · loop")
+        /// and whose `signature` is a form of use, not a declaration; left out of the JSON otherwise.
+        var keyword: Bool? = nil
     }
 
     /// The text before the completed name, which every candidate's `completion` follows. It

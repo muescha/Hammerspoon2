@@ -163,6 +163,7 @@ struct TypeScriptCompletionConsoleTests {
         func testKeywordDocumentation() async throws {
             let whileKeyword = try #require(await TypeScriptCompletionEngine.shared.complete(input: "whil")?.candidates.first { $0.name == "while" })
             #expect(whileKeyword.signature == "while (condition) { … }")
+            #expect(whileKeyword.type == "JS keyword · loop")
             #expect(whileKeyword.documentation?.isEmpty == false)
 
             let awaitKeyword = try #require(await TypeScriptCompletionEngine.shared.complete(input: "awai")?.candidates.first { $0.name == "await" })
@@ -181,6 +182,16 @@ struct TypeScriptCompletionConsoleTests {
             let reply = await HSIPCCompletionReply.make(for: "\"a\".subs", isExplicit: true, engine: TypeScriptCompletionEngine.shared)
             #expect(reply.candidates.first { $0.name == "substr" }?.deprecated == true)
             #expect(reply.candidates.first { $0.name == "substring" }?.deprecated == nil)
+        }
+
+        @Test("hs2 gets a keyword marked as one, with its group as the type")
+        @MainActor
+        func testKeywordOverIPC() async throws {
+            let reply = await HSIPCCompletionReply.make(for: "supe", isExplicit: true, engine: TypeScriptCompletionEngine.shared)
+            let keyword = try #require(reply.candidates.first { $0.name == "super" })
+            #expect(keyword.keyword == true)
+            #expect(keyword.type == "JS keyword · class")
+            #expect(reply.candidates.first { $0.name != "super" }?.keyword == nil)
         }
 
         @Test("knows variables from earlier Console lines, with their type")

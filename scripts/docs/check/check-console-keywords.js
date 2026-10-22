@@ -70,6 +70,8 @@ function entries(ext) {
         names.push(keyword);
         if (!ts.getJSDocCommentsAndTags(member).some(doc => ts.isJSDoc(doc) && doc.comment)) problems.push(`${name}: "${keyword}" has no description`);
         if (!ts.getJSDocTags(member).some(tag => tag.tagName.text === 'syntax')) problems.push(`${name}: "${keyword}" has no @syntax`);
+        const categories = ts.getJSDocTags(member).filter(tag => tag.tagName.text === 'category' && tag.comment);
+        if (categories.length !== 1) problems.push(`${name}: "${keyword}" needs one @category, has ${categories.length}`);
     }
     return { names, problems };
 }

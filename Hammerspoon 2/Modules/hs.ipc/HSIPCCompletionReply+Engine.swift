@@ -24,7 +24,7 @@ extension HSIPCCompletionReply {
             base: result.base,
             candidates: result.candidates.map {
                 Candidate(name: $0.name, completion: $0.completion, signature: $0.signature, type: $0.type,
-                          deprecated: $0.isDeprecated ? true : nil)
+                          deprecated: $0.isDeprecated ? true : nil, keyword: $0.kind == .keyword ? true : nil)
             }
         )
     }

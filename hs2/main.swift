@@ -420,10 +420,12 @@ extension HSIPCCompletionReply.Candidate {
 
     /// Shown dimmed next to the name: a method's parameters and return type from its signature
     /// (`(allWindows?: boolean): void`, `<S extends HSScreen>(predicate: …): this is S[]`),
-    /// otherwise the type; after "deprecated" when it is.
+    /// otherwise the type; a keyword's group ("JS keyword · loop"); after "deprecated" when it is.
     nonisolated var detail: String? {
         let signatureDetail: String?
-        if let signature, let call = signature.firstMatch(of: try! Regex("\\b\(NSRegularExpression.escapedPattern(for: name))(?=[(<])")) {
+        if keyword == true {
+            signatureDetail = type
+        } else if let signature, let call = signature.firstMatch(of: try! Regex("\\b\(NSRegularExpression.escapedPattern(for: name))(?=[(<])")) {
             signatureDetail = String(signature[call.range.upperBound...])
         } else {
             signatureDetail = type

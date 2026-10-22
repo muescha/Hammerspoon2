@@ -315,8 +315,9 @@ actor TypeScriptLanguageService {
     }
 
     // The keywords' descriptions from `<ext>keywords.d.ts`: the properties of `interface
-    // __HSKeywords`, keyed by keyword, with `syntax` (the @syntax forms) and `documentation`
-    // (the description and the @console note). Read once; null when the file isn't loaded.
+    // __HSKeywords`, keyed by keyword, with `syntax` (the @syntax forms), `category` (the list's
+    // detail, "JS keyword · loop") and `documentation` (the description and the @console note).
+    // Read once; null when the file isn't loaded.
     var __hsKeywords;
     function __hsKeywordDocs() {
         if (__hsKeywords !== undefined) { return __hsKeywords; }
@@ -331,8 +332,10 @@ actor TypeScriptLanguageService {
                     .map(function (tag) { return ts.displayPartsToString(tag.text || []).trim(); });
             };
             var note = text("console")[0];
+            var category = text("category")[0];
             __hsKeywords[property.getName()] = {
                 syntax: text("syntax"),
+                category: (/\.ts$/.test(__hsInputFile) ? "TS keyword" : "JS keyword") + (category ? " · " + category : ""),
                 documentation: [ts.displayPartsToString(property.getDocumentationComment(checker)), note ? "**Console:** " + note : ""]
                     .filter(function (part) { return part; }).join("\n\n")
             };
@@ -529,7 +532,7 @@ actor TypeScriptLanguageService {
                 if (e.kind === "keyword") {
                     var keyword = (__hsKeywordDocs() || {})[e.name];
                     return {
-                        name: e.name, kind: e.kind, parameters: null, type: null,
+                        name: e.name, kind: e.kind, parameters: null, type: keyword ? keyword.category : null,
                         signature: keyword && keyword.syntax.length ? keyword.syntax.join("\n") : null,
                         documentation: keyword ? keyword.documentation : null
                     };
