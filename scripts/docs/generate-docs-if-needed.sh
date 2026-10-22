@@ -79,8 +79,8 @@ install_enhancements() {
 }
 
 # Copies the TypeScript compiler, its ES standard library declarations and the
-# Console's keyword descriptions (*keywords.d.ts) into
-# the app bundle's resources (TypeScript/), for the Console's "TypeScript
+# Console's keyword and built-in global descriptions (*keywords.d.ts,
+# jsglobals.d.ts) into the app bundle's resources (TypeScript/), for the Console's "TypeScript
 # language service" completion engine (TypeScriptLanguageService.swift), which
 # runs typescript.js in its own JSContext together with hammerspoon.d.ts.
 # Runtime code like the enhancements, so it is installed on every build. Without
@@ -99,6 +99,8 @@ install_typescript_service() {
         find "$TYPESCRIPT_LIB" -maxdepth 1 \( -name 'lib.es*.d.ts' -o -name 'lib.decorators*.d.ts' \) -exec cp -p {} "$dest/" \;
         # The keywords' descriptions (jskeywords.d.ts, tskeywords.d.ts), which TypeScript lacks
         cp -p "Hammerspoon 2/Windows/Console/Completion/TypeScript/"*keywords.d.ts "$dest/"
+        # The descriptions of the built-in globals TypeScript leaves undocumented (Intl, Reflect, …)
+        cp -p "Hammerspoon 2/Windows/Console/Completion/TypeScript/jsglobals.d.ts" "$dest/"
         echo "Installed the TypeScript language service into $dest"
     fi
 }

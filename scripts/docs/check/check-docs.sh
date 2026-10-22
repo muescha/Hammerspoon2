@@ -45,6 +45,14 @@ if ! node scripts/docs/check/check-console-keywords.js; then
     exit 1
 fi
 
+# The Console's descriptions of the built-in globals TypeScript leaves undocumented
+echo
+echo "Checking the Console's built-in global descriptions..."
+if ! node scripts/docs/check/check-console-globals.js; then
+    echo "❌ Console built-in global descriptions incomplete"
+    exit 1
+fi
+
 # Run the full documentation pipeline
 echo
 echo "Running documentation generation..."

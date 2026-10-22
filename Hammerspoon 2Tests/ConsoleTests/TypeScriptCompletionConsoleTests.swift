@@ -170,6 +170,13 @@ struct TypeScriptCompletionConsoleTests {
             #expect(awaitKeyword.documentation?.contains("**Console:** ") == true)
         }
 
+        // jsglobals.d.ts, which scripts/docs/generate-docs-if-needed.sh installs next to typescript.js
+        @Test("documents the built-in globals the library leaves undocumented", arguments: ["Intl", "Reflect", "globalThis", "Array"])
+        func testGlobalDocumentation(name: String) async throws {
+            let global = try #require(await TypeScriptCompletionEngine.shared.complete(input: String(name.prefix(name.count - 1)))?.candidates.first { $0.name == name })
+            #expect(global.documentation?.isEmpty == false)
+        }
+
         @Test("offers only the keywords JavaScript has", arguments: ["as", "satisfies", "asserts", "accessor", "package"])
         func testTypeScriptOnlyKeywords(keyword: String) async {
             let names = await names(for: String(keyword.prefix(keyword.count - 1)))

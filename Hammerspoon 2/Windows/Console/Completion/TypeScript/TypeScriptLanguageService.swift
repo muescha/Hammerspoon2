@@ -210,6 +210,12 @@ actor TypeScriptLanguageService {
             } else {
                 log(warning: "Console: \(keywordsName) not bundled; keywords come without descriptions")
             }
+            // Descriptions of the built-in globals TypeScript leaves undocumented (Intl, Reflect, …).
+            if let globals = try? String(contentsOf: libraryFolder.appendingPathComponent("jsglobals.d.ts"), encoding: .utf8) {
+                setFile.call(withArguments: ["jsglobals.d.ts", globals])
+            } else {
+                log(warning: "Console: jsglobals.d.ts not bundled; some built-in globals come without descriptions")
+            }
 
             self.context = context
             completeFunction = context.objectForKeyedSubscript("__hsComplete")
@@ -343,6 +349,33 @@ actor TypeScriptLanguageService {
         return __hsKeywords;
     }
 
+    // The built-in globals' descriptions from `jsglobals.d.ts`: the properties of `interface
+    // __HSGlobals`, keyed by name, as Markdown (the description and the @console note). Read
+    // once; null when the file isn't loaded.
+    var __hsGlobals;
+    function __hsGlobalDocs() {
+        if (__hsGlobals !== undefined) { return __hsGlobals; }
+        var checker = __hsService.getProgram().getTypeChecker();
+        var symbol = checker.resolveName("__HSGlobals", undefined, ts.SymbolFlags.Type, false);
+        if (!symbol) { return (__hsGlobals = null); }
+        __hsGlobals = {};
+        checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol)).forEach(function (property) {
+            var note = property.getJsDocTags(checker).filter(function (tag) { return tag.name === "console"; })
+                .map(function (tag) { return ts.displayPartsToString(tag.text || []).trim(); })[0];
+            __hsGlobals[property.getName()] = [ts.displayPartsToString(property.getDocumentationComment(checker)), note ? "**Console:** " + note : ""]
+                .filter(function (part) { return part; }).join("\n\n");
+        });
+        return __hsGlobals;
+    }
+
+    // Whether a symbol comes from TypeScript's library only (`globalThis` has no declaration at
+    // all), so a variable of the same name from the Console's input keeps its own documentation.
+    function __hsIsLibrarySymbol(symbol) {
+        return (symbol.declarations || []).every(function (declaration) {
+            return /(^|\/)lib\.[^\/]*\.d\.ts$/.test(declaration.getSourceFile().fileName);
+        });
+    }
+
     // Whether TypeScript marks a completion entry `@deprecated`.
     function __hsIsDeprecated(entry) {
         return (entry.kindModifiers || "").split(",").indexOf("deprecated") !== -1;
@@ -390,6 +423,10 @@ actor TypeScriptLanguageService {
                     .filter(function (part) { return part; }).join("\n\n")
                 : [deprecatedMarkdown(symbol.getJsDocTags(checker)), ts.displayPartsToString(symbol.getDocumentationComment(checker)), tagsMarkdown(symbol.getJsDocTags(checker))]
                     .filter(function (part) { return part; }).join("\n\n") };
+            // A built-in global the library leaves undocumented: the description from jsglobals.d.ts.
+            if (!info.documentation && !container && __hsIsLibrarySymbol(symbol)) {
+                info.documentation = (__hsGlobalDocs() || {})[name] || "";
+            }
             if (symbol.flags & ts.SymbolFlags.Module) {
                 info.signature = "namespace " + prefix + name;
             } else {
