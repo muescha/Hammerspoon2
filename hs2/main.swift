@@ -550,9 +550,9 @@ private final class ResultBox<T: Sendable>: @unchecked Sendable {
 // as the one to restore. So the settings hs2 relies on are reset first (like part of `stty sane`).
 private nonisolated(unsafe) var originalTerminalAttributes = termios()
 if isatty(STDIN_FILENO) == 1, unsafe tcgetattr(STDIN_FILENO, &originalTerminalAttributes) == 0 {
-    originalTerminalAttributes.c_oflag |= tcflag_t(OPOST | ONLCR)
-    originalTerminalAttributes.c_iflag |= tcflag_t(ICRNL)
-    originalTerminalAttributes.c_lflag |= tcflag_t(ICANON | ECHO | ISIG | IEXTEN)
+    unsafe originalTerminalAttributes.c_oflag |= tcflag_t(OPOST | ONLCR)
+    unsafe originalTerminalAttributes.c_iflag |= tcflag_t(ICRNL)
+    unsafe originalTerminalAttributes.c_lflag |= tcflag_t(ICANON | ECHO | ISIG | IEXTEN)
     _ = unsafe tcsetattr(STDIN_FILENO, TCSANOW, &originalTerminalAttributes)
     atexit {
         _ = unsafe tcsetattr(STDIN_FILENO, TCSANOW, &originalTerminalAttributes)
