@@ -67,4 +67,53 @@ nonisolated struct HammerspoonLogLine {
     var plainText: String {
         segments.map(\.text).joined()
     }
+
+    /// `text` with each line longer than `width` broken at spaces, for a terminal, which would
+    /// break it anywhere, mid-word too. A broken line continues under its text: below a list
+    /// item's text, not its `- `. Lines indented by four spaces (code) and words longer than
+    /// `width` stay as they are. `highlights` (UTF-16 ranges in `text`) move with the text.
+    static func wrapped(_ text: String, highlights: [HammerspoonCodeSpan], width: Int)
+        -> (text: String, highlights: [HammerspoonCodeSpan]) {
+        guard width > 0 else { return (text, highlights) }
+        var result = ""
+        // Where an indent went in, as (UTF-16 offset in `text`, its length)
+        var insertions: [(location: Int, length: Int)] = []
+        var lineStart = 0
+        for (index, line) in text.components(separatedBy: "\n").enumerated() {
+            if index > 0 { result += "\n" }
+            defer { lineStart += line.utf16.count + 1 }
+            guard line.count > width, !line.hasPrefix("    ") else {
+                result += line
+                continue
+            }
+            let leading = line.prefix { $0 == " " }.count
+            let marker = line.dropFirst(leading).firstMatch(of: #/^([-*+]|\d+[.)]) /#)?.output.0.count ?? 0
+            let indent = String(repeating: " ", count: min(leading + marker, width / 2))
+            var column = 0
+            var location = lineStart
+            for (wordIndex, word) in line.components(separatedBy: " ").enumerated() {
+                if wordIndex > 0 {
+                    // The space before `word` becomes the line break, the indent comes after it
+                    if column > indent.count, column + 1 + word.count > width {
+                        result += "\n" + indent
+                        insertions.append((location, indent.utf16.count))
+                        column = indent.count
+                    } else {
+                        result += " "
+                        column += 1
+                    }
+                }
+                result += word
+                column += word.count
+                location += word.utf16.count + 1
+            }
+        }
+        let moved = highlights.map { span in
+            let before = insertions.filter { $0.location <= span.location }.reduce(0) { $0 + $1.length }
+            let inside = insertions.filter { span.location < $0.location && $0.location < span.location + span.length }
+                .reduce(0) { $0 + $1.length }
+            return HammerspoonCodeSpan(location: span.location + before, length: span.length + inside, color: span.color)
+        }
+        return (result, moved)
+    }
 }

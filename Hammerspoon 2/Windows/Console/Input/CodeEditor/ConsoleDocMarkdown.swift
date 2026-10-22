@@ -7,7 +7,8 @@ import AppKit
 
 /// Renders the Markdown in doc comments for `ConsoleCodeDocPanel`: code blocks (highlighted as
 /// JavaScript, without the fences, in a box with line numbers and a copy button), `##` headings, `code` and
-/// ``symbol`` spans, **bold**, and links (just their text). Anything else stays plain text.
+/// ``symbol`` spans, **bold**, and links (just their text). Anything else stays plain text; the
+/// lines of a paragraph are joined (`DocMarkdown.joiningSoftBreaks`), and the panel wraps them.
 @_documentation(visibility: private)
 enum ConsoleDocMarkdown {
     /// Marks a code block; the value is a `CodeBlock`. The panel's text view draws the box, the
@@ -82,7 +83,7 @@ enum ConsoleDocMarkdown {
             }
         }
 
-        for line in markdown.components(separatedBy: "\n") {
+        for line in DocMarkdown.joiningSoftBreaks(markdown).components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") {
                 if let lines = codeLines {

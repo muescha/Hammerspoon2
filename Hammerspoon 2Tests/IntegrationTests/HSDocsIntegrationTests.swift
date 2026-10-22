@@ -207,6 +207,64 @@ struct HSDocsIntegrationTests {
         #expect(line.segments.last?.highlights == spans)
     }
 
+    // MARK: - Line breaks
+
+    @Test("A paragraph's lines are joined, blocks and hard breaks keep their own lines")
+    func softBreaksJoined() {
+        let markdown = """
+            The first
+            paragraph.
+
+            - an item
+              continued
+            1. numbered
+            ## Heading
+            Text with a hard break\\
+            after it\u{20}\u{20}
+            and two spaces.
+            ```
+            let a = 1
+            let b = 2
+            ```
+            > quote
+            | table |
+            """
+        #expect(DocMarkdown.joiningSoftBreaks(markdown) == """
+            The first paragraph.
+
+            - an item continued
+            1. numbered
+            ## Heading
+            Text with a hard break
+            after it
+            and two spaces.
+            ```
+            let a = 1
+            let b = 2
+            ```
+            > quote
+            | table |
+            """)
+    }
+
+    @Test("hs2 breaks long lines at spaces, under a list item's text, and leaves code alone")
+    func wrappedToWidth() {
+        let text = "one two three four\n- alpha beta gamma\n    code code code code\nlongword"
+        #expect(HammerspoonLogLine.wrapped(text, highlights: [], width: 10).text
+                == "one two\nthree four\n- alpha\n  beta\n  gamma\n    code code code code\nlongword")
+    }
+
+    @Test("Colors move with the text when a broken line gets an indent")
+    func wrappedMovesHighlights() {
+        // `- aaa bbb ccc`: "ccc" moves to its own line, indented by two
+        let spans = [HammerspoonCodeSpan(location: 10, length: 3, color: .type),
+                     HammerspoonCodeSpan(location: 2, length: 7, color: .heading)]
+        let (text, moved) = HammerspoonLogLine.wrapped("- aaa bbb ccc", highlights: spans, width: 9)
+        #expect(text == "- aaa bbb\n  ccc")
+        #expect(moved[0] == HammerspoonCodeSpan(location: 12, length: 3, color: .type))
+        #expect(moved[1] == HammerspoonCodeSpan(location: 2, length: 7, color: .heading))
+    }
+
     @Test("A ?name line isn't recorded for the completion")
     func helpLineNotRecorded() {
         let before = ConsoleSession.shared.source

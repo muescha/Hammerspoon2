@@ -60,7 +60,8 @@ enum HSDocsHelp {
 ///
 /// Headings and **bold** become `heading` (bold), `code` and ``symbols`` the type color, links
 /// their text. Code blocks lose their fences and are indented by four spaces, with syntax colors.
-/// A blank line comes before every heading and before and after every code block.
+/// A blank line comes before every heading and before and after every code block. A paragraph is
+/// one line (`DocMarkdown.joiningSoftBreaks`); hs2 wraps it to the terminal's width.
 @_documentation(visibility: private)
 @MainActor
 struct HSDocsText {
@@ -99,7 +100,7 @@ struct HSDocsText {
         // Set at a code block's fences: like a heading, the next line gets a blank line before it,
         // unless there already is one
         var separatesNext = false
-        for line in markdown.components(separatedBy: "\n") {
+        for line in DocMarkdown.joiningSoftBreaks(markdown).components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") {
                 isInCode.toggle()

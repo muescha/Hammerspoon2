@@ -83,6 +83,13 @@ private nonisolated func writeStderr(_ s: String) {
     }
 }
 
+/// The width of the terminal `descriptor` writes to; `nil` when it isn't one.
+private nonisolated func terminalColumns(_ descriptor: Int32) -> Int? {
+    var size = winsize()
+    guard isatty(descriptor) == 1, unsafe ioctl(descriptor, TIOCGWINSZ, &size) == 0, size.ws_col > 0 else { return nil }
+    return Int(size.ws_col)
+}
+
 // MARK: - Log delegate (receives pushed log entries from Hammerspoon 2)
 
 // Where log entries are printed. While the REPL reads a line, LineReader prints them above
@@ -99,6 +106,13 @@ private nonisolated final class LogOutput: @unchecked Sendable {
     nonisolated(unsafe) var isPiped = false
     let stderrIsTerminal = isatty(STDERR_FILENO) == 1
 
+    /// The width of the terminal the log lines go to, read for each line so a resized window
+    /// counts; `nil` when they don't go to a terminal.
+    var columns: Int? {
+        let toStderr = unsafe lineReader == nil && isPiped
+        return terminalColumns(toStderr ? STDERR_FILENO : STDOUT_FILENO)
+    }
+
     func print(_ line: HammerspoonLogLine) {
         if let lineReader = unsafe lineReader {
             lineReader.printAbove(line.ansiText)
@@ -114,9 +128,16 @@ private nonisolated final class LogOutput: @unchecked Sendable {
 private nonisolated final class HSIPCLogDelegate: NSObject, HSIPCClientProtocol {
     nonisolated func logEntry(level: String, message: String, date: Date, source: String, isResult: Bool, highlights: String) {
         guard let logLevel = HammerspoonLogType(name: level) else { return }
+        var message = message
+        var spans = HammerspoonCodeSpan.decode(highlights)
+        // Documentation comes with a paragraph per line; the terminal would break it mid-word.
+        // It starts on a line of its own, so it has the whole width.
+        if logLevel == .help, let columns = LogOutput.shared.columns {
+            (message, spans) = HammerspoonLogLine.wrapped(message, highlights: spans, width: columns)
+        }
         let line = HammerspoonLogLine(level: logLevel, message: message, date: date,
                                       source: source.isEmpty ? nil : source, isResult: isResult,
-                                      highlights: HammerspoonCodeSpan.decode(highlights))
+                                      highlights: spans)
         LogOutput.shared.print(line)
     }
 }
@@ -619,7 +640,12 @@ private func evaluateAndPrint(_ code: String) async {
         let message = result ?? "Error"
         writeStderr((LogOutput.shared.stderrIsTerminal ? TextProperties(.red, nil).apply(to: message) : message) + "\n")
     } else if let result {
-        print(result)
+        // `?name` answers with documentation, a paragraph per line, which a terminal would break mid-word
+        if code.first == "?", let columns = terminalColumns(STDOUT_FILENO) {
+            print(HammerspoonLogLine.wrapped(result, highlights: [], width: columns).text)
+        } else {
+            print(result)
+        }
     }
 }
 
