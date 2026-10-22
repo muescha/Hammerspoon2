@@ -38,10 +38,11 @@ enum HSDocsLookup {
         case unavailable
     }
 
-    /// The name as it is looked up: without spaces, a trailing `()` or `.`; empty means `hs`.
+    /// The name as it is looked up: without spaces, a call (`(`, `()` or `("hello")`) or a trailing
+    /// `.`; empty means `hs`.
     nonisolated static func normalized(_ identifier: String) -> String {
-        var name = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.hasSuffix("()") { name.removeLast(2) }
+        let call = identifier.firstIndex(of: "(") ?? identifier.endIndex
+        var name = identifier[..<call].trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasSuffix(".") { name.removeLast() }
         return name.isEmpty ? "hs" : name
     }

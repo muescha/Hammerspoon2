@@ -67,9 +67,11 @@ struct HSDocsIntegrationTests {
         #expect(notFound == name)
     }
 
-    @Test("Names are trimmed of spaces, a trailing () and dots", arguments: [
+    @Test("Names are trimmed of spaces, a call and trailing dots", arguments: [
         ("hs.camera.all", "hs.camera.all"),
         (" hs.camera.all() ", "hs.camera.all"),
+        ("hs.hashing.md5(", "hs.hashing.md5"),
+        ("hs.hashing.md5(\"hello\")", "hs.hashing.md5"),
         ("hs.camera.", "hs.camera"),
         ("", "hs"),
     ])
