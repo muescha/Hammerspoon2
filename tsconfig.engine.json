@@ -1,0 +1,14 @@
+{
+  "//": "Compiles Engine/engine.ts and Engine/require.ts to the engine.js and require.js that JSEngine.swift evaluates before the hs object exists, and emits engine.d.ts. Run by scripts/compile-typescript.sh (Xcode build phase, or `npm run build:ts`).",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noCheck": true,
+    "rootDir": "Hammerspoon 2/Engine",
+    "outDir": "build/generated/engine/js",
+    "declarationDir": "build/generated/engine/dts"
+  },
+  "files": [
+    "Hammerspoon 2/Engine/engine.ts",
+    "Hammerspoon 2/Engine/require.ts"
+  ]
+}

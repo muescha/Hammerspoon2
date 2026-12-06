@@ -1,0 +1,12 @@
+{
+  "//": "Compiler options shared by the TypeScript that runs in JavaScriptCore. JavaScriptCore evaluates each output file as a classic script in one JSContext, so the sources have no imports or exports and share one global scope.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "newLine": "lf"
+  }
+}

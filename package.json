@@ -4,6 +4,7 @@
   "description": "Documentation extraction for Hammerspoon 2 JavaScript API",
   "private": true,
   "scripts": {
+    "build:ts": "bash scripts/compile-typescript.sh",
     "docs:extract": "node scripts/extract-docs.js",
     "docs:generate": "npm run docs:extract && npm run docs:html && npm run docs:typescript && npm run docs:tshtml",
     "docs:html": "node scripts/generate-html.js",
@@ -25,6 +26,7 @@
     "highlight.js": "^11.12.0",
     "marked": "^18.3.0",
     "nunjucks": "^3.2.4",
-    "typedoc": "^0.28.20"
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.3"
   }
 }
