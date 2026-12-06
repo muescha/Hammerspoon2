@@ -1168,7 +1168,8 @@ function processModule(moduleName, modulePath) {
     moduleData.typedefs = [];
     moduleData.eventTypes = [];
 
-    // Helper to recursively find all Swift and JS files
+    // Helper to recursively find all Swift files and the enhancement (hs.<mod>.ts, still
+    // plain JavaScript in the form parseJavaScriptFile reads)
     function findFilesRecursive(dir) {
         const results = [];
         const items = fs.readdirSync(dir);
@@ -1179,7 +1180,7 @@ function processModule(moduleName, modulePath) {
 
             if (stat.isDirectory()) {
                 results.push(...findFilesRecursive(fullPath));
-            } else if (item.endsWith('.swift') || item.endsWith('.js')) {
+            } else if (item.endsWith('.swift') || isEnhancementFile(item)) {
                 results.push(fullPath);
             }
         }
@@ -1240,7 +1241,7 @@ function processModule(moduleName, modulePath) {
                     }
                 }
             }
-        } else if (file.endsWith('.js')) {
+        } else if (isEnhancementFile(file)) {
             const functions = parseJavaScriptFile(filePath, moduleName);
             // JavaScript functions are already in the correct format
             moduleData.methods.push(...functions);
@@ -1278,6 +1279,13 @@ function describeEventTypes(moduleData) {
             ? `An event name for ${list}`
             : 'An event name';
     }
+}
+
+/**
+ * A module's JavaScript enhancement, hs.<mod>.ts (TypeScript, compiled by scripts/compile-typescript.sh).
+ */
+function isEnhancementFile(file) {
+    return file.endsWith('.ts') && !file.endsWith('.d.ts');
 }
 
 /**

@@ -119,7 +119,7 @@ function main() {
         const files = fs.readdirSync(moduleDir);
 
         // Rule 3: every watcher emitter must be given a known-events list.
-        for (const file of files.filter((f) => f.endsWith('.js'))) {
+        for (const file of files.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))) {
             const source = fs.readFileSync(path.join(moduleDir, file), 'utf8');
             for (const { label, args } of findEmitterConstructions(source)) {
                 if (UNVALIDATED_EMITTERS.has(label)) continue;

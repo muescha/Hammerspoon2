@@ -1,0 +1,11 @@
+{
+  "//": "Compiles the JavaScript enhancements (Hammerspoon 2/Modules/<mod>/hs.<mod>.ts) to the hs.<mod>.js that ModuleRoot.getOrCreate() loads after the Swift module. Run by scripts/compile-typescript.sh (Xcode build phase, or `npm run build:ts`).",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noCheck": true,
+    "declaration": false,
+    "rootDir": "Hammerspoon 2/Modules",
+    "outDir": "build/generated/enhancements/js"
+  },
+  "include": ["Hammerspoon 2/Modules/*/hs.*.ts"]
+}
