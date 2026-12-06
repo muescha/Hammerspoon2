@@ -2,7 +2,7 @@
 
 // Lazily starts the underlying device connect/disconnect watcher on the first listener (for
 // either event) and stops it once the last listener (across both events) is removed. See
-// Engine/engine.js for LazyWatcherEmitter itself.
+// Engine/engine.ts for LazyWatcherEmitter itself.
 hs.camera._watcherEmitter = new LazyWatcherEmitter("hs.camera", function() {
     return hs.camera._addWatcher((event, camera) => {
         hs.camera._watcherEmitter.emit(event, camera);

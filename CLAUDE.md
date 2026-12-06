@@ -75,7 +75,9 @@ Every module follows this structure:
 1. **API protocol** — `@objc protocol HSFooModuleAPI: JSExport` declares all JS-visible methods/properties with `/// doc` comments and `- Example:` blocks.
 2. **Implementation class** — `@objc class HSFooModule: NSObject, HSModuleAPI, HSFooModuleAPI` implements both protocols. Required: `var name = "hs.foo"`, `override required init()`, `func shutdown()`.
 3. **Registration** — Add a `@objc var foo: HSFooModule` computed property to `ModuleRoot` (`Engine/ModuleRoot.swift`) that calls `getOrCreate(name:type:)`.
-4. **Optional JS enhancement** — A file named `hs.foo.js` (added to the app bundle) is auto-loaded by `getOrCreate` after the Swift module initializes, extending the module with JavaScript convenience functions.
+4. **Optional JS enhancement** — A file named `hs.foo.ts` next to the module extends it with JavaScript convenience functions. The "Compile TypeScript" build phase (`scripts/compile-typescript.sh`, also `npm run build:ts`) compiles it with `tsc` (`tsconfig.enhancements.json`) to `hs.foo.js` in the app bundle, and `getOrCreate` auto-loads that after the Swift module initializes.
+
+**Engine scripts** — `Engine/engine.ts` (`EventEmitter`, `LazyWatcherEmitter`, `KeyedLazyWatcherEmitter`) and `Engine/require.ts` (the CommonJS `require()`) are TypeScript too, compiled by the same build phase with `tsconfig.engine.json` to the `engine.js`/`require.js` that `JSEngine.swift` evaluates before `hs` exists. They must not use `hs.*`: that project has only the declarations in `Engine/swift-globals.d.ts`, so such a reference fails to type-check.
 
 Use the `/HSModule` skill when creating or reviewing modules.
 

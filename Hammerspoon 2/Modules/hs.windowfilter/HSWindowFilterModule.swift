@@ -186,7 +186,7 @@ import AppKit
     /// ```
     @objc func inaccessibleApplications() -> [HSApplication]
 
-    // NOTE: Private API consumed only by hs.windowfilter.js
+    // NOTE: Private API consumed only by hs.windowfilter.ts
     /// SKIP_DOCS
     @objc var _makeFilterEmitter: JSFunction? { get set }
 
@@ -200,7 +200,7 @@ import AppKit
     /// SKIP_DOCS
     @objc var _eventNames: [String] { get }
 
-    // Set by hs.windowfilter.js. Must be pre-declared properties, or JSC drops them on GC (issue #185).
+    // Set by hs.windowfilter.ts. Must be pre-declared properties, or JSC drops them on GC (issue #185).
     /// SKIP_DOCS
     @objc var on: JSFunction? { get set }
     /// SKIP_DOCS
@@ -427,7 +427,7 @@ nonisolated enum HSWindowFilterModuleEvent: String, HSEventName {
                                                   AXObjectCache.shared.application(for: app)])
     }
 
-    /// Makes the JS emitter for a filter's on()/once(), via the factory in hs.windowfilter.js.
+    /// Makes the JS emitter for a filter's on()/once(), via the factory in hs.windowfilter.ts.
     /// Returns nil, having set `ctx.exception`, on failure.
     func makeFilterEmitter(for filter: HSWindowFilter, in ctx: JSContext) -> JSValue? {
         guard let factory = _makeFilterEmitter, factory.isFunction else {

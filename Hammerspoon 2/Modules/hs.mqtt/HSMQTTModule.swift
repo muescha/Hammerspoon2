@@ -82,8 +82,8 @@ import JavaScriptCoreExtras
     /// ```
     @objc func create(_ server: String, _ options: [String: Any]?) -> HSMQTTClient?
 
-    // NOTE: Private API consumed only by hs.mqtt.js
-    // Set by hs.mqtt.js. Must be a pre-declared property, or JSC drops it on GC (issue #185).
+    // NOTE: Private API consumed only by hs.mqtt.ts
+    // Set by hs.mqtt.ts. Must be a pre-declared property, or JSC drops it on GC (issue #185).
     /// SKIP_DOCS
     @objc var _makeClientEmitter: JSFunction? { get set }
 }
@@ -139,7 +139,7 @@ import JavaScriptCoreExtras
         return client
     }
 
-    /// Makes the JS emitter for a client's on()/once(), via the factory in hs.mqtt.js. Returns
+    /// Makes the JS emitter for a client's on()/once(), via the factory in hs.mqtt.ts. Returns
     /// nil, having set `ctx.exception`, on failure.
     func makeClientEmitter(for client: HSMQTTClient, in ctx: JSContext) -> JSValue? {
         guard let factory = _makeClientEmitter, factory.isFunction else {

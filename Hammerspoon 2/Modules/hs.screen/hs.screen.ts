@@ -1,12 +1,12 @@
 //
-//  hs.screen.js
+//  hs.screen.ts
 //  Hammerspoon 2
 //
 
 "use strict";
 
 // Lazily starts the underlying display-configuration and space change watcher on the first
-// listener and stops it once the last listener is removed. See Engine/engine.js for
+// listener and stops it once the last listener is removed. See Engine/engine.ts for
 // LazyWatcherEmitter itself.
 hs.screen._watcherEmitter = new LazyWatcherEmitter("hs.screen", function() {
     return hs.screen._addWatcher((event, details) => {

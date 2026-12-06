@@ -213,7 +213,7 @@ import JavaScriptCoreExtras
     /// ```
     @objc func installed() -> [[String: Any]]
 
-    // Set by hs.spoons.js. Must be pre-declared properties, or JSC drops them on GC (issue #185).
+    // Set by hs.spoons.ts. Must be pre-declared properties, or JSC drops them on GC (issue #185).
     /// SKIP_DOCS
     @objc var use: JSFunction? { get set }
     /// SKIP_DOCS

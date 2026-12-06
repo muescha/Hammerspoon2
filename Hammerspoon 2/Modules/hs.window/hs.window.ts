@@ -1,4 +1,4 @@
-// hs.window.js
+// hs.window.ts
 // JavaScript enhancements for the hs.window module
 //
 // The functions/objects below are assigned onto properties that hs.window (HSWindowModule)

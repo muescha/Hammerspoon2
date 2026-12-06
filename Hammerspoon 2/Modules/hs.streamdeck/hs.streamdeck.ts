@@ -1,7 +1,7 @@
 "use strict";
 
 // Lazily starts the underlying IOKit watcher on the first listener (for either event) and stops
-// it once the last listener (across both events) is removed. See Engine/engine.js for
+// it once the last listener (across both events) is removed. See Engine/engine.ts for
 // LazyWatcherEmitter itself.
 hs.streamdeck._watcherEmitter = new LazyWatcherEmitter("hs.streamdeck", function() {
     return hs.streamdeck._addWatcher((event, device) => {

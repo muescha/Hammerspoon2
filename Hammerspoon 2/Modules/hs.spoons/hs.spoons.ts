@@ -1,5 +1,5 @@
 //
-//  hs.spoons.js
+//  hs.spoons.ts
 //  Hammerspoon 2
 //
 

@@ -9,7 +9,7 @@ import Foundation
 ///
 /// Each watcher module declares one enum conforming to this, emits events only via its cases'
 /// `rawValue`s, and exposes `allNames` to its JS enhancement script as `_eventNames`. The
-/// enhancement script hands that list to its `LazyWatcherEmitter` (see Engine/engine.js), which
+/// enhancement script hands that list to its `LazyWatcherEmitter` (see Engine/engine.ts), which
 /// then rejects any other name passed to `on()`/`once()` - so a typo throws instead of silently
 /// registering a listener that can never fire (issue #253).
 ///

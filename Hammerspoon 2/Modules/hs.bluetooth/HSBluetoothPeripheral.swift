@@ -245,7 +245,7 @@ import CoreBluetooth
     /// ```
     @objc func once(_ event: String, _ listener: JSFunction)
 
-    // NOTE: Private API consumed only by hs.bluetooth.js
+    // NOTE: Private API consumed only by hs.bluetooth.ts
     /// SKIP_DOCS
     @objc(_addWatcher:) func _addWatcher(_ listener: JSFunction) -> Bool
     /// SKIP_DOCS

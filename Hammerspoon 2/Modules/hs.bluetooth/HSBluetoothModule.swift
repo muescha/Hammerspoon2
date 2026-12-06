@@ -158,7 +158,7 @@ import CoreBluetooth
 
     // MARK: Watcher
 
-    // NOTE: Private API consumed only by hs.bluetooth.js
+    // NOTE: Private API consumed only by hs.bluetooth.ts
     /// SKIP_DOCS
     @objc(_addWatcher::) func _addWatcher(_ event: String, _ listener: JSFunction) -> Bool
     /// SKIP_DOCS
@@ -173,7 +173,7 @@ import CoreBluetooth
     @objc var _eventNames: [String] { get }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.bluetooth.js. They must be real, pre-declared properties (not
+    // These are set by hs.bluetooth.ts. They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 
@@ -372,7 +372,7 @@ nonisolated enum HSBluetoothEvent: String, HSEventName {
     }
 
     /// Makes the JS emitter for a device's or peripheral's on()/once(), via the factory in
-    /// hs.bluetooth.js. Returns nil, having set `ctx.exception`, on failure.
+    /// hs.bluetooth.ts. Returns nil, having set `ctx.exception`, on failure.
     func makeObjectEmitter(for object: NSObject, in ctx: JSContext) -> JSValue? {
         guard let factory = _makeObjectEmitter, factory.isFunction else {
             ctx.exception = JSValue(newErrorFromMessage: "hs.bluetooth: the watcher emitter factory is unavailable", in: ctx)

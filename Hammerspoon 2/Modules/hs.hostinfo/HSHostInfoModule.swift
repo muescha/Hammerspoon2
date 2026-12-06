@@ -144,7 +144,7 @@ import JavaScriptCore
     /// ```
     @objc func interfaceStyle() -> String
 
-    // NOTE: Private API consumed only by hs.hostinfo.js
+    // NOTE: Private API consumed only by hs.hostinfo.ts
     /// SKIP_DOCS
     @objc(_addWatcher::) func _addWatcher(_ event: String, _ callback: JSFunction) -> Bool
     /// SKIP_DOCS
@@ -156,7 +156,7 @@ import JavaScriptCore
     /// SKIP_DOCS
     @objc var _eventNames: [String] { get }
 
-    // Set by hs.hostinfo.js. Must be pre-declared properties, or JSC drops them on GC (issue #185).
+    // Set by hs.hostinfo.ts. Must be pre-declared properties, or JSC drops them on GC (issue #185).
     /// SKIP_DOCS
     @objc var on: JSFunction? { get set }
     /// SKIP_DOCS

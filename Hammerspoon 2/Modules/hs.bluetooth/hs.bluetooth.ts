@@ -1,5 +1,5 @@
 //
-//  hs.bluetooth.js
+//  hs.bluetooth.ts
 //  Hammerspoon 2
 //
 
@@ -7,7 +7,7 @@
 
 // Each event has its own native source: IOBluetooth's connection notifications for
 // 'connected'/'disconnected', CoreBluetooth's power state for 'powerChanged', and scan()'s BLE
-// discoveries for 'discovered'. So this uses KeyedLazyWatcherEmitter (see Engine/engine.js), which starts and
+// discoveries for 'discovered'. So this uses KeyedLazyWatcherEmitter (see Engine/engine.ts), which starts and
 // stops each one only while that event has listeners.
 hs.bluetooth._watcherEmitter = new KeyedLazyWatcherEmitter("hs.bluetooth", function(event) {
     return hs.bluetooth._addWatcher(event, (arg) => {

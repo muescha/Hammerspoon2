@@ -2,7 +2,7 @@
 
 // Makes the emitter behind a window filter's on()/off()/once(). It starts the filter's native
 // watcher on the first listener and stops it once the last listener is removed. See
-// Engine/engine.js for LazyWatcherEmitter itself.
+// Engine/engine.ts for LazyWatcherEmitter itself.
 /// SKIP_DOCS
 hs.windowfilter._makeFilterEmitter = function(filter) {
     return new LazyWatcherEmitter("hs.windowfilter filter", function() {
@@ -15,7 +15,7 @@ hs.windowfilter._makeFilterEmitter = function(filter) {
 };
 
 // Lazily starts watching for applications that turn Accessibility off on the first listener,
-// and stops once the last listener is removed. See Engine/engine.js for LazyWatcherEmitter.
+// and stops once the last listener is removed. See Engine/engine.ts for LazyWatcherEmitter.
 hs.windowfilter._watcherEmitter = new LazyWatcherEmitter("hs.windowfilter", function() {
     return hs.windowfilter._addWatcher((event, ...args) => {
         hs.windowfilter._watcherEmitter.emit(event, ...args);

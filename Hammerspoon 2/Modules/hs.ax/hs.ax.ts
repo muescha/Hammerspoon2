@@ -1,4 +1,4 @@
-// hs.ax.js
+// hs.ax.ts
 // JavaScript enhancements for the hs.ax module
 
 "use strict";
@@ -11,7 +11,7 @@
 // Hashable never guarantees uniqueness (only Equatable does), so keying buckets
 // off a hash value risks silently merging two distinct elements' listeners if
 // their hashes ever collided. This is also why this isn't built on the shared
-// EventEmitter/LazyWatcherEmitter classes in Engine/engine.js - those key by plain
+// EventEmitter/LazyWatcherEmitter classes in Engine/engine.ts - those key by plain
 // string event names, which an AXElement has no meaningful equivalent of.
 class AXModuleWatcherEmitter {
     #buckets = []

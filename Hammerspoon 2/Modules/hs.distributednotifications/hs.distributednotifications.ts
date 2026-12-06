@@ -1,11 +1,11 @@
-// hs.distributednotifications.js
+// hs.distributednotifications.ts
 // JavaScript enhancements for the hs.distributednotifications module
 
 "use strict";
 
 // Lazily starts a native observer for a notification name on its first listener, and stops it
 // once the last listener for that name is removed. Each name's observer is independent of every
-// other name's - see Engine/engine.js for KeyedLazyWatcherEmitter. Notification names are
+// other name's - see Engine/engine.ts for KeyedLazyWatcherEmitter. Notification names are
 // arbitrary, so no list of known event names is passed.
 hs.distributednotifications._watcherEmitter = new KeyedLazyWatcherEmitter("hs.distributednotifications", function(name) {
     return hs.distributednotifications._addWatcher(name, (n, object, userInfo) => {

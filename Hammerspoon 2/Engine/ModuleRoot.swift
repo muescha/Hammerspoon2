@@ -265,7 +265,7 @@ import JavaScriptCoreExtras
 
     // Each module's JS wrapper, held so it's never garbage collected. Module properties are
     // computed, so nothing in JS holds the wrapper. Without this, callbacks a module owns
-    // (`JSCallback(owner: module)`) and properties its hs.foo.js sets on it would be collected.
+    // (`JSCallback(owner: module)`) and properties its hs.foo.ts sets on it would be collected.
     // Retains the JSContext, so shutdown() must release it.
     private var moduleWrappers: [String: JSValue] = [:]
 

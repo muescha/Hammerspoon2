@@ -405,7 +405,7 @@ import AppKit
     /// ```
     @objc var watcherInterval: Double { get set }
 
-    // NOTE: Private API consumed only by hs.pasteboard.js
+    // NOTE: Private API consumed only by hs.pasteboard.ts
     /// SKIP_DOCS
     @objc(_startWatcher::) func _startWatcher(_ interval: Double, _ listener: JSFunction) -> Bool
     /// SKIP_DOCS
@@ -418,7 +418,7 @@ import AppKit
     @objc var _eventNames: [String] { get }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.pasteboard.js. They must be real, pre-declared properties (not
+    // These are set by hs.pasteboard.ts. They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

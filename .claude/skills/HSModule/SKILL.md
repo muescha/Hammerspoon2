@@ -19,7 +19,7 @@ A new module needs to be registered with the core JS engine so it can be loaded,
  * In the ModuleRootAPI protocol: @objc var foo: HSFooModule { get }
  * In the ModuleRoot class body: @objc var foo: HSFooModule { getOrCreate(name: "foo", type: HSFooModule.self) }
 
-This will automatically load hs.foo.js if it exists in the Hammerspoon 2 app bundle, as well as exposing the HSFooModule class to JavaScript
+This will automatically load hs.foo.js (compiled from Modules/hs.foo/hs.foo.ts by the "Compile TypeScript" build phase) if it exists in the Hammerspoon 2 app bundle, as well as exposing the HSFooModule class to JavaScript
 
 Additionally, the module should be exposed to "Hammerspoon 2Tests/Helpers/JStestHarness.swift" in the loadModules switch:
   case "foo":
@@ -69,7 +69,7 @@ Module JS wrappers are pinned by `ModuleRoot` for the engine's lifetime, so `JSC
 
 **Never** use `selfRetain = self`, a strong collection of child objects (`[UUID: HSFoo]`, `Set<HSFoo>`, `[HSFoo]`), or a per-object strong `JSValue` of the object's own wrapper. `npm run docs:test` (`scripts/check-object-lifetimes.js`) fails on the first two, and on `removeAllObjects()` in a module (use `tracker.shutdown()`). The few existing strong collections are listed there as justified, because the objects are owned by the module and never dropped by the user (e.g. one `HSCamera` per physical camera); adding one needs a reason there.
 
-Stored `JSValue`s on a module are only for slots the module's hs.foo.js assigns (`_watcherEmitter`, `on`/`off`/`once`, helper functions), and are nilled in `shutdown()`. The one other sanctioned strong `JSValue` is a modal one-shot's callback (`HSUITextPrompt`, `HSUIFilePicker`), held only until `show()` invokes it, so it can't be collected while the modal runs.
+Stored `JSValue`s on a module are only for slots the module's hs.foo.ts assigns (`_watcherEmitter`, `on`/`off`/`once`, helper functions), and are nilled in `shutdown()`. The one other sanctioned strong `JSValue` is a modal one-shot's callback (`HSUITextPrompt`, `HSUIFilePicker`), held only until `show()` invokes it, so it can't be collected while the modal runs.
 
 ## Child object tracking: HSObjectTracker
 
@@ -336,8 +336,8 @@ When writing or reviewing a module's `shutdown()`, verify:
 - [ ] `shutdown()` called on every `HSObjectTracker`, which calls `destroy()` on each tracked child (detaching its `JSCallback`s), then releases any object still active
 - [ ] Module-owned `JSCallback`s detached (`detach(from: self)`)
 - [ ] `close()` on long-lived UI objects clears element trees and callback properties eagerly
- * If HSFooModule includes an hs.foo.js file, and that file needs to store any properties/methods/objects/etc in the hs.foo namespace, there must be a declaration in HSFooModuleAPI to hold it. A plain JS property lives only on the module's JS wrapper. `ModuleRoot` now pins module wrappers, which keeps such properties from going out of scope (#185), but a declared property also makes the slot part of the documented API and lets `shutdown()` nil it.
- * In general we should avoid creating an hs.foo.js file unless absolutely necessary - it is strongly preferred to keep all code together in Swift. Legitimate uses of a .js file would include the watcher patterns mentioned below
+ * If HSFooModule includes an hs.foo.ts file, and that file needs to store any properties/methods/objects/etc in the hs.foo namespace, there must be a declaration in HSFooModuleAPI to hold it. A plain JS property lives only on the module's JS wrapper. `ModuleRoot` now pins module wrappers, which keeps such properties from going out of scope (#185), but a declared property also makes the slot part of the documented API and lets `shutdown()` nil it.
+ * In general we should avoid creating an hs.foo.ts file unless absolutely necessary - it is strongly preferred to keep all code together in Swift. Legitimate uses of a .ts file would include the watcher patterns mentioned below
 
 ## JavaScript API considerations
 
@@ -460,7 +460,7 @@ If the natural default behaviour maps to `true`, invert the parameter name so `f
   the smallest complete example to copy.
 
   The architecture is always two layers: a private Swift subscription (`_addWatcher` /
-  `_removeWatcher`) that feeds a shared JS `LazyWatcherEmitter` (Engine/engine.js), which owns
+  `_removeWatcher`) that feeds a shared JS `LazyWatcherEmitter` (Engine/engine.ts), which owns
   the listeners and starts/stops the Swift subscription lazily. The public `on`/`off`/`once` are
   defined in the companion JS file, not in Swift.
 
@@ -471,7 +471,7 @@ If the natural default behaviour maps to `true`, invert the parameter name so `f
   #### Swift protocol (in the `@objc protocol HSXxxModuleAPI: JSExport` block)
 
   ```swift
-  // NOTE: Private API consumed only by hs.xxx.js
+  // NOTE: Private API consumed only by hs.xxx.ts
   /// SKIP_DOCS
   @objc(_addWatcher:) func _addWatcher(_ callback: JSFunction) -> Bool
   /// SKIP_DOCS
@@ -483,7 +483,7 @@ If the natural default behaviour maps to `true`, invert the parameter name so `f
   /// SKIP_DOCS
   @objc var _eventNames: [String] { get }
 
-  // Set by hs.xxx.js. Must be pre-declared properties, or JSC drops them on GC (issue #185).
+  // Set by hs.xxx.ts. Must be pre-declared properties, or JSC drops them on GC (issue #185).
   /// SKIP_DOCS
   @objc var on: JSFunction? { get set }
   /// SKIP_DOCS
@@ -552,13 +552,13 @@ If the natural default behaviour maps to `true`, invert the parameter name so `f
     actor isolation (CoreLocation, CoreAudio, etc. guarantee main-thread delivery).
   - shutdown() MUST call _removeWatcher() and nil `_watcherEmitter` and the on/off/once slots.
 
-  #### Companion JS file (hs.xxx.js)
+  #### Companion JS file (hs.xxx.ts)
 
-  ```js
+  ```ts
   "use strict";
 
   // Lazily starts the native watcher on the first listener and stops it once the last
-  // listener is removed. See Engine/engine.js for LazyWatcherEmitter itself.
+  // listener is removed. See Engine/engine.ts for LazyWatcherEmitter itself.
   hs.xxx._watcherEmitter = new LazyWatcherEmitter("hs.xxx", function() {
       return hs.xxx._addWatcher((event) => {
           hs.xxx._watcherEmitter.emit(event);

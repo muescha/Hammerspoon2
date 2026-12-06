@@ -1,5 +1,5 @@
 //
-//  hs.mqtt.js
+//  hs.mqtt.ts
 //  Hammerspoon 2
 //
 

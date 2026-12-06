@@ -1,5 +1,5 @@
 //
-//  hs.hostinfo.js
+//  hs.hostinfo.ts
 //  Hammerspoon 2
 //
 
@@ -7,7 +7,7 @@
 
 // Each event has its own native watcher (a memory pressure source, an appearance observer), started
 // on that event's first listener and stopped once its last listener is removed. See
-// Engine/engine.js for KeyedLazyWatcherEmitter itself.
+// Engine/engine.ts for KeyedLazyWatcherEmitter itself.
 hs.hostinfo._watcherEmitter = new KeyedLazyWatcherEmitter("hs.hostinfo", function(event) {
     return hs.hostinfo._addWatcher(event, (name, value) => {
         hs.hostinfo._watcherEmitter.emit(name, value);

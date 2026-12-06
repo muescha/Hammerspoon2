@@ -1,12 +1,12 @@
 //
-//  hs.locale.js
+//  hs.locale.ts
 //  Hammerspoon 2
 //
 
 "use strict";
 
 // Lazily starts the underlying locale-change watcher on the first listener and stops it once
-// the last listener is removed. See Engine/engine.js for LazyWatcherEmitter itself. hs.locale
+// the last listener is removed. See Engine/engine.ts for LazyWatcherEmitter itself. hs.locale
 // only ever emits one kind of event ("change"), but on/off/once still take an explicit event
 // name for consistency with every other hs.* module-level watcher.
 hs.locale._watcherEmitter = new LazyWatcherEmitter("hs.locale", function() {

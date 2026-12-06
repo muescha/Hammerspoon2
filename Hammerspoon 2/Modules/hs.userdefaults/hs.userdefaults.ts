@@ -1,4 +1,4 @@
-// hs.userdefaults.js
+// hs.userdefaults.ts
 // JavaScript enhancements for the hs.userdefaults module
 
 "use strict";
@@ -6,7 +6,7 @@
 // Lazily starts a KVO observer for a given key on its first listener, and stops it once the
 // last listener for that key is removed. Unlike LazyWatcherEmitter (used by e.g. hs.usb), each
 // key's native watcher here is entirely independent of every other key's - see
-// Engine/engine.js for KeyedLazyWatcherEmitter.
+// Engine/engine.ts for KeyedLazyWatcherEmitter.
 hs.userdefaults._watcherEmitter = new KeyedLazyWatcherEmitter("hs.userdefaults", function(key) {
     return hs.userdefaults._addWatcher(key, (k, newValue) => {
         hs.userdefaults._watcherEmitter.emit(k, newValue);

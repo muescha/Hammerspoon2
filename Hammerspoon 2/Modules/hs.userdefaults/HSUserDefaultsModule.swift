@@ -95,7 +95,7 @@ private let hsUserDefaultsSuiteName = "hs.userdefaults"
     @objc var _watcherEmitter: JSFunction? { get set }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.userdefaults.js. They must be real, pre-declared properties (not
+    // These are set by hs.userdefaults.ts. They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

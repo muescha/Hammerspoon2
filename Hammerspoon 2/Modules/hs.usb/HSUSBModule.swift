@@ -89,7 +89,7 @@ private func drainUSBIterator(_ iterator: io_iterator_t) -> [[String: Any]] {
     @objc var _eventNames: [String] { get }
 
     // MARK: - Swift-retained storage for JS-defined enhancements
-    // These are set by hs.usb.js. They must be real, pre-declared properties (not
+    // These are set by hs.usb.ts. They must be real, pre-declared properties (not
     // dynamically-added JS properties) or JavaScriptCore silently drops them the first time
     // it garbage collects the wrapper it created for this object - see issue #185.
 

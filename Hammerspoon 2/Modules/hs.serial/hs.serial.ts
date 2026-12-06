@@ -1,12 +1,12 @@
 //
-//  hs.serial.js
+//  hs.serial.ts
 //  Hammerspoon 2
 //
 
 "use strict";
 
 // Lazily starts the underlying IOKit watcher on the first listener (for either event) and stops
-// it once the last listener (across both events) is removed. See Engine/engine.js for
+// it once the last listener (across both events) is removed. See Engine/engine.ts for
 // LazyWatcherEmitter itself.
 hs.serial._watcherEmitter = new LazyWatcherEmitter("hs.serial", function() {
     return hs.serial._addWatcher((eventType, portInfo) => {

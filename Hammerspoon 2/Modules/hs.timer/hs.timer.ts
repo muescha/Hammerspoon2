@@ -1,5 +1,5 @@
 //
-//  hs.timer.js
+//  hs.timer.ts
 //  Hammerspoon 2
 //
 //  Created by Chris Jones on 06/11/2025.

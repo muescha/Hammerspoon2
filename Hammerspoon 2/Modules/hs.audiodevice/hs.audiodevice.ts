@@ -1,12 +1,12 @@
 //
-//  hs.audiodevice.js
+//  hs.audiodevice.ts
 //  Hammerspoon 2
 //
 
 "use strict";
 
 // Lazily starts the underlying CoreAudio listener on the first listener (for any event) and
-// stops it once the last listener (across all events) is removed. See Engine/engine.js for
+// stops it once the last listener (across all events) is removed. See Engine/engine.ts for
 // LazyWatcherEmitter itself.
 hs.audiodevice._watcherEmitter = new LazyWatcherEmitter("hs.audiodevice", function() {
     return hs.audiodevice._addWatcher((event, ...args) => {

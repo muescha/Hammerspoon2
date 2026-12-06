@@ -1,5 +1,5 @@
 //
-//  engine.js
+//  engine.ts
 //  Hammerspoon 2
 //
 //  Created by Chris Jones on 21/10/2025.

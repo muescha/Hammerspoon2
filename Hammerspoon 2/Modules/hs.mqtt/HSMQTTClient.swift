@@ -188,7 +188,7 @@ import Network
     /// ```
     @objc func destroy()
 
-    // NOTE: Private API consumed only by hs.mqtt.js
+    // NOTE: Private API consumed only by hs.mqtt.ts
     /// SKIP_DOCS
     @objc(_addWatcher:) func _addWatcher(_ listener: JSFunction) -> Bool
     /// SKIP_DOCS

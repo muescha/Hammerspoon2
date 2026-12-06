@@ -1,5 +1,5 @@
 //
-//  hs.application.js
+//  hs.application.ts
 //  Hammerspoon 2
 //
 //  Created by Chris Jones on 23/10/2025.
@@ -9,7 +9,7 @@
 
 // Lazily starts the underlying NSWorkspace notification watcher on the first listener (for any
 // event) and stops it once the last listener (across all events) is removed. See
-// Engine/engine.js for LazyWatcherEmitter itself.
+// Engine/engine.ts for LazyWatcherEmitter itself.
 hs.application._watcherEmitter = new LazyWatcherEmitter("hs.application", function() {
     return hs.application._addWatcher((event, appObject) => {
         hs.application._watcherEmitter.emit(event, appObject);
