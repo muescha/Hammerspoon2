@@ -1,0 +1,189 @@
+{
+  "$comment": "Accepted deviations for api-diff.js (K1). Each entry needs a reason. Matching fields: fqn and aspect (globs, * = any), class, old, new; omitted fields match anything. out/report.html offers a ready-made snippet per open deviation.",
+  "allow": [
+    {
+      "fqn": "*",
+      "class": "signature-changed",
+      "aspect": "param * optional",
+      "old": "false",
+      "new": "true",
+      "reason": "Optionality now comes from code: a default value in the Swift implementation (dtsgen, proposal §2) or `?` in the TypeScript enhancement signature. Previously only a `name?` doc marker could express it."
+    },
+    {
+      "fqn": "hs.ax",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.canvas",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.chooser",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.docs",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "HSHTTPServer.setWebSocketCallback",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.ipc.installBinary",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.notify",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.osascript",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.translation",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.ui",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "HSUIWindow",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "HSUIAlert",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "HSUIDialog",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "HSUIFilePicker",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "HSUITextPrompt",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "UIWebView",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Old generator wrote multi-line descriptions without ' * ' prefixes, so JSDoc ate the first '*' of lines starting with markdown bold ('**Note:**' became '*Note:**'). dtsgen prefixes every line."
+    },
+    {
+      "fqn": "hs.fs.fileUTI",
+      "class": "doc-changed",
+      "reason": "The regex extractor attached setTags()'s doc comment to fileUTI() and dropped setTags/addTags/removeTags entirely; the syntax tree pairs each comment with its own declaration (the three functions now appear as new)."
+    },
+    {
+      "fqn": "hs.window.*",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "The old .js parser left the raw `Parameter win:` line in the description; it is now only in @param."
+    },
+    {
+      "fqn": "hs.hotkey.bindSpec",
+      "class": "doc-changed",
+      "aspect": "@param spec",
+      "reason": "The spec fields moved from prose bullets (dropped by the old extractor) into the HSHotkeySpec interface (bugfix-doc-dropped-subparams)."
+    },
+    {
+      "fqn": "HSHotkeyModal.*",
+      "class": "type-changed",
+      "old": "Function | null",
+      "new": "(() => void) | null",
+      "reason": "Callback type from the TypeScript signature instead of the generic JSDoc `Function`."
+    },
+    {
+      "fqn": "HSHotkeyModal.bind",
+      "class": "signature-changed",
+      "aspect": "param callback*",
+      "old": "fehlt",
+      "new": "neu (optional)",
+      "reason": "The old JS-class parser dropped the optional trailing parameters callbackReleased/callbackRepeat, which bind() has always accepted."
+    },
+    {
+      "fqn": "hs.task.*",
+      "class": "type-changed",
+      "reason": "hs.task's ad-hoc JSDoc object types became named TypeScript types (TaskResult, TaskOptions, TaskSpec, StreamCallback, TerminationCallback)."
+    },
+    {
+      "fqn": "hs.task.sequence",
+      "class": "signature-changed",
+      "aspect": "kind",
+      "old": "let",
+      "new": "function",
+      "reason": "The Swift storage slot (`let sequence: Function | null`) is replaced by the enhancement's real function declaration."
+    },
+    {
+      "fqn": "hs.task.sequence",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Doc now comes from the enhancement function instead of the Swift storage slot ('Swift-retained storage for the JS implementation')."
+    },
+    {
+      "fqn": "hs.task.TaskBuilder",
+      "class": "signature-changed",
+      "aspect": "kind",
+      "old": "let",
+      "new": "class",
+      "reason": "The Swift storage slot is replaced by the enhancement's class declaration."
+    },
+    {
+      "fqn": "hs.task.TaskBuilder",
+      "class": "doc-changed",
+      "aspect": "description",
+      "reason": "Doc now comes from the class instead of the Swift storage slot."
+    },
+    {
+      "fqn": "hs.task.TaskBuilder",
+      "class": "from-any",
+      "reason": "Storage slot `Function | null` replaced by the class."
+    },
+    {
+      "fqn": "TaskBuilder",
+      "class": "missing",
+      "reason": "There never was a global TaskBuilder at runtime (it lived inside hs.task's IIFE); it is reachable only as hs.task.TaskBuilder, which is now declared there with all its members."
+    },
+    {
+      "fqn": "TaskBuilder.*",
+      "class": "missing",
+      "reason": "Moved with the class to hs.task.TaskBuilder.* (see entry for TaskBuilder)."
+    }
+  ]
+}
