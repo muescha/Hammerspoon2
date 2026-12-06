@@ -13,6 +13,7 @@
     "docs:html": "node scripts/generate-html.js",
     "docs:tshtml": "npx typedoc --tsconfig docs/tsconfig.docs.json",
     "docs:typescript": "node scripts/generate-typescript.js",
+    "docs:dtsgen": "swift build --package-path tools/dtsgen --quiet && tools/dtsgen/.build/debug/dtsgen --repo . --out build/generated/dts",
     "docs:diff": "bash _wip/docs-migration/docs-diff.sh",
     "docs:diff:api": "node _wip/docs-migration/api-diff.js",
     "docs:diff:api:test": "node _wip/docs-migration/api-diff.test.js",

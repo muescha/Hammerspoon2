@@ -55,3 +55,6 @@ default.profraw
 
 # Output of _wip/docs-migration/docs-diff.sh (both generated doc sides + report.html)
 _wip/docs-migration/out/
+
+# The dtsgen SwiftPM build (tools/dtsgen)
+tools/dtsgen/.build/
