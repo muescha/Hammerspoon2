@@ -16,13 +16,31 @@
 // npm/node_modules-style package lookup. They resolve directly against _builtinModules, a
 // hard-coded registry of Node built-ins Hammerspoon 2 currently implements.
 
+/** A loaded (or loading) file in require.cache. */
+interface HSRequireModule {
+    exports: any;
+    filename: string;
+    id: string;
+    loaded: boolean;
+}
+
+/** The require() function this file installs, one per file that requires (bound to its directory). */
+interface HSRequire {
+    (id: string): any;
+    resolve(id: string): string;
+    cache: Record<string, HSRequireModule>;
+}
+
+declare var require: HSRequire;
+
 (function () {
-    const _readFile   = globalThis._hs_readFile;
-    const _fileExists = globalThis._hs_fileExists;
-    const _expandPath = globalThis._hs_expandPath;
-    const _evalScript = globalThis._hs_eval;
-    const _configDir  = globalThis._hs_configDir;
-    const _builtinModules = globalThis._hs_node_builtins;
+    // Present while this file is evaluated (see swift-globals.d.ts), deleted right below.
+    const _readFile   = globalThis._hs_readFile!;
+    const _fileExists = globalThis._hs_fileExists!;
+    const _expandPath = globalThis._hs_expandPath!;
+    const _evalScript = globalThis._hs_eval!;
+    const _configDir  = globalThis._hs_configDir!;
+    const _builtinModules = globalThis._hs_node_builtins!;
 
     delete globalThis._hs_readFile;
     delete globalThis._hs_fileExists;
@@ -32,17 +50,17 @@
     delete globalThis._hs_node_builtins;
 
     // Resolved absolute path → { exports, loaded, filename, id }
-    const _cache = Object.create(null);
+    const _cache: Record<string, HSRequireModule> = Object.create(null);
 
-    function dirname(p) {
+    function dirname(p: string): string {
         const i = p.lastIndexOf('/');
         return i > 0 ? p.slice(0, i) : '/';
     }
 
     // Concatenate base dir and a possibly-relative segment, then normalise . and ..
-    function joinPath(base, rel) {
+    function joinPath(base: string, rel: string): string {
         const parts = (base + '/' + rel).split('/');
-        const out = [];
+        const out: string[] = [];
         for (const p of parts) {
             if (p === '..') out.pop();
             else if (p !== '.' && p !== '') out.push(p);
@@ -51,7 +69,7 @@
     }
 
     // Probe path as-is, then with .js, .json, /index.js suffixes
-    function tryExtensions(base) {
+    function tryExtensions(base: string): string | null {
         if (_fileExists(base))               return base;
         if (_fileExists(base + '.js'))       return base + '.js';
         if (_fileExists(base + '.json'))     return base + '.json';
@@ -59,7 +77,7 @@
         return null;
     }
 
-    function resolvePath(id, fromFile) {
+    function resolvePath(id: string, fromFile: string): string | null {
         if (id.startsWith('/')) {
             return tryExtensions(id);
         }
@@ -74,8 +92,8 @@
         return null;
     }
 
-    function makeRequire(currentFile) {
-        function require(id) {
+    function makeRequire(currentFile: string): HSRequire {
+        function require(id: string): any {
             const name = String(id);
             if (Object.prototype.hasOwnProperty.call(_builtinModules, name)) {
                 return _builtinModules[name];
@@ -97,7 +115,7 @@
                 throw new Error("Cannot read module '" + resolved + "'");
             }
 
-            const mod = { exports: {}, filename: resolved, id: resolved, loaded: false };
+            const mod: HSRequireModule = { exports: {}, filename: resolved, id: resolved, loaded: false };
             _cache[resolved] = mod;
 
             if (resolved.endsWith('.json')) {
@@ -132,7 +150,7 @@
             return mod.exports;
         }
 
-        require.resolve = function (id) {
+        require.resolve = function (id: string): string {
             const resolved = resolvePath(String(id), currentFile);
             if (!resolved) {
                 throw new Error("Cannot resolve '" + id + "' (from: " + currentFile + ")");
