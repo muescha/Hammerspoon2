@@ -5,7 +5,7 @@
  * 
  * This script extracts API documentation from:
  * 1. Swift JSExport protocols (from .swift files)
- * 2. JSDoc comments (from .js files)
+ * 2. Doc comments in the JavaScript enhancements (hs.<mod>.ts, read without their types)
  * 
  * It combines the documentation by module and outputs:
  * - JSON files with structured API data
@@ -17,6 +17,7 @@ const path = require('path');
 const { THROWS_DESCRIPTION } = require('./docs-strings');
 const { parseParamDescription, extractParamDescriptions, extractReturnDetails, separateTypedefs, substituteObjectType, locateObjectType, objectTypeFromFields } = require('./docs-params');
 const { parseSwiftEventEnums, eventUnionType, eventMethodsOf } = require('./docs-event-names');
+const { isEnhancementFile, readEnhancementSource } = require('./docs-enhancements');
 
 const REPO_ROOT = path.join(__dirname, '..');
 const MODULES_DIR = path.join(__dirname, '..', 'Hammerspoon 2', 'Modules');
@@ -690,7 +691,7 @@ function extractExamples(docLines) {
  * Parse JavaScript file to extract JSDoc comments and function definitions
  */
 function parseJavaScriptFile(filePath, moduleName = null, repoRoot = REPO_ROOT) {
-    const content = fs.readFileSync(filePath, 'utf8');
+    const content = readEnhancementSource(filePath);
     const functions = [];
 
     // Calculate relative path from repo root
@@ -852,7 +853,7 @@ function parseClassDoc(docText) {
  * types instead of silently falling back to `any`.
  */
 function parseJavaScriptClasses(filePath, repoRoot = REPO_ROOT) {
-    const content = fs.readFileSync(filePath, 'utf8');
+    const content = readEnhancementSource(filePath);
     const relativePath = path.relative(repoRoot, filePath);
     const classes = [];
 
@@ -1168,8 +1169,8 @@ function processModule(moduleName, modulePath) {
     moduleData.typedefs = [];
     moduleData.eventTypes = [];
 
-    // Helper to recursively find all Swift files and the enhancement (hs.<mod>.ts, still
-    // plain JavaScript in the form parseJavaScriptFile reads)
+    // Helper to recursively find all Swift files and the enhancement (hs.<mod>.ts, which
+    // parseJavaScriptFile reads without its type annotations)
     function findFilesRecursive(dir) {
         const results = [];
         const items = fs.readdirSync(dir);
@@ -1279,13 +1280,6 @@ function describeEventTypes(moduleData) {
             ? `An event name for ${list}`
             : 'An event name';
     }
-}
-
-/**
- * A module's JavaScript enhancement, hs.<mod>.ts (TypeScript, compiled by scripts/compile-typescript.sh).
- */
-function isEnhancementFile(file) {
-    return file.endsWith('.ts') && !file.endsWith('.d.ts');
 }
 
 /**

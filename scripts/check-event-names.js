@@ -23,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseSwiftEventEnums, eventMethodsOf } = require('./docs-event-names');
+const { isEnhancementFile, readEnhancementSource } = require('./docs-enhancements');
 
 const REPO_ROOT = path.join(__dirname, '..');
 const JSON_DIR = path.join(REPO_ROOT, 'docs', 'json');
@@ -119,8 +120,8 @@ function main() {
         const files = fs.readdirSync(moduleDir);
 
         // Rule 3: every watcher emitter must be given a known-events list.
-        for (const file of files.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))) {
-            const source = fs.readFileSync(path.join(moduleDir, file), 'utf8');
+        for (const file of files.filter(isEnhancementFile)) {
+            const source = readEnhancementSource(path.join(moduleDir, file));
             for (const { label, args } of findEmitterConstructions(source)) {
                 if (UNVALIDATED_EMITTERS.has(label)) continue;
                 if (args.length < 4 || !KNOWN_EVENTS_ARG.test(args[3])) {
