@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Documentation extraction for Hammerspoon 2 JavaScript API",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "build:ts": "bash scripts/compile-typescript.sh",
     "docs:extract": "node scripts/extract-docs.js",
